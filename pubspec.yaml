@@ -70,7 +70,7 @@ dependencies:
   # Value equality for state comparison
   equatable: ^3.0.0
   # File picker for uploading G-code files
-  file_picker: ^13.1.0
+  file_picker: ^13.6.3
   # Persistent storage for machine profiles
   shared_preferences: ^2.5.6
   # UUID generation for stable profile identifiers
@@ -125,8 +125,8 @@ dependencies:
   # USB HID driver for XHC xHB04B-family CNC pendants
   mpg_pendant: ^0.1.4
   # Provider for exposing ChangeNotifier controllers to the widget tree
-  provider: ^6.1.2
-  material_ui: ^1.11.1
+  provider: ^6.1.6
+  material_ui: ^1.14.0
 
 
 dev_dependencies:
