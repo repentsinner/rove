@@ -1,0 +1,43 @@
+name: rove_infrastructure
+description: Rove CNC controller infrastructure layer — repositories, transport, and protocol services.
+version: 0.1.0
+publish_to: none
+
+resolution: workspace
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  rove_domain:
+    path: ../rove_domain
+  cnc_machine_domain:
+    path: ../cnc_machine_domain
+  gcode_core:
+    path: ../gcode_core
+  rove_backend_grblhal:
+    path: ../rove_backend_grblhal
+  rove_backend_linuxcnc:
+    path: ../rove_backend_linuxcnc
+  logging: ^1.0.0
+  uuid: ^4.7.0
+  path_provider: ^2.1.0
+  shared_preferences: ^2.5.6
+  get_it: ^9.3.0
+  injectable: ^3.0.0
+  vector_math: ^2.4.3
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  grblhal_protocol:
+    path: ../grblhal_protocol
+  linuxcnc_protocol:
+    path: ../linuxcnc_protocol
+  flutter_test:
+    sdk: flutter
+  test: ^1.25.0
+  mocktail: ^1.0.4
+  fake_async: ^1.3.2
+  injectable_generator: ^3.1.4
+  build_runner: ^2.16.2

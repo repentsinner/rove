@@ -1,0 +1,36 @@
+name: rove_rendering
+description: Rove CNC controller rendering layer — the Thermion scene renderer backend and the visualizer theme.
+version: 0.1.0
+publish_to: none
+
+resolution: workspace
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cnc_scene_description:
+    path: ../cnc_scene_description
+  tech_vis_renderer:
+    path: ../tech_vis_renderer
+  tech_vis_thermion:
+    path: ../tech_vis_thermion
+  thermion_flutter: ^0.7.0
+  # tech_lines lives in its own repository. Pin a commit until its first
+  # pub.dev release.
+  tech_lines:
+    git:
+      url: https://github.com/repentsinner/tech_lines.git
+      ref: 002ae8867b72fb589a31468ca78c2e8bcecca8af
+  logging: ^1.0.0
+  vector_math: ^2.4.3
+  material_ui: ^1.11.1
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  gcode_core:
+    path: ../gcode_core
+  flutter_test:
+    sdk: flutter
+  mocktail: ^1.0.4

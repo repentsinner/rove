@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Mutation test of the pure decisions that stay in rove_application because
+  their verdict is a holder's own state (§spec:ci-coverage-gates,
+  §spec:layered-design). Run by tools/ci/mutation.sh, which gates on the
+  surviving-mutant count on this package's line of .mutation-baseline at
+  the repository root.
+
+  A file listed here holds only pure functions: no BLoC, Cubit or
+  subscription. Each mutant costs one run of the test command, so list
+  a file and add its tests to the command together, naming the test file
+  when the rest of its directory drives a bloc.
+
+  This file is the list of record for the gate's paths. A quick run of
+  tools/ci.sh reads them from here, and the lint run fails
+  (tools/lint-mutation-paths.sh) until the mutation_rove_application path
+  filter in .github/workflows/quality.yml covers each of them.
+-->
+<mutations version="1.2">
+  <files>
+    <file>lib/src/blocs/guidance/guidance_rung.dart</file>
+    <file>lib/src/blocs/jogging/jogging_state.dart</file>
+  </files>
+  <commands>
+    <!--
+      Only the tests of the mutated code run. A mutant that hangs the suite
+      counts as detected once it times out, and the gate fails naming it,
+      so a test that can hang under a mutant should fail fast.
+    -->
+    <command group="test" expected-return="0" timeout="60">dart test --reporter silent test/blocs/guidance/ test/blocs/jogging/jogging_state_test.dart</command>
+  </commands>
+  <exclude>
+    <!-- Comments and directives carry no behavior. -->
+    <token begin="//" end="\n"/>
+    <!--
+      A directive is excluded up to its own semicolon, so a `show`, `hide`
+      or `as` clause cannot extend the exclusion over the code after it.
+    -->
+    <regex pattern="import\s+&apos;[^&apos;]*&apos;[^;]*;"/>
+    <regex pattern="export\s+&apos;[^&apos;]*&apos;[^;]*;"/>
+    <regex pattern="part\s+(of\s+)?&apos;[^&apos;]*&apos;\s*;"/>
+    <regex pattern="/[*].*?[*]/" dotAll="true"/>
+    <!-- Increment and decrement mutants are mostly equivalent mutants. -->
+    <regex pattern="\+\+"/>
+    <regex pattern="--"/>
+    <!--
+      A mutated loop header can run forever, and so can a while body that
+      loses its step. Neither pattern crosses a brace before the loop's
+      own, so neither reaches code outside the loop.
+    -->
+    <regex pattern="[\s]for[\s]*\([^{}]*?\)[\s]*\{"/>
+    <regex pattern="[\s]while[\s]*\([^{};]*\)[\s]*\{[^{}]*"/>
+  </exclude>
+  <!-- The gate is the committed baseline, not a score. -->
+  <threshold failure="0">
+    <rating over="0" name="-"/>
+  </threshold>
+</mutations>

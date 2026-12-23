@@ -1,0 +1,30 @@
+# Flywheel release configuration — single stream, single managed branch.
+#
+# `release: production` cuts a release on every push to main.
+# `auto_merge` lists the conventional-commit types that merge without
+# review; every other type gates on a human. `feat` is deliberately
+# absent so features gate on review, and so is `build`, which titles
+# every Dependabot PR (.github/dependabot.yml).
+#
+# `release_as_draft` exists because GitHub immutable releases freezes a
+# published release's tag and assets. cd.yml attaches platform binaries
+# after the tag lands, so the release must still be mutable when it
+# runs; cd.yml publishes the draft itself as its final step, and that
+# publish is what makes the release immutable.
+#
+# `release_files` bumps the Flutter version in pubspec.yaml. The
+# `+${build}` segment is the build number; Flywheel derives it from the
+# count of existing `v*` tags.
+flywheel:
+  streams:
+    - name: main-line
+      branches:
+        - name: main
+          release: production
+          release_as_draft: true
+          auto_merge: [fix, chore, docs]
+
+  release_files:
+    - path: pubspec.yaml
+      pattern: '^version: .*'
+      replacement: 'version: ${version}+${build}'

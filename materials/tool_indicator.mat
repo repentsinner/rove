@@ -1,0 +1,54 @@
+// PBR lit material for the machine position tool indicator.
+//
+// Uses Filament's standard lit shading model with runtime-settable
+// metallic/roughness/reflectance parameters. Defaults target a
+// carbide steel appearance (dark grey, high metallic, moderate roughness).
+
+material {
+    name : ToolIndicatorPBR,
+
+    parameters : [
+        {
+            type : float4,
+            name : baseColorFactor
+        },
+        {
+            type : float,
+            name : metallic
+        },
+        {
+            type : float,
+            name : roughness
+        },
+        {
+            type : float,
+            name : reflectance
+        }
+    ],
+
+    requires : [ position ],
+
+    shadingModel : lit,
+    blending : opaque,
+    culling : back,
+
+    variantFilter : [
+        skinning, vsm
+    ]
+}
+
+vertex {
+    void materialVertex(inout MaterialVertexInputs material) {
+        // Default vertex processing — Filament handles MVP transform
+    }
+}
+
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        material.baseColor = materialParams.baseColorFactor;
+        material.metallic = materialParams.metallic;
+        material.roughness = materialParams.roughness;
+        material.reflectance = materialParams.reflectance;
+    }
+}

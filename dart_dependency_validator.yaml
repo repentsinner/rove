@@ -1,0 +1,40 @@
+# dependency_validator configuration
+#
+# This is a Flutter monorepo with path packages. Many root-level
+# dependencies are consumed through wrapper packages (rove_ui,
+# rove_application, rove_presentation, rove_infrastructure, rove_rendering,
+# rove_domain) rather than
+# imported directly in lib/. The validator cannot trace transitive
+# usage through path dependencies, so we allowlist them here.
+
+# Dependencies used transitively through wrapper packages
+ignore:
+  # Consumed via rove_ui, rove_application, rove_infrastructure,
+  # rove_rendering
+  - cnc_machine_domain
+  - cnc_scene_description
+  - equatable
+  - file_picker
+  - flutter_joystick
+  - gcode_core
+  - grblhal_protocol
+  - meta
+  - path_provider
+  - tech_vis
+  - thermion_flutter
+  - tool_geometry
+  - url_launcher
+  - uuid
+  - vector_math
+  # Asset-only packages
+  - cupertino_icons
+  # Flutter SDK test packages
+  - integration_test
+  # Used transitively for path manipulation
+  - path
+  # Used transitively via rove_infrastructure
+  - shared_preferences
+  # USB HID pendant driver — consumed by pendant-infrastructure-adapter (pending)
+  - mpg_pendant
+  # Wire-schema Dart generator — invoked by tools/proto/protoc-gen-dart
+  - protoc_plugin

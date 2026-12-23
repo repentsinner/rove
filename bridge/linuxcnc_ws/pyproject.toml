@@ -1,0 +1,47 @@
+[project]
+name = "linuxcnc-ws"
+version = "0.1.0"
+description = "WebSocket bridge exposing LinuxCNC status, command, and error channels."
+readme = "README.md"
+license = "GPL-3.0-or-later"
+requires-python = ">=3.11"
+dependencies = [
+    "aiohttp>=3.10,<4",
+    "protobuf>=7.36,<8",
+    # WebSocket client for the §spec:binding-conformance conformance
+    # round-trip; the daemon
+    # itself serves over aiohttp.
+    "websockets>=17.0,<18",
+]
+
+[project.scripts]
+linuxcnc-ws = "linuxcnc_ws.__main__:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0,<10",
+    "ruff>=0.17,<0.18",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.uv]
+# The uv pin (SPEC §spec:toolchain). uv is installed per user, like fvm, and
+# refuses to run against this project below the floor, so a stale uv fails
+# loudly instead of running unremarked. The interpreter is pinned in
+# .python-version and dependencies in uv.lock.
+required-version = ">=0.11.19"
+
+[tool.ruff]
+line-length = 88
+target-version = "py311"
+# Generated wire-protocol types (buf generate) are not lint targets.
+extend-exclude = ["src/linuxcnc_ws/generated"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

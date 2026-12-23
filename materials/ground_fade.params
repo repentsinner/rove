@@ -1,0 +1,8 @@
+// Parameters of ground_fade.fs, as matc parameter entries, for the ground
+// grid style that tech_lines' compile_style.sh builds. ground_fill.mat
+// declares the same ones.
+{ type : float3, name : fadeCenter, precision : high },
+{ type : float3, name : fadeU, precision : high },
+{ type : float3, name : fadeV, precision : high },
+{ type : float, name : fadeRadius, precision : high },
+{ type : float2, name : horizonFade, precision : medium }

@@ -1,0 +1,80 @@
+# Dependabot version-update PRs. Complements (does not replace) Dependabot
+# security updates, which open PRs for vulnerability alerts independently.
+#
+# Every entry titles its PRs `chore(deps):`, a type Flywheel auto-merges
+# (.flywheel.yml), and waits out a 7-day cooldown first, as the
+# bug-free-happiness template requires. quality / correctness is the gate
+# that holds a bump whose change breaks the build or the tests.
+version: 2
+
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    labels:
+      - dependencies
+      - github-actions
+    groups:
+      github-actions:
+        patterns: ["*"]
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore
+      include: scope
+
+  # The pub workspace resolves from the root, so this one entry covers every
+  # member under packages/. A root update rewrites each member's pubspec.yaml
+  # and the shared pubspec.lock together.
+  #
+  # The quality workflow's platform-build matrix builds macOS, Linux and Windows on any PR
+  # that changes a pubspec, which is where a native plugin bump shows.
+  - package-ecosystem: pub
+    directory: /
+    schedule:
+      interval: weekly
+    labels:
+      - dependencies
+      - dart
+    # Rewrite the constraint, not only the lockfile. On a 0.x package the
+    # caret pins the minor, so `^0.37.0` admits nothing past 0.37.x and a
+    # lockfile-only update would never reach the next release.
+    versioning-strategy: increase
+    # A release has a week to draw a follow-up fix before it is proposed.
+    cooldown:
+      default-days: 7
+    # workbench_shell keeps a PR of its own. Its 0.x minors break, so its
+    # bump carries code changes the rest of the batch does not.
+    groups:
+      dart-deps:
+        patterns: ["*"]
+        exclude-patterns: ["workbench_shell"]
+    commit-message:
+      prefix: chore
+      include: scope
+
+  # The linuxcnc_ws bridge daemon's PyPI packages.
+  - package-ecosystem: uv
+    directory: /bridge/linuxcnc_ws
+    schedule:
+      interval: weekly
+    labels:
+      - dependencies
+      - python
+    # Move uv.lock, and touch pyproject.toml only when a release crosses a
+    # bound. Every constraint there caps its major (ruff its minor), so a
+    # crossed cap is the bump that needs review. protobuf's cap also tracks
+    # the protoc pin in tools/versions.yaml, which the same PR has to move.
+    versioning-strategy: increase-if-necessary
+    cooldown:
+      default-days: 7
+    # ruff keeps a PR of its own. A new minor brings findings that need code
+    # edits, so it does not hold up the library bumps.
+    groups:
+      python-packages:
+        patterns: ["*"]
+        exclude-patterns: ["ruff"]
+    commit-message:
+      prefix: chore
+      include: scope

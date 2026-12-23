@@ -1,0 +1,178 @@
+name: CD
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux
+          - os: windows-latest
+            platform: windows
+          - os: macos-latest
+            platform: macos
+
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version-file: .fvmrc
+          cache: true
+
+      # Linux build dependencies
+      - name: Install Linux dependencies
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            clang cmake ninja-build pkg-config \
+            libgtk-3-dev liblzma-dev libstdc++-12-dev \
+            libc++-dev libc++abi-dev libgl-dev libegl-dev \
+            libgles-dev libdrm-dev libgbm-dev zlib1g-dev \
+            libudev-dev
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      # Run the Dart build hooks before the platform build configures CMake.
+      #
+      # thermion_dart's hook downloads and extracts the Filament artifact;
+      # thermion_flutter's CMake needs those headers at *configure* time, and
+      # upstream documents that the two have no guaranteed execution order
+      # (nmfisher/thermion#132). On a clean runner both of CMake's lookups
+      # therefore miss — generated_headers.cmake is not written yet and the
+      # artifact is not extracted yet — and the build dies with
+      # "no Filament headers found".
+      #
+      # Linux and macOS happen to win that race; Windows loses it, which is
+      # why every release since the move to Filament 1.75.0 failed on Windows
+      # alone and published nothing. Running the hooks first removes the race
+      # rather than relying on ordering luck. `flutter test` is the cheapest
+      # trigger: it builds native assets for the host before running.
+      - name: Prime native assets (hook ordering, thermion#132)
+        run: flutter test test/unit/window_title_test.dart
+
+      # --no-pub: deps are already resolved above, so skip the build-time
+      # re-resolution that triggers Flutter's "File modified during build"
+      # race on the pub workspace (the same mitigation tools/ci.sh uses).
+      - name: Build (${{ matrix.platform }})
+        run: flutter build ${{ matrix.platform }} --release --no-pub
+
+      # --- Linux: tar.gz + AppImage ---
+      - name: Package Linux tar.gz
+        if: matrix.platform == 'linux'
+        run: |
+          cd build/linux/x64/release/bundle
+          tar czf "$GITHUB_WORKSPACE/Rove-linux-x64.tar.gz" .
+
+      - name: Package Linux AppImage
+        if: matrix.platform == 'linux'
+        run: |
+          # Fetch appimagetool
+          curl -fsSL -o appimagetool \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool
+
+          # Build AppDir structure
+          mkdir -p AppDir/usr/bin AppDir/usr/lib AppDir/usr/share/icons/hicolor/256x256/apps
+          cp -r build/linux/x64/release/bundle/* AppDir/usr/bin/
+          # Move shared libraries to standard lib location
+          if [ -d AppDir/usr/bin/lib ]; then
+            cp -r AppDir/usr/bin/lib/* AppDir/usr/lib/
+            rm -rf AppDir/usr/bin/lib
+          fi
+          cp linux/com.rovecnc.rove.desktop AppDir/
+          cp linux/rove.png AppDir/
+          cp linux/rove.png AppDir/usr/share/icons/hicolor/256x256/apps/
+
+          # Create AppRun. Its $ expressions belong to AppRun and expand when it
+          # runs, so the single quotes are deliberate.
+          # shellcheck disable=SC2016
+          printf '#!/bin/bash\nHERE="$(dirname "$(readlink -f "$0")")"\nexport LD_LIBRARY_PATH="$HERE/usr/lib:$LD_LIBRARY_PATH"\nexec "$HERE/usr/bin/rove" "$@"\n' > AppDir/AppRun
+          chmod +x AppDir/AppRun
+
+          # Build AppImage (--appimage-extract-and-run avoids FUSE requirement)
+          ./appimagetool --appimage-extract-and-run AppDir Rove-linux-x64.AppImage
+
+      - name: Upload Linux artifacts
+        if: matrix.platform == 'linux'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "$GITHUB_REF_NAME" --clobber \
+            Rove-linux-x64.tar.gz \
+            Rove-linux-x64.AppImage
+
+      # --- Windows: zip ---
+      - name: Package Windows zip
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          Compress-Archive `
+            -Path "build\windows\x64\runner\Release\*" `
+            -DestinationPath "Rove-windows-x64.zip"
+
+      - name: Upload Windows artifact
+        if: matrix.platform == 'windows'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ github.ref_name }}" --clobber Rove-windows-x64.zip
+
+      # --- macOS: zip (unsigned) ---
+      #
+      # -y stores symlinks as symlinks. Without it zip dereferences them, and
+      # a macOS framework is built from symlinks — Versions/Current -> A, and
+      # the top-level binary -> Versions/Current/<name> — so every framework
+      # binary lands in the archive three times. That cost 121 MB of a 219 MB
+      # bundle (FlutterMacOS, App and thermion_dart at 28/18/13 MB apiece,
+      # each stored 3x), and left the extracted .app with a framework layout
+      # that is not the canonical one Gatekeeper and notarization inspect.
+      #
+      # Measured on a real bundle: 224 MB -> 80 MB, 371 entries -> 185, and
+      # 21 symlinks preserved instead of zero.
+      - name: Package macOS zip
+        if: matrix.platform == 'macos'
+        run: |
+          cd build/macos/Build/Products/Release
+          zip -r -y "$GITHUB_WORKSPACE/Rove-macos.zip" Rove.app
+
+      - name: Upload macOS artifact
+        if: matrix.platform == 'macos'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "$GITHUB_REF_NAME" --clobber Rove-macos.zip
+
+  # Flywheel creates the release as a draft (`release_as_draft: true` on the
+  # main branch in .flywheel.yml), so the build matrix can attach assets while
+  # it is still mutable. Once every platform has uploaded, publish the release —
+  # this is the point GitHub locks it immutable, now with all assets attached
+  # (§immutable-releases recommended draft-then-publish flow). A failed build
+  # leaves a recoverable draft rather than a broken published release.
+  #
+  # The trigger is the tag push, not `on: release`: GitHub does not fire
+  # release events for drafts, so a draft-aware pipeline must key off the tag.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit "$GITHUB_REF_NAME" --draft=false --repo "$GITHUB_REPOSITORY"

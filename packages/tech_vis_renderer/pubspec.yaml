@@ -1,0 +1,23 @@
+name: tech_vis_renderer
+description: Engine-neutral renderer interface for scenes of tech_vis primitives.
+version: 0.1.0
+publish_to: none
+
+resolution: workspace
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  vector_math: ^2.4.3
+  # tech_vis lives in its own repository. Every workspace member pins the
+  # same commit until its first pub.dev release.
+  tech_vis:
+    git:
+      url: https://github.com/repentsinner/tech_vis.git
+      ref: ee20a6cbd2333d6a89324efde8a0c6fbd0a78cb4
+      path: dart
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.24.0

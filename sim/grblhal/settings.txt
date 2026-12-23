@@ -1,0 +1,27 @@
+# Machine profile seeded into the simulator at boot, one $ setting per line.
+# Shaped like the grblHAL bench machine: three axes, soft and hard limits
+# off, travel 285 x 175 x 39 mm. Lines starting with # are skipped.
+#
+# Homing differs from the bench. The simulator does not simulate limit
+# switches (simulator.c leaves the limit-pin check as a TODO), so a homing
+# cycle seeks 1.5 x travel and alarms. $22=33 sets homing enabled plus
+# "allow manual", and $44-$46=0 assign no axis to a cycle, so $H marks
+# every axis homed where it stands.
+#
+# No setting keeps that homing through a reset. Each reset keeps only the
+# axes a homing cycle homes (limits_set_homing_axes), so a manual homing
+# is cleared, and an axis put in a cycle needs a switch that triggers on
+# the approach and clears on the pull-off, which a static pin cannot do.
+# Leaving check mode is a reset, so the sim is unhomed after a check-mode
+# validation, where a machine with switches stays homed. The journeys'
+# grblHAL target declares this as a sim gap and the app homes again before
+# a run (test/journeys/grblhal_target.dart, homingLostToRestart).
+$20=0
+$21=0
+$22=33
+$44=0
+$45=0
+$46=0
+$130=285
+$131=175
+$132=39

@@ -1,0 +1,10 @@
+#!/bin/sh
+# Project commit-msg hook — runs project checks, then chains to global hook.
+
+# --- Project-specific checks (add below as needed) ---
+
+# --- Chain to global hooks ---
+GLOBAL_HOOK="${XDG_CONFIG_HOME:-$HOME/.config}/git/hooks/commit-msg"
+if [ -x "$GLOBAL_HOOK" ]; then
+  "$GLOBAL_HOOK" "$@" || exit $?
+fi

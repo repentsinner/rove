@@ -1,0 +1,27 @@
+name: cnc_scene_description
+description: Renderer-agnostic CNC scene description and primitives.
+version: 0.1.0
+publish_to: none
+
+resolution: workspace
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  vector_math: ^2.4.3
+  gcode_core:
+    path: ../gcode_core
+  cnc_machine_domain:
+    path: ../cnc_machine_domain
+  tech_vis_renderer:
+    path: ../tech_vis_renderer
+  tech_vis:
+    git:
+      url: https://github.com/repentsinner/tech_vis.git
+      ref: ee20a6cbd2333d6a89324efde8a0c6fbd0a78cb4
+      path: dart
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.24.0

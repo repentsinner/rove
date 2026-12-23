@@ -1,0 +1,21 @@
+# buf configuration for the linuxcnc-ws wire schema (top-level proto/,
+# owned by neither side — SPEC §spec:wire-protocol). Lint and breaking gates run via
+# tools/ci/proto.sh.
+version: v2
+modules:
+  - path: proto
+lint:
+  use:
+    - STANDARD
+  except:
+    # The wire protocol is versioned in-band (hello/select_version
+    # handshake, SPEC §spec:wire-protocol), not by proto package suffix; the schema
+    # lives flat next to the daemon it documents.
+    - PACKAGE_VERSION_SUFFIX
+    - PACKAGE_DIRECTORY_MATCH
+breaking:
+  use:
+    # The wire is ProtoJSON: field renames (including json_name) and
+    # type changes break deployed clients. WIRE_JSON polices exactly
+    # that surface.
+    - WIRE_JSON

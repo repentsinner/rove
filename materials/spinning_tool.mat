@@ -1,0 +1,346 @@
+// A spinning tool's fluted length as the eye sees it: the average over a
+// turn (§spec:tool-activity-glyphs "Spinning tool", §spec:spinning-tool).
+//
+// The mesh is the tool's bound, a cylinder over the fluted length. Each
+// front-face fragment traces its view ray through the tool at 32
+// rotations over one flute pitch, offset by a random fraction per pixel,
+// and finds the first hit at each. The share of rotations that hit is the
+// coverage, blended with premultiplied alpha. Every `shadeStride`th hit is
+// refined and shaded with the fluted surface's own normal, and those
+// shadings are averaged.
+//
+// The ray is marched once for all 32 rotations. At each step everything
+// but the section angle is shared, and the inside mask answers the rest in
+// one read: for a section phase and a depth threshold, bit j is set when
+// rotation j puts the point inside the tool.
+//
+// A lit material lights once per pixel and a pixel averages up to 32
+// normals, so the material is unlit and lights each hit itself: the
+// scene's key, fill and rim directions, given in tool coordinates, and a
+// studio environment in place of the image-based light. Everything is
+// traced in tool coordinates: the mesh's own, CNC Z up, tip at the origin.
+
+material {
+    name : SpinningTool,
+
+    parameters : [
+        // s and ds/dφ over one flute pitch, at texel centers.
+        { type : sampler2d, name : section, precision : high, format : float },
+        // Envelope radius in mm over [0, castHeight], at texel centers.
+        { type : sampler2d, name : envelope, precision : high, format : float },
+        { type : float, name : sectionTexels },
+        { type : float, name : envelopeTexels },
+        { type : float, name : pitch },
+        { type : float, name : twistPerMm },
+        { type : float, name : twistTop },
+        { type : float, name : castHeight },
+        { type : float, name : runoutStart },
+        { type : float, name : runoutEnd },
+        { type : float, name : boundRadius },
+        // Bit j of texel (u, level) is set when s at phase u less j/32 of
+        // a pitch reaches the level's threshold; RGBA8, low byte in red.
+        { type : sampler2d, name : insideMask, precision : high, format : float },
+        { type : float, name : maskLevels },
+        // The section's smallest value, the threshold of level 0.
+        { type : float, name : sectionMin },
+        // Every how many hits one is refined and shaded.
+        { type : float, name : shadeStride },
+        // Toward each light, in tool coordinates, scaled by its intensity
+        // relative to the key light's.
+        { type : float3, name : keyLight },
+        { type : float3, name : fillLight },
+        { type : float3, name : rimLight },
+        // Linear base color, metallic and roughness of the tool.
+        { type : float3, name : baseColor },
+        { type : float, name : metallic },
+        { type : float, name : roughness },
+        // The key light's illuminance and the environment's radiance
+        // scale, each times the camera's exposure, as the lit materials
+        // receive them.
+        { type : float, name : lightScale },
+        { type : float, name : environmentScale }
+    ],
+
+    variables : [ toolPosition, toolCamera ],
+
+    requires : [ position ],
+
+    shadingModel : unlit,
+    blending : transparent,
+    depthWrite : false,
+    culling : back,
+
+    variantFilter : [
+        skinning, shadowReceiver, vsm, directionalLighting, fog, ssr, stereo
+    ]
+}
+
+vertex {
+    void materialVertex(inout MaterialVertexInputs material) {
+        // The bound's vertex and the camera, both in tool coordinates. The
+        // model matrix is rigid: the category's placement at the machine
+        // position and the tool's rotation into Filament's axes.
+        material.toolPosition = vec4(getPosition().xyz, 1.0);
+        mat4 toolFromWorld = inverse(getWorldFromModelMatrix());
+        material.toolCamera = vec4(
+            (toolFromWorld * vec4(getWorldCameraPosition(), 1.0)).xyz, 1.0);
+    }
+}
+
+fragment {
+    #define ANGLES 32
+    #define STEPS 48
+    #define REFINE 4
+
+    float hash(vec2 p) {
+        return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+    }
+
+    // s and ds/dφ at section angle phi, read linearly between texels.
+    vec2 sectionAt(float phi) {
+        float n = materialParams.sectionTexels;
+        float x = fract(phi / materialParams.pitch) * n - 0.5;
+        float i = floor(x);
+        float f = x - i;
+        int i0 = int(mod(i, n));
+        int i1 = int(mod(i + 1.0, n));
+        vec2 a = texelFetch(materialParams_section, ivec2(i0, 0), 0).rg;
+        vec2 b = texelFetch(materialParams_section, ivec2(i1, 0), 0).rg;
+        return mix(a, b, f);
+    }
+
+    float envelopeAt(float z) {
+        float n = materialParams.envelopeTexels;
+        float x = clamp(z / materialParams.castHeight * n - 0.5, 0.0, n - 1.0);
+        float i = floor(x);
+        float f = x - i;
+        float a = texelFetch(materialParams_envelope, ivec2(int(i), 0), 0).r;
+        float b = texelFetch(materialParams_envelope,
+            ivec2(int(min(i + 1.0, n - 1.0)), 0), 0).r;
+        return mix(a, b, f);
+    }
+
+    // Section depth at z: 1 below the runout, 0 above it, a smoothstep
+    // between (§spec:fluted-cutters "Extent and Runout").
+    float fadeAt(float z) {
+        float rs = materialParams.runoutStart;
+        float re = materialParams.runoutEnd;
+        if (z <= rs) return 1.0;
+        if (z >= re) return 0.0;
+        float t = (z - rs) / (re - rs);
+        return 1.0 - t * t * (3.0 - 2.0 * t);
+    }
+
+    float fadeSlope(float z) {
+        float rs = materialParams.runoutStart;
+        float re = materialParams.runoutEnd;
+        if (z <= rs || z >= re) return 0.0;
+        float t = (z - rs) / (re - rs);
+        return -6.0 * t * (1.0 - t) / (re - rs);
+    }
+
+    float twistAt(float z) {
+        return materialParams.twistPerMm * min(z, materialParams.twistTop);
+    }
+
+    // Whether p lies in the tool turned by rot (§spec:spinning-tool).
+    bool inTool(vec3 p, float rot) {
+        if (p.z < 0.0 || p.z > materialParams.castHeight) return false;
+        float r = length(p.xy);
+        float e = envelopeAt(p.z);
+        if (r > e) return false;
+        float s = sectionAt(atan(p.y, p.x) - twistAt(p.z) - rot).x;
+        return r <= e * (1.0 - fadeAt(p.z) * (1.0 - s));
+    }
+
+    // Outward normal at p, from the gradient of r − E(z) S(θ, z).
+    vec3 normalAt(vec3 p, float rot) {
+        float z = p.z;
+        float h = materialParams.castHeight / materialParams.envelopeTexels;
+        float zl = max(z - h, 0.0);
+        float zh = min(z + h, materialParams.castHeight);
+        float e = envelopeAt(z);
+        float de = (envelopeAt(zh) - envelopeAt(zl)) / max(zh - zl, 1e-5);
+        float r = max(length(p.xy), 1e-4);
+        float theta = atan(p.y, p.x);
+        float rate = z < materialParams.twistTop ? materialParams.twistPerMm : 0.0;
+        vec2 sd = sectionAt(theta - twistAt(z) - rot);
+        float f = fadeAt(z);
+        float s = 1.0 - f * (1.0 - sd.x);
+        float ds = f * sd.y;
+        float around = -e * ds / r;
+        float up = -de * s + e * rate * ds + e * (1.0 - sd.x) * fadeSlope(z);
+        vec3 radial = vec3(cos(theta), sin(theta), 0.0);
+        vec3 tangent = vec3(-sin(theta), cos(theta), 0.0);
+        return normalize(radial + around * tangent + vec3(0.0, 0.0, up));
+    }
+
+    // A small studio around the tool, in place of the scene's image-based
+    // light: a grey floor, a bright horizon and ceiling, and soft boxes
+    // toward the key and fill lights, Z up. Radiance before scaling.
+    vec3 studio(vec3 dir) {
+        float floorToHorizon = smoothstep(-0.6, 0.0, dir.z);
+        float horizonToCeiling = smoothstep(0.0, 0.8, dir.z);
+        vec3 c = mix(vec3(0.25), vec3(0.7), floorToHorizon);
+        c = mix(c, vec3(1.0), horizonToCeiling);
+        vec3 key = normalize(materialParams.keyLight);
+        c += vec3(6.0) * pow(max(dot(dir, key), 0.0), 40.0);
+        vec3 fill = normalize(materialParams.fillLight);
+        c += vec3(1.5) * pow(max(dot(dir, fill), 0.0), 12.0);
+        return c;
+    }
+
+    vec3 fresnel(vec3 f0, float c) {
+        return f0 + (1.0 - f0) * pow(1.0 - c, 5.0);
+    }
+
+    vec3 directLight(vec3 n, vec3 v, vec3 light, vec3 f0, vec3 diffuse, float a) {
+        float strength = length(light);
+        vec3 l = light / max(strength, 1e-5);
+        float nl = max(dot(n, l), 0.0);
+        float nv = max(dot(n, v), 1e-3);
+        vec3 hv = normalize(l + v);
+        float nh = max(dot(n, hv), 0.0);
+        float a2 = a * a;
+        float d = nh * nh * (a2 - 1.0) + 1.0;
+        float ggx = a2 / (PI * d * d);
+        float vis = 0.5 / (nl * sqrt(nv * nv * (1.0 - a2) + a2)
+            + nv * sqrt(nl * nl * (1.0 - a2) + a2) + 1e-5);
+        vec3 spec = ggx * vis * fresnel(f0, max(dot(v, hv), 0.0));
+        return (diffuse / PI + spec) * nl * strength;
+    }
+
+    vec3 shade(vec3 n, vec3 v) {
+        float a = materialParams.roughness * materialParams.roughness;
+        vec3 base = materialParams.baseColor;
+        vec3 f0 = mix(vec3(0.04), base, materialParams.metallic);
+        vec3 diffuse = base * (1.0 - materialParams.metallic);
+        vec3 direct = directLight(n, v, materialParams.keyLight, f0, diffuse, a)
+            + directLight(n, v, materialParams.fillLight, f0, diffuse, a)
+            + directLight(n, v, materialParams.rimLight, f0, diffuse, a);
+        float nv = max(dot(n, v), 1e-3);
+        vec3 ambient = studio(reflect(-v, n)) * fresnel(f0, nv)
+            + diffuse * studio(n);
+        return direct * materialParams.lightScale
+            + ambient * materialParams.environmentScale;
+    }
+
+    // The rotations, of 32, that put p inside the tool, for rotation
+    // offset `offset` of one step; 0 outside the cast span or envelope.
+    uint insideRotations(vec3 p, float offset) {
+        if (p.z < 0.0 || p.z > materialParams.castHeight) return 0u;
+        float r = length(p.xy);
+        float e = envelopeAt(p.z);
+        if (r > e) return 0u;
+        float f = fadeAt(p.z);
+        // Inside where s ≥ 1 − (1 − r/e) / f.
+        float threshold = f < 1e-4 ? 0.0 : 1.0 - (1.0 - r / e) / f;
+        float smin = materialParams.sectionMin;
+        if (threshold <= smin) return 0xFFFFFFFFu;
+        if (threshold > 1.0) return 0u;
+        float levels = materialParams.maskLevels;
+        int level = int(round((threshold - smin) / (1.0 - smin) * (levels - 1.0)));
+        float n = materialParams.sectionTexels;
+        float phase = (atan(p.y, p.x) - twistAt(p.z)) / materialParams.pitch
+            - offset / float(ANGLES);
+        int u = int(mod(floor(fract(phase) * n), n));
+        uvec4 b = uvec4(round(
+            texelFetch(materialParams_insideMask, ivec2(u, level), 0) * 255.0));
+        return b.r | (b.g << 8u) | (b.b << 16u) | (b.a << 24u);
+    }
+
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+
+        vec3 o = variable_toolCamera.xyz;
+        vec3 start = variable_toolPosition.xyz;
+        vec3 d = normalize(start - o);
+        float t0 = length(start - o);
+
+        // Where the ray leaves the bound: its wall, or its floor or top.
+        float rb = materialParams.boundRadius;
+        float qa = dot(d.xy, d.xy);
+        float qb = dot(o.xy, d.xy);
+        float qc = dot(o.xy, o.xy) - rb * rb;
+        float t1 = 1e9;
+        if (qa > 1e-8) t1 = (-qb + sqrt(max(qb * qb - qa * qc, 0.0))) / qa;
+        if (d.z > 1e-6) {
+            t1 = min(t1, (materialParams.castHeight - o.z) / d.z);
+        } else if (d.z < -1e-6) {
+            t1 = min(t1, -o.z / d.z);
+        }
+        if (t1 <= t0) discard;
+
+        vec3 v = -d;
+        float offset = hash(gl_FragCoord.xy);
+        float jitter = hash(gl_FragCoord.yx + 3.1);
+        float dt = (t1 - t0) / float(STEPS);
+        float pitch = materialParams.pitch;
+        int stride = int(materialParams.shadeStride);
+        bool fromBelow = start.z < 1e-3 && d.z > 0.0;
+
+        uint found = 0u;
+        float hits = 0.0;
+        vec3 sum = vec3(0.0);
+        float shaded = 0.0;
+        // A hit left unshaded, in case none falls on the stride.
+        int spareAngle = -1;
+        float spareA = 0.0;
+        float spareB = 0.0;
+
+        float ta = t0;
+        for (int i = 0; i <= STEPS; i++) {
+            float tb = i == 0 ? t0 + 1e-4 : t0 + dt * (float(i - 1) + jitter);
+            uint fresh = insideRotations(o + d * tb, offset) & ~found;
+            if (fresh != 0u) {
+                found |= fresh;
+                for (int j = 0; j < ANGLES; j++) {
+                    if ((fresh & (1u << uint(j))) == 0u) continue;
+                    hits += 1.0;
+                    if (j % stride != 0) {
+                        spareAngle = j;
+                        spareA = ta;
+                        spareB = tb;
+                        continue;
+                    }
+                    float rot = (float(j) + offset) / float(ANGLES) * pitch;
+                    vec3 n;
+                    if (i == 0 && fromBelow) {
+                        n = vec3(0.0, 0.0, -1.0);
+                    } else {
+                        float a = ta;
+                        float b = tb;
+                        for (int k = 0; k < REFINE; k++) {
+                            float m = 0.5 * (a + b);
+                            if (inTool(o + d * m, rot)) b = m; else a = m;
+                        }
+                        n = normalAt(o + d * b, rot);
+                    }
+                    sum += shade(n, v);
+                    shaded += 1.0;
+                }
+                if (found == 0xFFFFFFFFu) break;
+            }
+            ta = tb;
+        }
+        if (hits < 0.5) discard;
+        if (shaded < 0.5) {
+            float rot = (float(spareAngle) + offset) / float(ANGLES) * pitch;
+            float a = spareA;
+            float b = spareB;
+            for (int k = 0; k < REFINE; k++) {
+                float m = 0.5 * (a + b);
+                if (inTool(o + d * m, rot)) b = m; else a = m;
+            }
+            vec3 n = fromBelow && spareA == t0
+                ? vec3(0.0, 0.0, -1.0)
+                : normalAt(o + d * b, rot);
+            sum = shade(n, v);
+            shaded = 1.0;
+        }
+
+        // Premultiplied: the shaded hits' average, weighted by coverage.
+        float coverage = hits / float(ANGLES);
+        material.baseColor = vec4(sum / shaded * coverage, coverage);
+    }
+}

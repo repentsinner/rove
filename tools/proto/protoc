@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# protoc wrapper for buf generate (referenced by buf.gen.yaml).
+#
+# buf.gen.yaml is static configuration and cannot resolve the
+# toolchain location per machine; this wrapper finds the shared
+# toolchain (the main checkout, which a git worktree shares) at
+# runtime.
+set -euo pipefail
+
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+
+if git -C "$PROJECT_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  MAIN_WORKTREE="$(git -C "$PROJECT_ROOT" worktree list --porcelain | sed -n '1s/^worktree //p')"
+else
+  MAIN_WORKTREE="$PROJECT_ROOT"
+fi
+
+PROTOC="$MAIN_WORKTREE/toolchain/protoc/bin/protoc"
+if [ -x "$PROTOC" ]; then
+  exec "$PROTOC" "$@"
+fi
+
+echo "protoc not found in toolchain/ — run: bash tools/setup-buf.sh" >&2
+exit 1

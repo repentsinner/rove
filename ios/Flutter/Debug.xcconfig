@@ -1,0 +1,15 @@
+#include "Generated.xcconfig"
+
+// Your signing team, untracked: DEVELOPMENT_TEAM = <team ID>. The
+// simulator builds without it.
+#include? "Signing.xcconfig"
+
+// Thermion ships a thin arm64 archive for the iOS simulator — every
+// Filament static library under
+// thermion_dart/.dart_tool/thermion_dart/lib/v<version>/ios-simulator/
+// carries arm64 objects only. Xcode's standard simulator architectures
+// still include x86_64, and a generic simulator destination builds every
+// one of them, so the x86_64 slice finds nothing to link and the build
+// fails after compiling cleanly. Exclude it: an Intel Mac cannot host
+// this app's simulator build regardless.
+EXCLUDED_ARCHS[sdk=iphonesimulator*] = x86_64

@@ -1,0 +1,25 @@
+name: linuxcnc_protocol
+description: LinuxCNC bridge (linuxcnc-ws) wire protocol — schema-generated types, frame parsing, and request builders.
+version: 0.1.0
+
+resolution: workspace
+
+homepage: https://github.com/repentsinner/rove
+repository: https://github.com/repentsinner/rove/tree/main/packages/linuxcnc_protocol
+issue_tracker: https://github.com/repentsinner/rove/issues
+topics:
+  - cnc
+  - linuxcnc
+  - websocket
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  # Int64 in generated types (e.g. FileUploadResult.size).
+  fixnum: ^1.1.0
+  protobuf: ^6.1.0
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.24.0

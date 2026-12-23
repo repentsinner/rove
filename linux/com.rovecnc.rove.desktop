@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Rove
+Comment=CNC machine controller for grblHAL and LinuxCNC
+Exec=rove
+Icon=rove
+Terminal=false
+Categories=Utility;Engineering;
+StartupWMClass=com.rovecnc.rove

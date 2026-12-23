@@ -1,0 +1,15 @@
+# Code generation for the linuxcnc_ws bridge wire schema
+# (SPEC §spec:wire-protocol). Run via tools/ci/proto.sh, which also verifies the
+# checked-in generated code matches the schema.
+#
+# Both plugins are wrappers in tools/proto/ that resolve the pinned
+# toolchain (tools/versions.yaml, pubspec.yaml) at runtime.
+version: v2
+plugins:
+  # Python types for the bridge daemon.
+  - protoc_builtin: python
+    protoc_path: tools/proto/protoc
+    out: bridge/linuxcnc_ws/src/linuxcnc_ws/generated
+  # Dart types for packages/linuxcnc_protocol.
+  - local: tools/proto/protoc-gen-dart
+    out: packages/linuxcnc_protocol/lib/src/generated

@@ -1,0 +1,19 @@
+# Count budgets (§spec:frame-budget-ratchet): "<metric> <count>" per line.
+# Counts are exact. A count shall not rise; lower it in the change that
+# makes the work cheaper. Checked by tools/ci/count-budget.sh.
+scene.reference.renderables 16
+scene.reference.vertices 590640
+scene.work_offset_change.geometry_uploads 0
+scene.work_offset_change.transform_updates 2
+scene.reference.program_transfers 1
+scene.violation_recolor.program_transfers 0
+scene.violation_recolor.geometry_uploads 0
+# Derived-state shapes (§spec:derived-state-ratchet): sites that keep a copy
+# of state current by events. Checked by test/lint/derived_state_shape_count_test.dart.
+derived_state.subscription_field_assignment 0
+derived_state.foreign_reset 0
+derived_state.unsubscribed_build_read 0
+derived_state.ignoring_rebuild_filter 0
+derived_state.self_reset_request 0
+derived_state.outcome_field 0
+derived_state.side_channel_event_write 0

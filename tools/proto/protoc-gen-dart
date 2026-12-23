@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Dart protobuf generator plugin for buf generate (referenced by
+# buf.gen.yaml).
+#
+# Runs protoc_plugin pinned as a pubspec dev dependency, so the Dart
+# generator version is locked alongside the protobuf runtime the
+# generated code targets. `dart run` must resolve from the workspace
+# root; buf provides no cwd guarantee to plugins, so cd explicitly.
+set -euo pipefail
+
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+
+cd "$PROJECT_ROOT"
+exec dart run protoc_plugin "$@"

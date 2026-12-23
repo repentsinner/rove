@@ -1,0 +1,48 @@
+name: rove_ui
+description: Rove CNC controller UI layer — widgets, layouts, theming, and views.
+version: 0.1.0
+publish_to: none
+
+resolution: workspace
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  rove_domain:
+    path: ../rove_domain
+  rove_application:
+    path: ../rove_application
+  rove_presentation:
+    path: ../rove_presentation
+  cnc_machine_domain:
+    path: ../cnc_machine_domain
+  gcode_core:
+    path: ../gcode_core
+  tech_vis_renderer:
+    path: ../tech_vis_renderer
+  # Scroll widget primitives, published to pub.dev as one package.
+  # See SPEC §spec:scroll-widget-packages.
+  flutter_scroll_kit: ^0.2.0
+  flutter_bloc: ^9.1.1
+  provider: ^6.1.2
+  get_it: ^9.3.0
+  file_picker: ^13.1.0
+  url_launcher: ^6.3.3
+  logging: ^1.0.0
+  workbench_shell: ^1.4.0
+  # HCT tonal palette resolver for RoveDomainTheme. See SPEC §spec:workbench-theme-ownership.
+  material_color_utilities: ^0.13.0
+  material_symbols_icons: ^4.2960.0
+  material_ui: ^1.11.1
+  vector_math: ^2.4.3
+dev_dependencies:
+  camera_rig:
+    path: ../camera_rig
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+  mocktail: ^1.0.4
+  bloc_test: ^10.0.2

@@ -1,0 +1,7 @@
+tags:
+  gpu:
+    # Renders headless through Filament and captures the target, so it
+    # needs a GPU driver: Metal on macOS, OpenGL on Linux, where it also
+    # needs an X display. Start Xvfb directly (Xvfb :99 & DISPLAY=:99);
+    # xvfb-run hangs after dart exits. Skipped by default.
+    skip: "Needs a GPU — run with: dart test --run-skipped -t gpu (on Linux, under an X display)"

@@ -1,0 +1,324 @@
+# This file configures the analyzer, which statically analyzes Dart code to
+# check for errors, warnings, and lints.
+#
+# The issues identified by the analyzer are surfaced in the UI of Dart-enabled
+# IDEs (https://dart.dev/tools#ides-and-editors). The analyzer can also be
+# invoked from the command line by running `flutter analyze`.
+
+# The following line activates a set of recommended lints for Flutter apps,
+# packages, and plugins designed to encourage good coding practices.
+include: package:flutter_lints/flutter.yaml
+
+# The repository's analyzer plugin (packages/rove_analyzer_plugin). The
+# analysis server takes plugins only from these options, at the root of the
+# workspace, and runs the plugin on a file whose own options enable it too,
+# so each workspace package's options carry the same entry.
+plugins:
+  rove_analyzer_plugin:
+    path: packages/rove_analyzer_plugin
+
+analyzer:
+  language:
+    strict-casts: true
+    strict-inference: true
+    strict-raw-types: true
+  errors:
+    # Promote all project-specific lints to error so agent tooling
+    # catches them locally, not just CI via --fatal-infos.
+    prefer_single_quotes: error
+    file_names: error
+    unawaited_futures: error
+    cancel_subscriptions: error
+    close_sinks: error
+    prefer_final_locals: error
+    prefer_final_in_for_each: error
+    avoid_dynamic_calls: error
+    use_colored_box: error
+    use_decorated_box: error
+    sized_box_shrink_expand: error
+    only_throw_errors: error
+    avoid_type_to_string: error
+    no_runtimeType_toString: error
+    avoid_catching_errors: error
+    avoid_catches_without_on_clauses: error
+    use_enums: error
+    directives_ordering: error
+    prefer_final_fields: error
+    prefer_const_declarations: error
+    avoid_redundant_argument_values: error
+    always_declare_return_types: error
+    exhaustive_cases: error
+    no_default_cases: error
+    cast_nullable_to_non_nullable: error
+    parameter_assignments: error
+    avoid_void_async: error
+    unnecessary_late: error
+    prefer_const_constructors: error
+    prefer_asserts_with_message: error
+    avoid_print: error
+  exclude:
+    - hook/**
+    - context/**
+    - toolchain/**
+    - tools/**
+    # The root context keeps every workspace package's lib/, so the analyzer
+    # plugin, which runs only from these options, sees it. Each package's own
+    # analysis checks its tests.
+    - packages/*/test/**
+    # The plugin package is a pub package of its own. Analyzed from here it
+    # would be a second context without the plugin, and the analysis server
+    # would then report analysis finished before the plugin's diagnostics.
+    - packages/rove_analyzer_plugin/**
+    - build/**
+    - android/**
+    - ios/**
+    - windows/**
+    - macos/**
+    - linux/**
+
+linter:
+  # The lint rules applied to this project can be customized in the
+  # section below to disable rules from the `package:flutter_lints/flutter.yaml`
+  # included above or to enable additional rules. A list of all available lints
+  # and their documentation is published at https://dart.dev/lints.
+  #
+  # Instead of disabling a lint rule for the entire project in the
+  # section below, it can also be suppressed for a single line of code
+  # or a specific dart file by using the `// ignore: name_of_lint` and
+  # `// ignore_for_file: name_of_lint` syntax on the line or in the file
+  # producing the lint.
+  rules:
+    - prefer_single_quotes
+    - file_names
+    - unawaited_futures
+    # discarded_futures skipped: 108 false positives from Flutter widget build
+    # methods and event handlers that legitimately discard futures.
+    - cancel_subscriptions
+    - close_sinks
+    - prefer_final_locals
+    - prefer_final_in_for_each
+    - avoid_dynamic_calls
+    - use_colored_box
+    - use_decorated_box
+    - sized_box_shrink_expand
+    - only_throw_errors
+    - avoid_type_to_string
+    - no_runtimeType_toString
+    - avoid_catching_errors
+    - avoid_catches_without_on_clauses
+    - use_enums
+    - directives_ordering
+    - prefer_final_fields
+    - prefer_const_declarations
+    - avoid_redundant_argument_values
+    - always_declare_return_types
+    - exhaustive_cases
+    - no_default_cases
+    - cast_nullable_to_non_nullable
+    - parameter_assignments
+    - avoid_void_async
+    - unnecessary_late
+    - prefer_const_constructors
+    - prefer_asserts_with_message
+# Additional information about this file can be found at
+# https://dart.dev/guides/language/analysis-options
+
+# The CLI reads this section; see tools/ci/analyze.sh. The rules are not
+# registered as an analyzer plugin. The plugin API dart_code_linter uses
+# is the legacy one, which runs inside the IDE's analysis server and keeps
+# its own copy of the analysis there, and CI already enforces the rules.
+dart_code_linter:
+  metrics:
+    cyclomatic-complexity: 20
+    number-of-parameters: 7
+    maximum-nesting-level: 5
+  metrics-exclude:
+    - test/**
+    # Pre-existing ALARM-level complexity — rendering code, deferred to
+    # dedicated refactoring workstream.
+    - lib/infrastructure/rendering/thermion/thermion_object_converter.dart
+    - lib/infrastructure/rendering/thermion/thermion_text_billboard_factory.dart
+  rules:
+    # All rules at severity: error to gate CI and prevent regression.
+    # ── Correctness ──
+    - avoid-dynamic:
+        severity: error
+    - avoid-passing-async-when-sync-expected:
+        severity: error
+    - avoid-redundant-async:
+        severity: error
+    - avoid-unnecessary-type-assertions:
+        severity: error
+    - avoid-unnecessary-type-casts:
+        severity: error
+    - avoid-unrelated-type-assertions:
+        severity: error
+    - avoid-cascade-after-if-null:
+        severity: error
+    - avoid-collection-methods-with-unrelated-types:
+        severity: error
+    - avoid-ignoring-return-values:
+        severity: error
+    - avoid-missing-enum-constant-in-map:
+        severity: error
+    - avoid-throw-in-catch-block:
+        severity: error
+    - avoid-unnecessary-conditionals:
+        severity: error
+    - list-all-equatable-fields:
+        severity: error
+    - no-equal-arguments:
+        severity: error
+    - no-equal-then-else:
+        severity: error
+    - no-boolean-literal-compare:
+        severity: error
+    - no-object-declaration:
+        severity: error
+    - avoid-substring:
+        severity: error
+    # ── Safety / resources ──
+    - always-remove-listener:
+        severity: error
+    - use-setstate-synchronously:
+        severity: error
+    - avoid-global-state:
+        severity: error
+    - avoid-late-keyword:
+        severity: error
+        allow-initialized: true
+    - avoid-non-null-assertion:
+        severity: error
+        exclude:
+          - lib/infrastructure/**
+          - lib/ui/**
+    - no-magic-number:
+        severity: error
+        allowed: [0, 1, -1]
+    - avoid-banned-imports:
+        severity: error
+        entries:
+          - paths:
+              - "lib/(?!di/).*\\.dart"
+            deny:
+              - "package:rove_application/src/"
+              - "package:rove_backend_grblhal/src/"
+              - "package:rove_backend_linuxcnc/src/"
+              - "package:rove_infrastructure/src/"
+              - "package:rove_presentation/src/"
+              - "package:rove_rendering/src/"
+            message: "Import from the package barrel file (for example package:rove_application/rove_application.dart) instead of src/ paths. See SPEC.md §spec:dependency-injection."
+    # ── Style / consistency ──
+    - avoid-unused-parameters:
+        severity: error
+    - avoid-nested-conditional-expressions:
+        severity: error
+    - newline-before-return:
+        severity: error
+    - no-empty-block:
+        severity: error
+    - prefer-trailing-comma:
+        severity: error
+    - prefer-conditional-expressions:
+        severity: error
+    - prefer-moving-to-variable:
+        severity: error
+    - prefer-match-file-name:
+        severity: error
+    - double-literal-format:
+        severity: error
+    - binary-expression-operand-order:
+        severity: error
+    - prefer-enums-by-name:
+        severity: error
+    - prefer-first:
+        severity: error
+    - prefer-first-or-null:
+        severity: error
+    - prefer-immediate-return:
+        severity: error
+    - prefer-iterable-of:
+        severity: error
+    - prefer-last:
+        severity: error
+    - prefer-named-record-fields:
+        severity: error
+    # ── Flutter-specific ──
+    - prefer-const-border-radius:
+        severity: error
+    - avoid-border-all:
+        severity: error
+    - avoid-double-slash-imports:
+        severity: error
+    - avoid-duplicate-exports:
+        severity: error
+    - avoid-expanded-as-spacer:
+        severity: error
+    - avoid-returning-widgets:
+        severity: error
+    - avoid-shrink-wrap-in-lists:
+        severity: error
+    - avoid-unnecessary-setstate:
+        severity: error
+    - avoid-wrapping-in-padding:
+        severity: error
+    - prefer-correct-edge-insets-constructor:
+        severity: error
+    - prefer-media-query-direct-access:
+        severity: error
+    # ── Skipped rules (64 of 84 enabled; 20 skipped) ──
+    #
+    # Irrelevant framework (11):
+    #   avoid-creating-vector-in-update: Flame engine only.
+    #   avoid-initializing-in-on-mount: Flame engine only.
+    #   avoid-redundant-async-on-load: Flame engine only.
+    #   correct-game-instantiating: Flame engine only.
+    #   prefer-intl-name: No intl usage.
+    #   prefer-provide-intl-description: No intl usage.
+    #   provide-correct-intl-args: No intl usage.
+    #   tag-name: Angular only.
+    #   use-design-system-item: Needs custom design system config.
+    #   ban-name: Generic ban mechanism — no names to ban yet.
+    #   only-barrel-import: Mixed import conventions by design (§spec:dependency-injection).
+    #
+    # Conflicts / redundancies (3):
+    #   prefer-commenting-analyzer-ignores: Breaks DCL's own // ignore:
+    #     parser — reason suffixes prevent directive from being recognized.
+    #   no-blank-line-before-single-return: Contradicts newline-before-return.
+    #   prefer-single-quotes: Already enforced by standard linter rules.
+    #
+    # Test-excluded (3):
+    #   avoid-top-level-members-in-tests: test/** in metrics-exclude.
+    #   missing-test-assertion: test/** in metrics-exclude.
+    #   prefer-correct-test-file-name: test/** in metrics-exclude.
+    #
+    # Too opinionated (3):
+    #   format-comment: Flags every lowercase inline comment. High noise.
+    #   prefer-static-class: Anti-idiomatic Dart — top-level functions are fine.
+    #   prefer-define-hero-tag: No Hero widget usage.
+    # ── Ordering ──
+    - arguments-ordering:
+        severity: error
+    - member-ordering:
+        severity: error
+    # ── Naming ──
+    - prefer-correct-identifier-length:
+        severity: error
+        min-identifier-length: 2
+    - prefer-correct-type-name:
+        severity: error
+    - avoid-non-ascii-symbols:
+        severity: error
+    # ── Widget structure ──
+    - prefer-extracting-callbacks:
+        severity: error
+    - prefer-async-await:
+        severity: error
+    - prefer-single-widget-per-file:
+        severity: error
+    - prefer-using-list-view:
+        severity: error
+    - check-for-equals-in-render-object-setters:
+        severity: error
+    - consistent-update-render-object:
+        severity: error

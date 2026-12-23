@@ -1,0 +1,46 @@
+# grblHAL simulator image (SPEC §spec:simulator-journeys, grblHAL).
+#
+# Builds grblHAL/Simulator at the commit pinned in tools/versions.yaml and
+# serves it over WebSocket, the transport Rove uses for grblHAL. The pin
+# fixes the core and SD-card submodules too, since the Simulator commit
+# records theirs.
+#
+# Debian trixie: grblHAL core calls strlcpy, which glibc gained in 2.38;
+# bookworm's 2.36 fails to link. Built by tools/grblhal-sim.sh through
+# build_grblhal_sim_image (tools/ci/_helpers.sh).
+
+FROM debian:trixie-slim AS build
+
+# Full commit SHA of grblHAL/Simulator. No default: the build fails unless
+# the caller supplies the pin, so an upstream push cannot drift in.
+ARG GRBLHAL_SIM_COMMIT
+
+# Fixes carried until upstream takes them. Each one is a `git diff` against
+# the pinned commit, applied in name order; a bump that conflicts fails the
+# build here.
+COPY patches/ /patches/
+
+RUN set -eux; \
+    test -n "${GRBLHAL_SIM_COMMIT}"; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends \
+        ca-certificates git cmake make gcc libc6-dev; \
+    git clone https://github.com/grblHAL/Simulator /src; \
+    git -C /src checkout --detach "${GRBLHAL_SIM_COMMIT}"; \
+    git -C /src submodule update --init --recursive; \
+    for patch in /patches/*.patch; do git -C /src apply --verbose "$patch"; done; \
+    cmake -B /src/build -S /src -DCMAKE_BUILD_TYPE=Release; \
+    cmake --build /src/build --parallel "$(nproc)"
+
+FROM debian:trixie-slim
+
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends python3; \
+    rm -rf /var/lib/apt/lists/*
+
+COPY --from=build /src/build/grblHAL_sim /src/build/grblHAL_validator /opt/grblhal/
+COPY entrypoint.sh seed_settings.py settings.txt ws_shim.py /opt/grblhal/
+
+EXPOSE 80
+ENTRYPOINT ["bash", "/opt/grblhal/entrypoint.sh"]

@@ -1,0 +1,629 @@
+// linuxcnc-ws bridge wire protocol, version 1.
+//
+// This schema is the wire contract. Messages travel as ProtoJSON text
+// frames over WebSocket; both the Python daemon and the Dart
+// `linuxcnc_protocol` package use code generated from this file
+// (`buf generate`), and `buf breaking` (WIRE_JSON) gates changes.
+//
+// Wire conventions:
+//
+// - Every frame carries a `type` field as its discriminator; both
+//   sides route on it before parsing. The fixed value is documented
+//   per message.
+// - Field names on the wire are LinuxCNC's own (verbatim-stat naming —
+//   the bridge does not translate), pinned with explicit `json_name`
+//   where ProtoJSON's default lowerCamelCase would differ.
+// - State values are raw NML integers, transcribed untranslated. Field
+//   semantics are documented by the LinuxCNC Python Interface
+//   reference:
+//   https://linuxcnc.org/docs/stable/html/config/python-interface.html
+// - The daemon serializes with no-presence fields always printed, so
+//   zero-valued stat fields and empty lists appear explicitly on the
+//   wire. `optional` fields are omitted when unset.
+
+syntax = "proto3";
+
+package linuxcnc_ws;
+
+import "google/protobuf/struct.proto";
+
+// ── Server → client ────────────────────────────────────────────────
+
+// Unsolicited identification sent on connect. Identifies the backend
+// so a client can route the connection, and carries the protocol versions
+// the bridge supports; the client must select one before any other
+// traffic.
+message BridgeHello {
+  // Always "hello".
+  string type = 1;
+
+  // Server identity; always "linuxcnc-ws" for this bridge.
+  string server = 2;
+
+  // Bridge daemon version.
+  string server_version = 3 [json_name = "server_version"];
+
+  // Version of the LinuxCNC installation the bridge is attached to.
+  string linuxcnc_version = 4 [json_name = "linuxcnc_version"];
+
+  // Protocol versions the bridge can speak.
+  repeated int32 protocol_versions = 5 [json_name = "protocol_versions"];
+}
+
+// Acknowledges the client's protocol version selection.
+message VersionSelected {
+  // Always "version_selected".
+  string type = 1;
+
+  int32 protocol_version = 2 [json_name = "protocol_version"];
+}
+
+// An error reply from the bridge.
+message BridgeError {
+  // Always "error".
+  string type = 1;
+
+  // Machine-readable error code (e.g. "unsupported_protocol_version").
+  string error = 2;
+
+  // Human-readable detail, when available.
+  optional string detail = 3;
+
+  // Protocol versions the bridge can speak; populated on handshake
+  // failures, empty otherwise.
+  repeated int32 protocol_versions = 4 [json_name = "protocol_versions"];
+
+  // The `request_id` of the [ValidateRequest] or [CommandRequest] this
+  // error answers, so the client fails that request alone. Empty on an
+  // error that answers any other frame, and when the request carried
+  // none. A bridge that predates the field sends an error without it,
+  // which is how a client tells that bridge's errors from this one's.
+  // A command that answers at completion and fails there (error
+  // "command_failed") is answered with this error.
+  string request_id = 5 [json_name = "request_id"];
+}
+
+// A full status snapshot: verbatim stat transcription plus messages
+// drained from the error channel.
+message StatusSnapshot {
+  // Always "status".
+  string type = 1;
+
+  LinuxCncStat stat = 2;
+
+  repeated LinuxCncErrorMessage errors = 3;
+
+  // Static machine definition, populated only on the first snapshot of
+  // each connection (and again only if it changes), omitted on every
+  // subsequent frame. Definition is read once per connection from the
+  // INI — it is not live state, so it is not streamed at liveness rate.
+  // A reconnecting client re-receives it on the new connection's first
+  // snapshot. It is a sibling of `stat`, never a
+  // field inside it: definition must not masquerade as live state.
+  optional LinuxCncMachineDefinition definition = 4;
+
+  // Pending manual tool change. Populated when the interpreter is stalled on an M6 manual tool change
+  // and the bridge owns the io handshake; omitted otherwise. A sibling of
+  // `stat`: it is bridge-derived handshake state read from HAL, not a
+  // native stat field. The operator confirms with the `tool_changed`
+  // command, which drives the acknowledgement.
+  optional ToolChangeRequest tool_change = 5 [json_name = "tool_change"];
+
+  // Display-rate samples of the operator's pinned HAL nodes: the value
+  // `hal.get_value(name)` returned this frame, keyed by the
+  // [StatusRequest.pinned_names] the client sent. Empty when none were
+  // requested or HAL is unavailable. A client refreshes pinned nodes from
+  // this at display rate and the rest of the HAL graph at the slow
+  // [HalIntrospectRequest] rate.
+  map<string, string> sampled_values = 6 [json_name = "sampled_values"];
+
+  // A count the bridge advances each time the controller may have changed
+  // its stored parameters (work offsets, G28, G30): a command reached task,
+  // the task state or mode changed, the interpreter or executor changed
+  // state, or the parameter file was written. The bridge's own parameter
+  // read ([ParametersRequest]) does not advance it. A client asks again
+  // with a [ParametersRequest] when the count differs from the last one it
+  // saw on the connection. The value itself carries no meaning, and it
+  // wraps at 2^32.
+  uint32 parameter_epoch = 7 [json_name = "parameter_epoch"];
+}
+
+// A pending manual tool change the operator must acknowledge. Present on
+// a [StatusSnapshot] only while the interpreter waits for the io
+// handshake to complete.
+message ToolChangeRequest {
+  // Always true when present — the message's presence is the pending
+  // signal, and the field documents it explicitly on the wire.
+  bool pending = 1;
+
+  // The requested tool number (the M6's T-word, via
+  // `iocontrol.0.tool-prep-number`). 0 when the controller reports none.
+  int32 tool_number = 2 [json_name = "tool_number"];
+}
+
+// Acknowledges a dispatched command. Dispatch is non-blocking: serial
+// is the NML serial of the queued command, and completion is observed
+// when a later snapshot's echo_serial_number reaches it.
+//
+// A `home` that carries a `request_id` is acknowledged twice: once on
+// dispatch, and again with `completed` set once the command has
+// finished and no joint is homing. The second ack follows the status
+// snapshot that first shows the cycle ended, on the same connection. A
+// home the controller refuses is answered with a [BridgeError] carrying
+// the `request_id` instead.
+message CommandAck {
+  // Always "command_ack".
+  string type = 1;
+
+  // Echoes the dispatched command name.
+  string command = 2;
+
+  int32 serial = 3;
+
+  // Echoes the request's `request_id`; empty when it carried none.
+  string request_id = 4 [json_name = "request_id"];
+
+  // Whether this ack reports the command finished rather than
+  // dispatched.
+  bool completed = 5;
+}
+
+// Result of a program-file upload. Returned as the ProtoJSON body of the HTTP `PUT /files/{name}` data-plane response —
+// the bulk file bytes travel over HTTP, not this WebSocket control
+// channel, but the structured result stays on the schema.
+message FileUploadResult {
+  // Always "file_upload_result".
+  string type = 1;
+
+  // Controller-absolute path of the stored file; the value to pass to
+  // a subsequent program-open command.
+  string path = 2;
+
+  // Lowercase hex SHA-256 of the stored bytes — the sender checks it
+  // against its local copy to confirm the upload arrived intact.
+  string sha256 = 3;
+
+  // Stored byte count.
+  int64 size = 4;
+}
+
+// A directory listing of the controller's program library, returned as
+// the ProtoJSON body of the HTTP `GET /files` data-plane response.
+//
+// The library is a tree, not a flat list — both `nc_files` and CAM
+// output folders nest. The listing carries
+// it as a flat sequence of file entries, each tagged with its path
+// relative to the program directory root; the client groups entries by
+// path segment to reconstruct the tree. This shape is faithful (a file
+// is a file regardless of depth) and keeps the wire form simple.
+//
+// The root is the controller's `[DISPLAY] PROGRAM_PREFIX` (the same
+// directory the upload data-plane writes into); everything beneath it,
+// including the subdirectories clients upload into, is enumerated —
+// operators may have placed files anywhere.
+message FileListing {
+  // Always "file_listing".
+  string type = 1;
+
+  // One entry per regular file found under the program directory.
+  // Empty when the directory holds no files.
+  repeated FileEntry entries = 2;
+
+  // The program directory root — the controller's `[DISPLAY]
+  // PROGRAM_PREFIX`. A client can label the library with its basename
+  // (e.g. "nc_files"), the way an editor names the open folder.
+  string root = 3;
+}
+
+// One file in a [FileListing].
+message FileEntry {
+  // Path relative to the program directory root, with `/` separators
+  // (e.g. "part.ngc" or "cam/out/part.ngc"). The same value the
+  // client passes to the `GET /files/{path}` fetch data-plane.
+  string path = 1;
+
+  // File size in bytes.
+  int64 size = 2;
+
+  // True when the entry is a directory rather than a regular file.
+  // Omitted (false) for files. Present so a client can surface empty
+  // directories the file-only walk would otherwise drop.
+  bool is_directory = 3 [json_name = "is_directory"];
+}
+
+// Result of validating a program through the controller's own RS274
+// interpreter. Returned in reply to a [ValidateRequest] over the
+// WebSocket control plane.
+//
+// A client parsing G-code with its own parser cannot see controller
+// semantics (the tool table, tool-length offsets, O-word
+// subroutines, remaps, expressions). The bridge runs the selected file
+// through standalone `rs274` against the live tool table and parameter
+// file — the same interpreter the controller executes with — so a fault
+// the controller's interpreter would raise surfaces at load instead of
+// ~1000 lines into the run.
+message ValidationResult {
+  // Always "validation_result".
+  string type = 1;
+
+  // True when the interpreter accepted the whole program (rs274 exited
+  // cleanly); false when it faulted.
+  bool ok = 2;
+
+  // The interpreter's error message, e.g. "Tool 5 not in tool table".
+  // Empty when `ok`.
+  string error_text = 3 [json_name = "error_text"];
+
+  // The source G-code line the interpreter faulted on — the offending
+  // line's text, the interpreter's own error location citation. Empty
+  // when `ok` or when the interpreter reported no line.
+  string line_text = 4 [json_name = "line_text"];
+
+  // 1-based number of the faulting line within the program, or 0 when
+  // `ok` or unknown. The interpreter read frontier is ahead of motion;
+  // this is where interpretation stopped, the error location.
+  int32 line_number = 5 [json_name = "line_number"];
+
+  // The `request_id` of the [ValidateRequest] this result answers. The
+  // client takes a result only when it matches the request it is waiting
+  // on, because a result that arrives after its request was given up
+  // would otherwise read as the verdict on the next program. Empty when
+  // the request carried none.
+  string request_id = 6 [json_name = "request_id"];
+
+  // Lowercase-hex SHA-256 of the program bytes the interpreter was given,
+  // the checksum the `GET /files/{path}` fetch reports. The client
+  // compares it with the checksum of the program it holds, so a verdict
+  // on a file changed since the fetch is not read as a verdict on the
+  // fetched program.
+  string sha256 = 7;
+}
+
+// Live HAL introspection: the whole pin/signal/param graph in one bulk
+// enumeration. Returned in reply to a [HalIntrospectRequest] over the
+// WebSocket control plane, off the display-rate status stream — the
+// client polls it at a slow rate and only while it displays the graph.
+//
+// The bridge reads HAL via the `linuxcnc`-provided `hal` binding's bulk
+// enumeration (`get_info_pins`/`get_info_signals`/`get_info_params`) and
+// transcribes verbatim; type/direction decoding and the dotted-name tree
+// are the client's job.
+message HalIntrospectReply {
+  // Always "hal_introspect".
+  string type = 1;
+
+  // Every HAL entry, flat. The client splits each `name` on `.` to build
+  // the tree. Empty when HAL is unavailable (the bridge serves on, the
+  // section renders empty).
+  repeated HalNode nodes = 2;
+}
+
+// One HAL pin, signal, or parameter. The `type` and `direction` integers
+// are HAL's own enum values, transcribed untranslated (hal.h
+// `hal_type_t`, `hal_pin_dir_t`/`hal_param_dir_t`); the client decodes
+// them. `direction` is absent for signals (HAL
+// signals carry no direction, only a driver), so it is optional.
+message HalNode {
+  // Dotted HAL name, verbatim (`joint.0.pos-fb`, `iocontrol.0.tool-prep-number`).
+  string name = 1;
+
+  // HAL type enum (hal.h `hal_type_t`: 1=bit, 2=float, 3=s32, 4=u32,
+  // 5=port, 6=s64, 7=u64). 0 when the binding does not report one
+  // (parameters omit TYPE).
+  int32 type = 2;
+
+  // HAL direction enum (hal.h: pin 16=in/32=out/48=io; param 64=ro/192=rw).
+  // Omitted for signals, which carry a driver rather than a direction.
+  optional int32 direction = 3;
+
+  // Current value as a string, verbatim from the binding's `VALUE`
+  // (bool/int/float printed). Always present — every enumerated entry has
+  // a live value on LinuxCNC.
+  string value = 4;
+
+  // Which of HAL's three object kinds this node is: "pin" (a component
+  // terminal), "signal" (the wire linking pins), or "param" (a component
+  // knob, not wired). Carried explicitly because the bridge enumerates the
+  // three via separate getters (`get_info_pins`/`get_info_signals`/
+  // `get_info_params`), so the kind is known at the source; the client
+  // must not re-infer it from which fields are present.
+  string kind = 5;
+}
+
+// The interpreter's stored parameters, in reply to a [ParametersRequest]:
+// every work coordinate system's offset and the stored G28 and G30
+// positions. The status channel carries the active system's offset alone
+// (`g5x_offset`), so the bridge reads these from the interpreter's
+// parameter file (`[RS274NGC] PARAMETER_FILE`), numbered parameters
+// 5161-5169 (G28), 5181-5189 (G30) and 5221-5390 (G54 to G59.3).
+//
+// The interpreter writes that file when it synchronises, not when a G10
+// or G30.1 runs. When the interpreter is idle the bridge first asks task
+// to synchronise (`linuxcnc.command.task_plan_synch`), so the values are
+// those the interpreter holds. While it reads or waits the bridge reads
+// the file as last written, and the [StatusSnapshot.parameter_epoch]
+// that follows prompts the next read.
+//
+// Lists are empty when the file could not be read. Lengths and angles are
+// in the machine's units, as the stat's are.
+message ParametersReply {
+  // Always "parameters".
+  string type = 1;
+
+  // G54 to G59.3, in that order, each from its ten parameters.
+  repeated WorkOffsetParameters work_offsets = 2 [json_name = "work_offsets"];
+
+  // The stored G28 position, X Y Z A B C U V W, in machine coordinates
+  // (parameters 5161-5169).
+  repeated double g28 = 3;
+
+  // The stored G30 position, X Y Z A B C U V W, in machine coordinates
+  // (parameters 5181-5189).
+  repeated double g30 = 4;
+
+  // `stat.linear_units` when the bridge read the file: machine units per
+  // millimetre.
+  double linear_units = 5 [json_name = "linear_units"];
+}
+
+// One work coordinate system's stored offset (for G54, parameters
+// 5221-5230; each later system 20 parameters on).
+message WorkOffsetParameters {
+  // X Y Z A B C U V W.
+  repeated double offset = 1;
+
+  // The XY rotation about Z (G10 L2 R), degrees.
+  double rotation = 2;
+}
+
+// ── Client → server ────────────────────────────────────────────────
+
+// Selects the protocol version; must be the first client message.
+message SelectVersion {
+  // Always "select_version".
+  string type = 1;
+
+  int32 protocol_version = 2 [json_name = "protocol_version"];
+}
+
+// Requests one full status snapshot (client-paced polling).
+message StatusRequest {
+  // Always "status".
+  string type = 1;
+
+  // HAL node names the operator has pinned. The bridge samples each by
+  // name with `hal.get_value` on this display-rate poll and returns the
+  // results in [StatusSnapshot.sampled_values]. Empty when nothing
+  // HAL-backed is pinned; the bridge then samples nothing. The set is
+  // small and stable, so it rides every status request rather than a
+  // separate subscription — the bridge holds no per-session state.
+  repeated string pinned_names = 2 [json_name = "pinned_names"];
+}
+
+// Dispatches a named command (e.g. "home" with {"joint": -1}, or "mdi"
+// with {"command": "G55"}, one RS274 line for the MDI interpreter).
+message CommandRequest {
+  // Always "command".
+  string type = 1;
+
+  string name = 2;
+
+  // Command arguments; shape is command-specific. Omitted when the
+  // command takes none.
+  google.protobuf.Struct args = 3;
+
+  // A key the client chooses to match the bridge's answers to this
+  // request: the bridge echoes it on [CommandAck] and [BridgeError].
+  // A `home` that carries one is also answered when it completes.
+  string request_id = 4 [json_name = "request_id"];
+}
+
+// Requests one full HAL introspection enumeration. Like [ValidateRequest]
+// this is a request/reply, not a non-blocking dispatch: the bridge walks
+// the HAL graph and replies with a [HalIntrospectReply]. The client sends
+// it at a slow rate and only while it displays the graph, so the
+// per-walk HAL-mutex cost is bounded to when the operator is looking.
+message HalIntrospectRequest {
+  // Always "hal_introspect".
+  string type = 1;
+}
+
+// Requests the interpreter's stored parameters. The bridge replies with
+// a [ParametersReply].
+message ParametersRequest {
+  // Always "parameters".
+  string type = 1;
+}
+
+// Requests validation of a resident program through the controller's own
+// RS274 interpreter. The bridge replies with a [ValidationResult]. Unlike [CommandRequest] (a
+// non-blocking NML dispatch), this is a request/reply: the bridge runs
+// standalone `rs274` to completion against the live tool table and
+// parameter file before answering.
+message ValidateRequest {
+  // Always "validate".
+  string type = 1;
+
+  // Path of the program to validate, relative to the controller's
+  // `[DISPLAY] PROGRAM_PREFIX`, `/` separators — the same path used by
+  // the `GET /files/{path}` fetch data-plane.
+  string path = 2;
+
+  // A key the client chooses, unique among its requests. The bridge
+  // copies it into the [ValidationResult] or [BridgeError] that answers
+  // this request and reads nothing from it.
+  string request_id = 3 [json_name = "request_id"];
+}
+
+// ── Definition payload ─────────────────────────────────────────────
+
+// Static machine definition the LinuxCNC status channel does not carry:
+// the INI's per-axis and trajectory velocity limits. The status channel
+// reports only current and trajectory-level velocity, not the configured per-axis maxima a discrete jog needs to
+// resolve its dispatch feed, so the bridge reads them from the INI
+// (`linuxcnc.ini`) and reports them here.
+//
+// Generally named for the machine-definition concept, not the single
+// field it carries today: future definition (travel, acceleration,
+// units, kinematics) extends this message additively rather than
+// reshaping the snapshot.
+//
+// Velocities are machine-units/second (LinuxCNC's native INI unit); the
+// client converts to its own units. The trajectory limit is the
+// configured `[TRAJ] MAX_LINEAR_VELOCITY`, distinct from the
+// status channel's current-effective trajectory velocity.
+message LinuxCncMachineDefinition {
+  // Per-axis configured maximum velocity (`[AXIS_*] MAX_VELOCITY`),
+  // machine-units/second, axis order matching the stat pose. An axis
+  // whose INI entry is absent or non-numeric is omitted, so the list
+  // may be shorter than the axis count.
+  repeated double axis_max_velocity = 1 [json_name = "axis_max_velocity"];
+
+  // Trajectory configured maximum linear velocity
+  // (`[TRAJ] MAX_LINEAR_VELOCITY`), machine-units/second; the per-axis
+  // fallback. Omitted when absent or non-numeric.
+  optional double traj_max_velocity = 2 [json_name = "traj_max_velocity"];
+}
+
+// ── Status payload ─────────────────────────────────────────────────
+
+// The transcribed subset of `linuxcnc.stat`. List lengths (positions,
+// homed, limit, axis/joint/spindle entries) are machine-dependent.
+message LinuxCncStat {
+  // Positions and offsets.
+  repeated double actual_position = 1 [json_name = "actual_position"];
+  repeated double position = 2;
+  repeated double g5x_offset = 3 [json_name = "g5x_offset"];
+  int32 g5x_index = 4 [json_name = "g5x_index"];
+  repeated double g92_offset = 5 [json_name = "g92_offset"];
+  repeated double tool_offset = 6 [json_name = "tool_offset"];
+
+  // Task / interpreter / execution state (raw NML values).
+  int32 task_state = 7 [json_name = "task_state"];
+  int32 task_mode = 8 [json_name = "task_mode"];
+  int32 interp_state = 9 [json_name = "interp_state"];
+  int32 exec_state = 10 [json_name = "exec_state"];
+  int32 motion_mode = 11 [json_name = "motion_mode"];
+  int32 state = 12;
+  int32 estop = 13;
+  int32 enabled = 14;
+  int32 paused = 15;
+
+  // Homing and limits (per joint).
+  repeated int32 homed = 16;
+  repeated int32 limit = 17;
+
+  // Axis / joint / spindle structure.
+  int32 axis_mask = 18 [json_name = "axis_mask"];
+  int32 joints = 19;
+  int32 spindles = 20;
+  repeated LinuxCncAxisStat axis = 21;
+  repeated LinuxCncJointStat joint = 22;
+  repeated LinuxCncSpindleStat spindle = 23;
+
+  // Overrides and rates.
+  double feedrate = 24;
+  double rapidrate = 25;
+
+  // Program progress.
+  int32 current_line = 26 [json_name = "current_line"];
+  int32 motion_line = 27 [json_name = "motion_line"];
+  string file = 28;
+
+  // Command correlation and machine identity.
+  int32 echo_serial_number = 29 [json_name = "echo_serial_number"];
+  double linear_units = 30 [json_name = "linear_units"];
+  double angular_units = 31 [json_name = "angular_units"];
+  string ini_filename = 32 [json_name = "ini_filename"];
+
+  // Interpreter read frontier and trajectory-planner depth.
+  // `read_line` is the line the RS274NGC interpreter is currently
+  // READING — it leads `current_line` (executing) and `motion_line`
+  // (motion executing), since the interpreter reads ahead. `queue` is
+  // the current trajectory-planner queue size; `queue_full` flags that
+  // the planner queue is full. (Appended numbers — existing field
+  // numbers are never renumbered.)
+  int32 read_line = 33 [json_name = "read_line"];
+  int32 queue = 34;
+  bool queue_full = 35 [json_name = "queue_full"];
+
+  // Coolant state (1 = on): the controller's actual coolant outputs,
+  // which a client reads back after a manual flood or mist toggle.
+  int32 flood = 36;
+  int32 mist = 37;
+
+  // Actual trajectory velocity, user units per second. LinuxCNC reports
+  // no feed rate per minute, so a client showing a live feed readout
+  // scales this by 60 and by `linear_units`.
+  double current_vel = 38 [json_name = "current_vel"];
+
+  // Whether the optional-stop switch is on: an `M1` holds execution only
+  // while it is. A client placing the cursor at a hold needs it to tell an
+  // `M1` that held from one that was passed over.
+  bool optional_stop = 39 [json_name = "optional_stop"];
+
+  // The interpreter's modal state, as `linuxcnc.stat` reports it. Slot 0
+  // of `gcodes` and of `mcodes` is the interpreter's sequence number, not
+  // a code. Each later `gcodes` slot holds one modal group's active G-code
+  // as its number times ten (10 = G1, 430 = G43, 923 = G92.3), or -1 for
+  // a group with no active code. Each later `mcodes` slot holds an active
+  // M-code's number unscaled, or -1. `settings` is the sequence number,
+  // the feed rate, the spindle speed, and the G64 P and Q tolerances. A
+  // client compares a program's assumptions with these, as grblHAL's
+  // `$G` answer serves.
+  repeated int32 gcodes = 40;
+  repeated int32 mcodes = 41;
+  repeated double settings = 42;
+}
+
+// Per-axis status (`stat.axis` entries).
+message LinuxCncAxisStat {
+  double min_position_limit = 1 [json_name = "min_position_limit"];
+  double max_position_limit = 2 [json_name = "max_position_limit"];
+  double velocity = 3;
+}
+
+// Per-joint status (`stat.joint` entries). The wire name "jointType"
+// is LinuxCNC's own key, not a camelCase translation.
+message LinuxCncJointStat {
+  int32 homed = 1;
+  int32 homing = 2;
+  int32 inpos = 3;
+  int32 enabled = 4;
+  int32 fault = 5;
+  int32 joint_type = 6;
+  double units = 7;
+  double velocity = 8;
+  double min_position_limit = 9 [json_name = "min_position_limit"];
+  double max_position_limit = 10 [json_name = "max_position_limit"];
+  int32 min_hard_limit = 11 [json_name = "min_hard_limit"];
+  int32 max_hard_limit = 12 [json_name = "max_hard_limit"];
+  int32 min_soft_limit = 13 [json_name = "min_soft_limit"];
+  int32 max_soft_limit = 14 [json_name = "max_soft_limit"];
+  int32 override_limits = 15 [json_name = "override_limits"];
+}
+
+// Per-spindle status (`stat.spindle` entries).
+message LinuxCncSpindleStat {
+  // 7 was `increasing`: the LinuxCNC docs list it, but the running
+  // 2.9.8 binding does not expose it (sim-conformance, 2026-06).
+  // Re-add only if a future version pin's binding carries it.
+  reserved 7;
+  reserved "increasing";
+
+  double speed = 1;
+  int32 direction = 2;
+  int32 enabled = 3;
+  int32 brake = 4;
+  double override = 5;
+  int32 override_enabled = 6 [json_name = "override_enabled"];
+  int32 orient_fault = 8 [json_name = "orient_fault"];
+  int32 orient_state = 9 [json_name = "orient_state"];
+}
+
+// One operator/error message drained from LinuxCNC's error channel
+// into a status reply. Kind values are NML message kinds (nml_oi.hh).
+message LinuxCncErrorMessage {
+  int32 kind = 1;
+  string text = 2;
+}

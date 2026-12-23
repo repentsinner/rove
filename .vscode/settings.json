@@ -1,0 +1,23 @@
+{
+  "dart.flutterSdkPath": ".fvm/versions/3.50.4",
+  "dart.analysisExcludedFolders": [
+    "toolchain/",
+    ".fvm/",
+    ".dart_tool/",
+    "build/",
+    "context/"
+  ],
+  "editor.formatOnSave": true,
+  "editor.codeActionsOnSave": {
+    "source.fixAll": "explicit"
+  },
+  "files.associations": {
+    "*.arb": "json"
+  },
+  "files.watcherExclude": {
+    "toolchain/**": true,
+    ".fvm/**": true,
+    ".dart_tool/**": true,
+    "build/**": true
+  }
+}

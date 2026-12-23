@@ -1,0 +1,28 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - "**/*.mocks.dart"
+    - "**/*.g.dart"
+  errors:
+    # Allow missing return types in tests
+    always_declare_return_types: ignore
+    # Allow unused imports in test files (often used for setup)
+    unused_import: ignore
+    # Allow unused elements in test files
+    unused_element: ignore
+    # Allow prefer_const_constructors in tests for readability
+    prefer_const_constructors: ignore
+    # Allow avoid_print in tests
+    avoid_print: ignore
+
+linter:
+  rules:
+    # Test-specific rule adjustments
+    prefer_const_constructors: false
+    avoid_print: false
+    # Keep other important rules
+    always_declare_return_types: true
+    prefer_single_quotes: true
+    sort_constructors_first: true
+    sort_unnamed_constructors_first: true

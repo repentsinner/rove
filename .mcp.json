@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "dart": {
+      "type": "stdio",
+      "command": "${CLAUDE_PROJECT_DIR:-.}/tools/dart-mcp-server.sh",
+      "args": [],
+      "env": {}
+    }
+  }
+}

@@ -1,0 +1,85 @@
+{
+    // Use IntelliSense to learn about possible attributes.
+    // Hover to view descriptions of existing attributes.
+    // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Rove (macOS Debug)",
+            "type": "dart",
+            "request": "launch",
+            "program": "lib/main.dart",
+            "cwd": "${workspaceFolder}",
+            "deviceId": "macos",
+            "flutterMode": "debug",
+            "args": [
+                "--enable-impeller"
+            ],
+            "console": "debugConsole",
+            "preLaunchTask": "activate-environment"
+        },
+        {
+            "name": "Rove (iPad Debug)",
+            "type": "dart",
+            "request": "launch",
+            "program": "lib/main.dart",
+            "cwd": "${workspaceFolder}",
+            "deviceId": "00008132-001E25311E99001C",
+            "flutterMode": "debug",
+            "args": [
+                "--enable-impeller"
+            ],
+        },
+        {
+            "name": "Rove (macOS Profile)",
+            "type": "dart",
+            "request": "launch",
+            "program": "lib/main.dart",
+            "cwd": "${workspaceFolder}",
+            "deviceId": "macos",
+            "flutterMode": "profile",
+            "args": [
+                "--enable-impeller"
+            ],
+            "console": "debugConsole",
+            "preLaunchTask": "activate-environment"
+        },
+        {
+            "name": "Rove (macOS Release)",
+            "type": "dart",
+            "request": "launch",
+            "program": "lib/main.dart",
+            "cwd": "${workspaceFolder}",
+            "deviceId": "macos",
+            "flutterMode": "release",
+            "args": [
+                "--enable-impeller"
+            ],
+            "console": "debugConsole",
+            "preLaunchTask": "activate-environment"
+        },
+        {
+            "name": "Rove Tests",
+            "type": "dart",
+            "request": "launch",
+            "program": "test/",
+            "cwd": "${workspaceFolder}",
+            "args": [
+                "--timeout=60s"
+            ],
+            "console": "debugConsole"
+        },
+        {
+            "name": "Rove Integration Tests",
+            "type": "dart",
+            "request": "launch",
+            "program": "integration_test/",
+            "cwd": "${workspaceFolder}",
+            "deviceId": "macos",
+            "args": [
+                "--timeout=120s"
+            ],
+            "console": "debugConsole"
+        }
+    ]
+}

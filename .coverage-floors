@@ -1,0 +1,9 @@
+# Per-package line coverage floors (§spec:ci-coverage-gates), enforced by
+# tools/coverage-threshold.sh against coverage/combined-lcov.info.
+# Format: <package under packages/> <minimum percent>. Each floor ratchets:
+# raise it when coverage improves, never lower it.
+rove_domain 66
+cnc_machine_domain 37
+gcode_core 85
+tech_vis_thermion 95
+tech_vis_renderer 71

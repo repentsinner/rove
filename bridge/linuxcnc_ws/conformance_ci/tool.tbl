@@ -1,0 +1,6 @@
+T1 P1 Z0.0 D0.0 ;conformance sim tool
+T2 P2 Z0.0 D6.0 ;6mm flat endmill
+T3 P3 Z0.0 D3.175 ;1/8in flat endmill
+T4 P4 Z0.0 D0.0 ;60deg V-bit
+T5 P5 Z0.0 D6.35 ;1/4in compression
+T6 P6 Z0.0 D1.5 ;1.5mm flat endmill

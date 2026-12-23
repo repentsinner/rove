@@ -1,0 +1,40 @@
+{
+  "config": {
+    // MD007: unordered list indent — disabled because sub-lists under
+    // numbered items (1. text\n   - sub) use 3-space continuation indent,
+    // which conflicts with MD007's default 2-space expectation.
+    "MD007": false,
+    // MD013: line length — specs and roadmaps use long descriptive lines.
+    "MD013": false,
+    // MD024: duplicate headings — numbered sections may reuse heading text.
+    "MD024": false,
+    // MD033: inline HTML — not used currently, disabled as precaution.
+    "MD033": false,
+    // MD029: ordered list prefix — re-enabled now that ROADMAP.md uses
+    // un-numbered sections. SPEC.md uses numbered headings (## N.), not
+    // ordered list items, so MD029 does not trigger there.
+    "MD029": true,
+    // MD036: emphasis as heading — false positive on SPEC.md *Status: ...*
+    // lines, which are a structured metadata convention, not heading
+    // substitutes.
+    "MD036": false,
+    // MD060: table column style — new in markdownlint 0.40.0, flags
+    // compact pipe-delimited tables throughout SPEC.md. Disable until
+    // tables are reformatted in a dedicated pass.
+    "MD060": false
+  },
+  // Globs are set via the markdownlint-cli2-action's globs parameter
+  // in spec-lint.yml — not here. Config file only controls rules.
+  // CHANGELOG.md is excluded — release-please generates it and we
+  // don't control its format.
+  // When run locally, pass files explicitly:
+  //   npx markdownlint-cli2 SPEC.md ROADMAP.md
+  "ignores": [
+    "context/**",
+    "toolchain/**",
+    "packages/**",
+    "build/**",
+    "node_modules/**",
+    "docs/**"
+  ]
+}

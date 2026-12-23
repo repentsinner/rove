@@ -1,0 +1,63 @@
+tags:
+  hardware:
+    # Hardware tests require a live grblHAL controller (single WebSocket)
+    # and must run serialized (--concurrency=1). Skipped by default;
+    # use `tools/build.sh test-hardware` to run them.
+    skip: "Requires live controller — run via tools/build.sh test-hardware"
+  linuxcnc-sim:
+    # Requires the §spec:sim-development-loop dev-mode sim (tools/linuxcnc-sim.sh) serving
+    # ws://localhost:5710. Skipped by default; run with --run-skipped.
+    # tools/ci/sim-app.sh boots a sim of its own and runs them all.
+    skip: "Requires LinuxCNC sim — boot tools/linuxcnc-sim.sh first"
+  needs-homing-switches:
+    # A live test that needs a homing cycle that seeks, latches and pulls
+    # off. The bench has homing switches and runs it; a CI job against a
+    # target without them excludes it.
+    {}
+  needs-jog-activity:
+    # A journey that needs the app to tell a jogging machine from one at
+    # rest. Rove's LinuxCNC backend shows a jog as idle, so the LinuxCNC
+    # targets declare it a parity gap
+    # (test/journeys/journey_capabilities.dart).
+    {}
+  needs-offset-table:
+    # A journey that needs the app to read every stored work offset, not
+    # the active one's alone. Rove's LinuxCNC backend reads the active one,
+    # so the LinuxCNC targets declare it a parity gap
+    # (test/journeys/journey_capabilities.dart).
+    {}
+  needs-modal-state:
+    # A journey that needs the app to read the controller's modal state,
+    # the program's units among it. The bridge's status carries no active
+    # G-code, so the LinuxCNC targets declare it a parity gap
+    # (test/journeys/journey_capabilities.dart).
+    {}
+  needs-work-envelope:
+    # A journey that needs a work envelope: the travel the controller
+    # reports, which the app checks jogs and programs against. grblHAL
+    # reports a range only for the axes its homing cycles home, and the
+    # grblHAL sim's home none, so it lacks one
+    # (test/journeys/journey_capabilities.dart).
+    {}
+  needs-stored-g30:
+    # A journey that needs the app to read the controller's stored G30
+    # position. The bridge's status carries none, so the LinuxCNC targets
+    # declare it a parity gap (test/journeys/journey_capabilities.dart).
+    {}
+  needs-join-running:
+    # A journey that connects again to a controller still running the
+    # program its closed link left. Rove's grblHAL backend refuses that
+    # link as another sender's, so the grblHAL targets declare it a parity
+    # gap (test/journeys/journey_capabilities.dart).
+    {}
+  grblhal-sim-gap:
+    # A live test the grblHAL sim (sim/grblhal) cannot pass for a defect of
+    # its own. It runs on the bench with the rest of `hardware`;
+    # tools/ci/grblhal-sim-app.sh excludes it. Remove the tag when its test
+    # passes on the sim.
+    {}
+  count-budget:
+    # Count budgets against .count-baseline (§spec:frame-budget-ratchet).
+    # tools/ci/count-budget.sh runs them on every CI build; the root test
+    # run excludes them so a diff-scoped build still gates them once.
+    {}

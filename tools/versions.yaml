@@ -1,0 +1,71 @@
+# Tool versions for local toolchain
+# Single source of truth for all development dependencies
+# This file is parsed by both Bash and Fish shell activation scripts
+#
+# Flutter version is pinned in .fvmrc (managed by FVM)
+
+# Platform tool minimum versions
+platform:
+  xcode_min_version: 15.0
+  android_sdk_version: 34.0.0
+
+
+
+# Build tool versions
+build_tools:
+  cmake_version: 3.28.1
+  cmake_min_version: 3.18.0
+
+# Filament tools (matc, cmgen)
+#
+# Bootstrap fallback only. The authority is the Filament release that
+# thermion bundles: tools/resolve-filament-version.sh derives it, and
+# tools/setup-matc.sh prefers that over these values. They apply solely to a
+# tree that has not run `flutter pub get` yet, where thermion cannot be
+# resolved.
+#
+# Kept in step with thermion's current Filament so a bootstrap install is not
+# immediately stale. A mismatch is caught at material-compile time rather
+# than surfacing as a render-thread SIGABRT at startup.
+filament:
+  matc_version: 1.77.2
+  cmgen_version: 1.77.2
+
+# Python: uv is a bootstrap tool installed per user, like fvm. Its floor is
+# `required-version` in bridge/linuxcnc_ws/pyproject.toml (enforced by uv),
+# the interpreter is pinned in bridge/linuxcnc_ws/.python-version, and
+# dependency versions are locked in bridge/linuxcnc_ws/uv.lock.
+
+# LinuxCNC pin for the binding-conformance CI container (SPEC §spec:binding-conformance).
+# Matches the reference machine. The linuxcnc.org bookworm package
+# carries Debian epoch 1; tools/ci/conformance.sh derives the apt pin
+# "1:<version>" from this value.
+linuxcnc:
+  version: 2.9.8
+
+# grblHAL simulator pin for the dev-mode grblHAL sim (sim/grblhal,
+# tools/grblhal-sim.sh). A full grblHAL/Simulator commit SHA: upstream
+# tags no releases, and the commit fixes the core and SD-card submodules.
+grblhal_sim:
+  commit: bfbb08fea98f0131db5a5e33287330638d3d6c92
+
+# Wire-schema toolchain for the linuxcnc_ws bridge protobuf contract.
+# buf compiles/lints the schema and gates breaking changes; protoc
+# supplies the builtin Python generator. The Dart generator
+# (protoc_plugin) and the runtimes are pinned in pubspec.yaml (Dart)
+# and bridge/linuxcnc_ws/uv.lock (Python).
+proto:
+  buf_version: 1.75.0
+  protoc_version: 36.2
+
+
+# Governance markdown linter, invoked by tools/ci/governance.sh.
+#
+# Owned tier (§spec:toolchain): the gate invokes it and its version changes
+# output — lint rules are added and retired between releases. It is not
+# installed into toolchain/, because `npx <pkg>@<version>` resolves the exact
+# version on demand; the pin is the enforcement. Unpinned, `npx
+# markdownlint-cli2` fetched whatever npm called latest, so the contract this
+# gate enforces could change with no commit to this repository.
+governance:
+  markdownlint_cli2_version: 0.24.1

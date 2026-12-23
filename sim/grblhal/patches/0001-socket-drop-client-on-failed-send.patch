@@ -1,0 +1,44 @@
+diff --git a/src/simulator.c b/src/simulator.c
+index a73f110..b3bbad6 100644
+--- a/src/simulator.c
++++ b/src/simulator.c
+@@ -23,6 +23,20 @@
+   along with Grbl.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
++#ifndef WIN32
++#include <errno.h>
++#include <sys/socket.h>
++#include <unistd.h>
++// MSG_NOSIGNAL makes a send to a peer that has gone away fail with EPIPE,
++// where a plain write() raises SIGPIPE and kills the simulator. Platforms
++// without it (macOS) send with no flags.
++#ifdef MSG_NOSIGNAL
++#define SIM_SEND_FLAGS MSG_NOSIGNAL
++#else
++#define SIM_SEND_FLAGS 0
++#endif
++#endif
++
+ #include <stdio.h>
+ #include <stdbool.h>
+ #include <stdlib.h>
+@@ -260,9 +274,15 @@ void sim_socket_out (uint8_t data)
+                 exit(-10);
+         }
+ #else
+-        if(sim.socket_fd) {
+-            if(write(sim.socket_fd, buf, len) < 0)
+-                exit(-10);
++        // A failed send drops the client, as a controller drops a dead link,
++        // and the next poll of sim_socket_in() accepts a new one. Exiting
++        // instead ends the simulator whenever a client disconnects while a
++        // reply is in flight. A full send buffer (EAGAIN) loses the line.
++        if(sim.socket_fd > 0) {
++            if(send(sim.socket_fd, buf, len, SIM_SEND_FLAGS) < 0 && errno != EAGAIN && errno != EWOULDBLOCK) {
++                close(sim.socket_fd);
++                sim.socket_fd = 0;
++            }
+         }
+ #endif
+         // don't print comment on next line if we are just printing to avoid buffer overflow

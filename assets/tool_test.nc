@@ -1,0 +1,63 @@
+; Tool change test — frequent M6 with minimal moves
+G90 G94 G17 G21
+G28 G91 Z0
+G90
+
+; Tool 1 — roughing
+T1 M6
+S8000 M3
+G0 X0 Y0
+G0 Z5
+G1 Z-2 F500
+G1 X50 F1500
+G1 Y50
+G1 X0
+G1 Y0
+G0 Z5
+
+; Tool 2 — finishing
+T2 M6
+S12000 M3
+G0 X5 Y5
+G1 Z-1 F300
+G1 X45 F2000
+G1 Y45
+G1 X5
+G1 Y5
+G0 Z5
+
+; Tool 3 — V-bit
+T3 M6
+S18000 M3
+G0 X10 Y10
+G1 Z-0.5 F200
+G1 X40 F1000
+G1 Y40
+G0 Z5
+
+; Tool 4 — drill
+T4 M6
+S6000 M3
+G0 X10 Y10
+G1 Z-5 F150
+G0 Z5
+G0 X25 Y25
+G1 Z-5 F150
+G0 Z5
+G0 X40 Y40
+G1 Z-5 F150
+G0 Z5
+
+; Tool 5 — chamfer
+T5 M6
+S10000 M3
+G0 X0 Y0
+G1 Z-1 F300
+G2 X25 Y25 I25 J0 F800
+G0 Z5
+
+M5
+G0 Z25
+G28 G91 Z0
+G90
+M30

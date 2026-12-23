@@ -1,0 +1,76 @@
+// Unlit, translucent surface under the ground grid, so the ground reads as
+// a surface against the background behind the 3D view.
+//
+// The geometry is one quad over the ground patch, in the plane of the grid.
+// Its alpha fades per pixel through ground_fade.fs, which the ground grid's
+// line style shares, so the fill fades out exactly where the grid does.
+//
+// The renderer draws the fill first among translucent geometry (render
+// priority 0), so the grid lines and every other translucent line blend
+// over it. It depth-tests against the opaque scene and writes no depth, so
+// models and opaque line bodies in front of it stay untouched.
+
+material {
+    name : GroundFill,
+
+    parameters : [
+        {
+            type : float4,
+            name : fillColor,
+            precision : low
+        },
+        {
+            type : float3,
+            name : fadeCenter,
+            precision : high
+        },
+        {
+            type : float3,
+            name : fadeU,
+            precision : high
+        },
+        {
+            type : float3,
+            name : fadeV,
+            precision : high
+        },
+        {
+            type : float,
+            name : fadeRadius,
+            precision : high
+        },
+        {
+            type : float2,
+            name : horizonFade,
+            precision : medium
+        }
+    ],
+
+    requires : [ position ],
+
+    shadingModel : unlit,
+    blending : transparent,
+    depthWrite : false,
+    depthCulling : true,
+    culling : none,
+    vertexDomain : object,
+
+    variantFilter : [
+        skinning, shadowReceiver, vsm,
+        directionalLighting
+    ]
+}
+
+fragment {
+    #include "ground_fade.fs"
+
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+
+        float alpha = materialParams.fillColor.a *
+            groundFade(getUserWorldPosition());
+
+        // Premultiplied alpha for correct transparent blending.
+        material.baseColor = vec4(materialParams.fillColor.rgb * alpha, alpha);
+    }
+}

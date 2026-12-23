@@ -1,0 +1,30 @@
+{
+  "initialize": [
+    "createViewer",
+    "toolIndicator.initialize",
+    "groundFill.initialize",
+    "setRendering true",
+    "setBackgroundColor 0.0 0.0 0.0 0.0",
+    "setPostProcessing false",
+    "addDirectLight DIRECTIONAL color=LinearColor(1.0, 1.0, 1.0) intensity=100000.0 castShadows=true direction=0.577350,-0.577350,-0.577350",
+    "addDirectLight DIRECTIONAL color=LinearColor(1.0, 1.0, 1.0) intensity=30000.0 castShadows=false direction=-0.666667,-0.333333,-0.666667",
+    "addDirectLight DIRECTIONAL color=LinearColor(1.0, 1.0, 1.0) intensity=20000.0 castShadows=false direction=0.000000,-0.447214,0.894427",
+    "loadIbl assets/ibl/studio_small_09/studio_small_09_ibl.ktx 25000.0",
+    "initialized true"
+  ],
+  "camera": [
+    "camera.lookAt 100.000000,300.000000,300.000000 focus=100.000000,0.000000,-100.000000 up=0.000000,0.800000,-0.600000"
+  ],
+  "first frame": [
+    "camera.setProjectionFromVerticalFieldOfView degrees=46.397181 near=0.1 far=10000.0 aspect=1.333333",
+    "lines.setPixelScale 1.0"
+  ],
+  "same viewport": [],
+  "resized viewport": [
+    "camera.setProjectionFromVerticalFieldOfView degrees=46.397181 near=0.1 far=10000.0 aspect=4.000000",
+    "lines.setPixelScale 2.0"
+  ],
+  "wider lens": [
+    "camera.setProjectionFromVerticalFieldOfView degrees=92.794362 near=0.1 far=10000.0 aspect=4.000000"
+  ]
+}

@@ -1,0 +1,23 @@
+name: gcode_core
+description: G-code parsing and path representation for CNC applications.
+version: 0.1.0
+publish_to: none
+
+resolution: workspace
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  equatable: ^3.0.0
+  meta: ^1.17.0
+  tech_vis:
+    git:
+      url: https://github.com/repentsinner/tech_vis.git
+      ref: ee20a6cbd2333d6a89324efde8a0c6fbd0a78cb4
+      path: dart
+  vector_math: ^2.4.3
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.24.0

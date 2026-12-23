@@ -1,0 +1,1 @@
+{"type": "hal_introspect", "nodes": [{"name": "joint.0.pos-fb", "type": 2, "direction": 32, "value": "12.5", "kind": "pin"}, {"name": "spindle-speed", "type": 2, "value": "0.0", "kind": "signal"}, {"name": "joint.0.home-offset", "direction": 192, "value": "1.0", "kind": "param", "type": 0}]}

@@ -1,0 +1,2 @@
+ignore:
+  - get_it  # used via injectable re-exports

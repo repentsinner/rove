@@ -1,0 +1,121 @@
+#!/bin/bash
+
+# Pre-commit hook to run Flutter static analysis
+# This hook runs static analysis on the Flutter projects and blocks commits if issues are found
+
+set -e  # Exit on any error
+
+# Activate local toolchain environment
+GIT_ROOT=$(git rev-parse --show-toplevel)
+if [[ -f "$GIT_ROOT/tools/activate-env.sh" ]]; then
+    source "$GIT_ROOT/tools/activate-env.sh"
+else
+    echo "Warning: Could not find toolchain activation script at $GIT_ROOT/tools/activate-env.sh"
+    echo "Pre-commit hook will attempt to use system Flutter installation"
+fi
+
+# ANSI color codes for output
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+NC='\033[0m' # No Color
+
+# Project paths to analyze (relative to git root)
+FLUTTER_PROJECTS=(
+    "."  # Root-level Flutter project
+)
+
+echo -e "${BLUE}🔍 Running static analysis on Flutter projects...${NC}"
+
+# Track analysis status
+ANALYSIS_FAILED=false
+
+# Function to run static analysis on a Flutter project
+run_flutter_analysis() {
+    local project_path="$1"
+    local full_path="$GIT_ROOT/$project_path"
+
+    if [ ! -d "$full_path" ]; then
+        echo -e "${YELLOW}⚠️  Warning: Flutter project directory not found: $project_path${NC}"
+        return 0
+    fi
+
+    if [ ! -f "$full_path/pubspec.yaml" ]; then
+        echo -e "${YELLOW}⚠️  Warning: No pubspec.yaml found in $project_path, skipping...${NC}"
+        return 0
+    fi
+
+    echo -e "${BLUE}📁 Analyzing: $project_path${NC}"
+
+    cd "$full_path"
+
+    # Check if Flutter is available
+    if ! command -v flutter &> /dev/null; then
+        echo -e "${RED}❌ Flutter command not found. Please ensure Flutter is installed and in PATH.${NC}"
+        return 1
+    fi
+
+    # Get Flutter version for diagnostics
+    echo -e "${BLUE}Flutter version:${NC}"
+    flutter --version
+    echo ""
+
+    # Run Flutter analyze with fatal warnings
+    # Note: uses 'flutter analyze' instead of 'dart analyze' because
+    # this project uses native assets (hook/build.dart) which the
+    # standalone dart analyzer plugin cannot compile to AOT
+    echo -e "${BLUE}Running flutter analyze --fatal-warnings...${NC}"
+    if ! flutter analyze --fatal-warnings 2>&1; then
+        echo -e "${RED}❌ Static analysis failed for $project_path${NC}"
+        echo -e "${RED}   Please fix the above issues before committing.${NC}"
+        return 1
+    fi
+
+    echo -e "${GREEN}✅ Static analysis passed for $project_path${NC}"
+    return 0
+}
+
+
+# Analyze each Flutter project
+for project in "${FLUTTER_PROJECTS[@]}"; do
+    if ! run_flutter_analysis "$project"; then
+        ANALYSIS_FAILED=true
+    fi
+done
+
+# Run dart_code_linter rules (not loaded by flutter analyze CLI)
+echo -e "${BLUE}🔍 Running dart_code_linter analysis...${NC}"
+if ! dart run dart_code_linter:metrics analyze --set-exit-on-violation-level=alarm --reporter=console lib tools 2>&1; then
+    echo -e "${RED}❌ dart_code_linter analysis failed${NC}"
+    ANALYSIS_FAILED=true
+else
+    echo -e "${GREEN}✅ dart_code_linter analysis passed${NC}"
+fi
+
+# Run architectural boundary check
+echo -e "${BLUE}🏗️  Checking DDD architectural boundaries...${NC}"
+if ! dart "$GIT_ROOT/tools/check_imports.dart" 2>&1; then
+    echo -e "${RED}❌ Architectural boundary check failed${NC}"
+    ANALYSIS_FAILED=true
+else
+    echo -e "${GREEN}✅ Architectural boundaries OK${NC}"
+fi
+
+# Check if any analysis failed
+if [ "$ANALYSIS_FAILED" = true ]; then
+    echo ""
+    echo -e "${RED}❌ Pre-commit hook failed: Static analysis issues detected${NC}"
+    echo -e "${YELLOW}📋 To fix these issues:${NC}"
+    echo -e "   1. Review and fix the reported warnings and errors"
+    echo -e "   2. Run 'flutter analyze' or 'dart analyze' in the project directory"
+    echo -e "   4. Commit your changes again"
+    echo ""
+    echo -e "${YELLOW}💡 To bypass this hook (not recommended):${NC}"
+    echo -e "   git commit --no-verify"
+    echo ""
+    exit 1
+fi
+
+echo -e "${GREEN}🎉 All checks passed: static analysis!${NC}"
+exit 0
