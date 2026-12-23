@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:logging/logging.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rove_application/rove_application.dart';
@@ -7,6 +8,8 @@ import 'package:rove_domain/rove_domain.dart';
 import 'package:workbench_shell/workbench_shell.dart';
 
 import '../../theming/layout_constants.dart';
+
+final _log = Logger('Explorer');
 
 /// Explorer pane — directory tree of the active program folder
 /// (§spec:program-library).
@@ -454,18 +457,71 @@ class _TreeNode {
 /// Invoke the native folder picker and, on a non-null result, write the chosen
 /// path to the active profile's `programDirectory`. The [FileManagementBloc]
 /// auto-refreshes off the active-profile stream, so the listing repopulates.
-/// No-op when there is no active profile.
+/// No-op when there is no active profile. Reports a folder Rove cannot read
+/// programs from to the operator, and leaves the profile unchanged.
 Future<void> pickProgramFolder(BuildContext context) async {
   final profileBloc = context.read<ProfileManagementBloc>();
   final active = profileBloc.state.activeProfile;
   if (active == null) return;
-  final path = await FilePicker.getDirectoryPath();
-  if (path == null) return;
+  final Uri? folder;
+  try {
+    folder = await FilePicker.pickDirectory();
+  } on Exception catch (e) {
+    _log.warning('Folder pick failed', e);
+    if (context.mounted) _reportFolderNotSet(context);
+    return;
+  }
+  if (folder == null) return; // User cancelled
   if (!context.mounted) return;
+  final path = programFolderPath(folder);
+  if (path == null) {
+    _log.warning('Picked folder has no file path: scheme=${folder.scheme}');
+    _reportFolderNotSet(context);
+    return;
+  }
   profileBloc.add(
     ProfileManagementUpdateRequested(
       profileId: active.id,
       change: (profile) => profile.copyWith(programDirectory: path),
+    ),
+  );
+}
+
+/// Returns the file path of [folder] as `programDirectory` holds it, without
+/// the trailing separator a directory URI carries. Returns null when [folder]
+/// names no file path, as an Android `content://` URI does.
+///
+/// [windows] picks the path style, and defaults to the running platform's.
+@visibleForTesting
+String? programFolderPath(Uri folder, {bool? windows}) {
+  if (!folder.isScheme('file')) return null;
+  final path = folder.toFilePath(windows: windows);
+  final isRoot = path == '/' || _windowsDriveRoot.hasMatch(path);
+  final endsInSeparator = path.endsWith('/') || path.endsWith(r'\');
+  return endsInSeparator && !isRoot ? path.substring(0, path.length - 1) : path;
+}
+
+final _windowsDriveRoot = RegExp(r'^[A-Za-z]:\\$');
+
+/// Tells the operator that the program folder is unchanged.
+void _reportFolderNotSet(BuildContext context) {
+  final taskId = UserTaskIds.profileOperationFailedFor('set program folder');
+  const summary =
+      'Rove cannot read programs from this folder. Choose another folder.';
+  context.read<EventJournal>().publish(
+    OperatorEvent(
+      subject: EventSubject(EventKind.operation, taskId),
+      source: .profileManager,
+      summary: summary,
+      attention: UserTask(
+        id: taskId,
+        type: .error,
+        source: .profileManager,
+        title: 'Program Folder Not Set',
+        description: summary,
+        defaultAction: dismissAction,
+      ),
+      deliver: true,
     ),
   );
 }
