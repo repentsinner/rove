@@ -6,6 +6,7 @@ import 'package:rove_application/rove_application.dart';
 import 'package:rove_domain/rove_domain.dart';
 import 'package:rove_ui/src/widgets/sidebars/app_settings.dart';
 
+import '../helpers/fake_directory_picker.dart';
 import '../helpers/mock_blocs.dart';
 import '../helpers/pump_helpers.dart';
 
@@ -22,7 +23,7 @@ MachineProfile _profile({String? programDirectory}) => MachineProfile(
 ProfileManagementLoaded _loaded(MachineProfile profile) =>
     ProfileManagementLoaded(profiles: [profile], activeProfile: profile);
 
-Future<void> _pump(
+Future<MockProfileManagementBloc> _pump(
   WidgetTester tester,
   MachineProfile profile, {
   ProfileManagementState? state,
@@ -47,6 +48,7 @@ Future<void> _pump(
     profileBloc: profileBloc,
   );
   await tester.pump();
+  return profileBloc;
 }
 
 void main() {
@@ -70,5 +72,23 @@ void main() {
 
     expect(find.text('/home/operator/nc_files'), findsOneWidget);
     expect(find.text('Not set'), findsNothing);
+  });
+
+  testWidgets('Choose Folder writes the picked path to the profile', (
+    tester,
+  ) async {
+    registerFallbackValue(const ProfileManagementLoadRequested());
+    useDirectoryPicker(() async => Uri.directory('/srv/nc_files'));
+    final profileBloc = await _pump(tester, _profile());
+
+    await tester.ensureVisible(find.text('Choose Folder'));
+    await tester.tap(find.text('Choose Folder'));
+    await tester.pump();
+
+    final event =
+        verify(() => profileBloc.add(captureAny())).captured.single
+            as ProfileManagementUpdateRequested;
+    expect(event.profileId, 'p1');
+    expect(event.change(_profile()).programDirectory, '/srv/nc_files');
   });
 }
