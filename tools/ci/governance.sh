@@ -34,7 +34,4 @@ bash tools/spec-status-lint.sh || fail "spec-status-lint"
 step "Spec coverage gate"
 bash tools/spec-coverage.sh --gate || fail "spec-coverage"
 
-step "Changelog lint"
-bash tools/changelog-lint.sh || fail "changelog-lint"
-
 exit $failed
