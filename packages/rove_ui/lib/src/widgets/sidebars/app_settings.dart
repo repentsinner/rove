@@ -17,6 +17,7 @@ import '../form_controls.dart';
 import '../owned_text_field.dart';
 import '../section_content.dart';
 import '../sidebar_sections/inlay_hint_settings_section.dart';
+import 'explorer.dart' show pickProgramFolder;
 
 final _log = Logger('AppSettings');
 
@@ -481,23 +482,11 @@ class _MachineProfilePaneState extends State<_MachineProfilePane> {
             RoveActionButton(
               icon: Symbols.folder_open_rounded,
               label: 'Choose Folder',
-              onPressed: () => _pickProgramDirectory(currentProfile),
+              onPressed: () => pickProgramFolder(context),
             ),
           ],
         ),
       ],
-    );
-  }
-
-  Future<void> _pickProgramDirectory(MachineProfile currentProfile) async {
-    final path = await FilePicker.getDirectoryPath();
-    if (path == null) return; // User cancelled
-    if (!mounted) return;
-    context.read<ProfileManagementBloc>().add(
-      ProfileManagementUpdateRequested(
-        profileId: currentProfile.id,
-        change: (profile) => profile.copyWith(programDirectory: path),
-      ),
     );
   }
 
