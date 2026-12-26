@@ -1120,8 +1120,8 @@ Spec: §spec:ci-pipeline-architecture.
 
 ### CI merge queue §road:ci-merge-queue
 
-Add `merge_group` trigger; PR → quick, merge queue → full. Blocked —
-requires org-owned public repo.
+Require a merge queue in the ruleset, so each change is tested on the
+`main` it lands on. Blocked: requires an org-owned public repo.
 
 ## CD pipeline §road:cd-pipeline
 
