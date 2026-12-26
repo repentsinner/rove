@@ -245,6 +245,8 @@ follows this document.
   treats an unsuitable max rate as a config error, not a UI workaround.
 - **One app, both controllers.** grblHAL and LinuxCNC behind one
   surface with server-first auto-detection; no competitor spans both.
+  The operator it serves is one moving from grblHAL to LinuxCNC, whose
+  interface stays the same while the controller changes.
 
 **Scoped by decision:**
 
@@ -278,9 +280,10 @@ follows this document.
   LinuxCNC machine over the shop network and watch live position in
   the 3D view, so that I can monitor the machine without standing
   at the console or streaming its desktop. (→ criteria 1–3, 5)
-- As an operator with machines of both controller types, I want
-  profiles for each in the same machine list and to switch between
-  them by tapping, so that one app runs my shop. (→ criteria 1, 4)
+- As an operator moving from grblHAL to LinuxCNC, I want profiles for
+  both in the same machine list and the same interface on each, so that
+  I change controllers without relearning how to run the machine.
+  (→ criteria 1, 4)
 - As a cautious operator, I want to open Rove alongside AXIS during
   commissioning and see the same positions in both, so that I can
   trust Rove before retiring the local GUI. (→ criterion 6)

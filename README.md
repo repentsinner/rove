@@ -28,9 +28,11 @@ within reach.
   move in visible steps. Rove asks 125 times a second. It aims to hold the
   display's full frame rate while a program runs and the operator orbits
   a toolpath of 120,000 segments.
-- **One interface for grblHAL and LinuxCNC.** Rove detects which
-  controller answers and shows the same screens and controls for both. A
-  shop with one of each needs one application.
+- **An interface that stays when the controller changes.** Moving a
+  machine from grblHAL to LinuxCNC usually means learning a new interface
+  as well as a new controller. Rove detects which one it's connected to
+  and shows the same screens and controls for both, so what an operator
+  learned on grblHAL carries over.
 - **A toolpath that shows what the machine will do.** Color shows the
   feed rate, and opacity shows the spindle speed. During a run, finished
   moves dim and the moves coming up in the next moments glow.
