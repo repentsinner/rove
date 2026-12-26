@@ -6,8 +6,8 @@ Problem-space requirements for Rove.
 
 Desktop CNC operators lack a modern, safe, cross-platform G-code
 sender combining low-latency control with high-quality 3D toolpath
-visualization. Existing senders (gSender, CNCjs, UGS) are
-Electron-based with performance limitations, platform-locked, or
+visualization. Existing senders poll the controller 4 to 10 times a
+second by default (§req:capability-parity), are platform-locked, or
 lack safety-first design for hobbyist operators.
 
 Rove solves this for grblHAL machines. The reference machine
@@ -204,6 +204,13 @@ follows this document.
 
 **Differentiators (the wedge) — where Rove leads the field:**
 
+- **Display-rate response.** The primary differentiator. Rove polls
+  machine state at 125 Hz and targets 60 to 120 frames per second while
+  the machine moves (§req:quality-attributes). Default status intervals
+  in the field are 250 ms (gSender, CNCjs), 200 ms (UGS, ioSender),
+  125 ms (bCNC), and 100 ms (ncSender, and the common LinuxCNC
+  `[DISPLAY]CYCLE_TIME`). (Verified 2026-12 in each project's source
+  or documentation.)
 - **Visualization fidelity.** GPU-batched 3D (Filament/Thermion) at
   display rate with machine-aware encoding (feedrate, spindle,
   execution progress) and pre-visualized generated motion (clearance
@@ -211,7 +218,10 @@ follows this document.
   ships.
 - **Touch-first remote operation.** A tablet-native control surface
   over the shop network, speaking machine state rather than streaming
-  a remote desktop. No incumbent GUI or sender owns this lane.
+  a remote desktop. Remote operation alone does not distinguish Rove:
+  CNCjs, gSender, and ncSender serve a browser interface to other
+  devices, and community web front ends exist for LinuxCNC. The lead is
+  a native client at display rate.
 - **Material-aware safety.** Through-cut Z-clamping against a probed
   spoilboard reference protects the work surface on variable-thickness
   sheet goods — adjacent to bCNC's auto-leveling but aimed at the
