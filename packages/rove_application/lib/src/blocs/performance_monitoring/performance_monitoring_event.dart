@@ -39,6 +39,12 @@ final class PerformanceMonitoringEventRecorded
   List<Object> get props => [source];
 }
 
+/// Record a status request sent to the controller
+final class PerformanceMonitoringStatusRequested
+    extends PerformanceMonitoringEvent {
+  const PerformanceMonitoringStatusRequested();
+}
+
 /// Request performance analysis
 final class PerformanceMonitoringAnalysisRequested
     extends PerformanceMonitoringEvent {

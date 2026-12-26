@@ -37,13 +37,8 @@ sealed class PerformanceSource extends Equatable {
   }
 
   /// Get performance level based on percentage of target rate achieved
-  PerformanceLevel getPerformanceLevel(double actualRate) {
-    final percentage = actualRate / targetRate;
-    if (percentage >= 0.95) return .excellent;
-    if (percentage >= 0.90) return .good;
-
-    return .poor;
-  }
+  PerformanceLevel getPerformanceLevel(double actualRate) =>
+      PerformanceLevel.ofShare(actualRate / targetRate);
 
   @override
   List<Object> get props => [name, targetRate, units];

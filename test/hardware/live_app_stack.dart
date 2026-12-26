@@ -90,6 +90,7 @@ class LiveApp {
       communicationRepository: repository,
       protocolService: protocol,
       pinnedHalNamesProvider: PinnedHalNamesProvider(),
+      performance: _performanceMonitoring,
     );
     performance = MachinePerformanceCubit(distributor, link: _connection.bloc);
     coordinates = MachineCoordinatesCubit(distributor, link: _connection.bloc);

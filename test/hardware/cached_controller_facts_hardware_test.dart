@@ -139,6 +139,7 @@ class _LiveRun {
       communicationRepository: repository,
       protocolService: protocol,
       pinnedHalNamesProvider: PinnedHalNamesProvider(),
+      performance: _performanceMonitoring,
     );
     _performance = MachinePerformanceCubit(
       _distributor,

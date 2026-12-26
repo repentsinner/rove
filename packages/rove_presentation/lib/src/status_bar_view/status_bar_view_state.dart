@@ -43,8 +43,12 @@ class StatusBarViewState extends Equatable {
   /// Overall performance level (excellent, good, poor).
   final PerformanceLevel performanceLevel;
 
-  /// Formatted performance display text.
+  /// The text beside the performance indicator. Empty while healthy
+  /// (§spec:performance-indicator).
   final String performanceDisplayText;
+
+  /// Every performance figure, one to a line, for the indicator's hover.
+  final String performanceDetails;
 
   const StatusBarViewState({
     this.phase = SystemPhase.disconnected,
@@ -59,6 +63,7 @@ class StatusBarViewState extends Equatable {
     this.rxBytesAvailable,
     this.performanceLevel = PerformanceLevel.excellent,
     this.performanceDisplayText = '',
+    this.performanceDetails = '',
   });
 
   @override
@@ -75,5 +80,6 @@ class StatusBarViewState extends Equatable {
     rxBytesAvailable,
     performanceLevel,
     performanceDisplayText,
+    performanceDetails,
   ];
 }

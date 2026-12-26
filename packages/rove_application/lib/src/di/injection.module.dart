@@ -164,13 +164,6 @@ class RoveApplicationPackageModule extends _i526.MicroPackageModule {
         gh<_i201.GCodeProcessorRepository>(),
       ),
     );
-    gh.lazySingleton<_i135.MachineStatusService>(
-      () => domainModule.machineStatusService(
-        gh<_i201.CommunicationRepository>(),
-        gh<_i201.ProtocolService>(),
-        gh<_i201.PinnedHalNamesProvider>(),
-      ),
-    );
     gh.lazySingleton<_i138.ManageAlarmErrorMetadataUseCase>(
       () => domainModule.manageAlarmErrorMetadataUseCase(
         gh<_i201.AlarmErrorMetadataRepository>(),
@@ -205,16 +198,6 @@ class RoveApplicationPackageModule extends _i526.MicroPackageModule {
         gh<_i201.BufferManagementService>(),
         gh<_i201.CommandTimingService>(),
       ),
-    );
-    gh.lazySingleton<_i550.MachineInitializationService>(
-      () => blocModule.machineInitializationService(
-        gh<_i1061.ConnectionBloc>(),
-        gh<List<_i201.ControllerInitializer>>(),
-        gh<_i135.MachineStatusService>(),
-      ),
-    );
-    gh.lazySingleton<_i201.StatusPoller>(
-      () => domainModule.statusPoller(gh<_i135.MachineStatusService>()),
     );
     gh.lazySingleton<_i226.DiscreteJogUseCase>(
       () => domainModule.discreteJogUseCase(gh<_i201.MovementRepository>()),
@@ -269,6 +252,14 @@ class RoveApplicationPackageModule extends _i526.MicroPackageModule {
         gh<_i201.ConnectionStateProvider>(),
       ),
     );
+    gh.lazySingleton<_i135.MachineStatusService>(
+      () => domainModule.machineStatusService(
+        gh<_i201.CommunicationRepository>(),
+        gh<_i201.ProtocolService>(),
+        gh<_i201.PinnedHalNamesProvider>(),
+        gh<_i590.PerformanceMonitoringBloc>(),
+      ),
+    );
     gh.lazySingleton<_i375.SettingsManagementCubit>(
       () => blocModule.settingsManagementCubit(
         gh<_i484.ManageSettingsUseCase>(),
@@ -282,6 +273,16 @@ class RoveApplicationPackageModule extends _i526.MicroPackageModule {
         gh<_i201.CommunicationRepository>(),
         gh<_i590.PerformanceMonitoringBloc>(),
       ),
+    );
+    gh.lazySingleton<_i550.MachineInitializationService>(
+      () => blocModule.machineInitializationService(
+        gh<_i1061.ConnectionBloc>(),
+        gh<List<_i201.ControllerInitializer>>(),
+        gh<_i135.MachineStatusService>(),
+      ),
+    );
+    gh.lazySingleton<_i201.StatusPoller>(
+      () => domainModule.statusPoller(gh<_i135.MachineStatusService>()),
     );
     gh.lazySingleton<_i467.MachineStateCubit>(
       () => blocModule.machineStateCubit(

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:cnc_machine_domain/cnc_machine_domain.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:rove_application/rove_application.dart';
+import 'package:rove_domain/rove_domain.dart'
+    show CalculatedPerformanceMetrics, PerformanceLevel, VisualizerSource;
 import 'package:rove_presentation/rove_presentation.dart';
 import 'package:test/test.dart';
 
@@ -129,6 +131,25 @@ void main() {
       expect(cubit.state.phase, equals(SystemPhase.operational));
       expect(cubit.state.isOperational, isTrue);
       expect(cubit.state.deviceInfo, equals('grblHAL 1.0'));
+    });
+
+    /// @spec §spec:performance-indicator — the view shows the level, the
+    /// text for it, and every figure for the hover
+    test('reflects the performance indicator', () async {
+      final cubit = createCubit();
+      addTearDown(cubit.close);
+      expect(cubit.state.performanceLevel, PerformanceLevel.excellent);
+      expect(cubit.state.performanceDisplayText, isEmpty);
+
+      final metrics = CalculatedPerformanceMetrics(
+        rates: {const VisualizerSource(): 40},
+      );
+      perfMon.emitState(PerformanceMonitoringLoaded(metrics: metrics));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(cubit.state.performanceLevel, PerformanceLevel.poor);
+      expect(cubit.state.performanceDisplayText, metrics.formatIndicatorText());
+      expect(cubit.state.performanceDetails, metrics.formatDetails());
     });
 
     test('reflects connection error', () async {

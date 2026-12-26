@@ -34,5 +34,6 @@ export 'src/value_objects/app_preferences.dart';
 export 'src/value_objects/calculated_performance_metrics.dart';
 export 'src/value_objects/job_session.dart';
 export 'src/value_objects/jog_direction.dart';
+export 'src/value_objects/link_quality.dart';
 export 'src/value_objects/performance_metrics.dart';
 export 'src/value_objects/performance_source.dart';

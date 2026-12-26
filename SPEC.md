@@ -1855,7 +1855,7 @@ A closed link is not stale, because no report is expected on it.
 
 #### Link Quality §spec:link-quality
 
-*Status: not started*
+*Status: in progress*
 
 A machine link can deliver nearly its full report rate and still be
 unfit for control. A link that goes silent for a tenth of a second
@@ -8804,7 +8804,7 @@ a test requirement (§req:quality-attributes).
 
 ### Performance Indicator §spec:performance-indicator
 
-*Status: in progress*
+*Status: complete*
 
 The status bar's performance item showed every figure all the time.
 On a healthy system those figures are noise, and on a degraded one they
@@ -8826,8 +8826,8 @@ indicator and a zero they can do nothing with, when the connection
 status beside it already says the machine is gone.
 
 **A new link starts at its target rate**: when a link opens, its rate
-reads as the backend's target until the first measurement, for at most
-one measurement window. **Why**: a rate cannot be measured until reports
+reads as the backend's target until it has been open for one
+measurement window. **Why**: a rate cannot be measured until reports
 have arrived, and a link that climbs from zero reads as poor through
 every connect. A link still silent after one window is measured as it
 is, so the benefit of the doubt cannot hide a link that never reports.

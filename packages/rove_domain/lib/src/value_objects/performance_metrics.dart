@@ -172,5 +172,17 @@ class PerformanceAnalysis extends Equatable {
 enum PerformanceLevel {
   excellent, // >= 95% of target performance
   good, // >= 90% of target performance
-  poor, // < 90% of target performance
+  poor; // < 90% of target performance
+
+  /// The level of a rate that reaches [share] of its target.
+  static PerformanceLevel ofShare(double share) {
+    if (share >= 0.95) return .excellent;
+    if (share >= 0.90) return .good;
+
+    return .poor;
+  }
+
+  /// The worse of this level and [other].
+  PerformanceLevel worse(PerformanceLevel other) =>
+      index >= other.index ? this : other;
 }
