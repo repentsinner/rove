@@ -1,2 +1,5 @@
 rove_domain 41
 rove_application 0
+cnc_machine_domain 128
+rove_backend_grblhal 92
+rove_backend_linuxcnc 49

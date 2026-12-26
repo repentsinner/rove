@@ -8,10 +8,11 @@
 # misses lets a change to it merge with the gate never run.
 #
 # For every package that carries a config, this check fails when:
-#   - the workflow has no filter named mutation_<package>,
+#   - the workflow has no filter named mutation_<package>, or
 #   - a path the gate reads (tools/ci/mutation.sh --paths) is not covered
-#     by one of that filter's globs, or
-#   - the workflow never runs `tools/ci/mutation.sh <package>`.
+#     by one of that filter's globs.
+# The workflow makes a leg of its mutation job from each filter that
+# matched, so a package with a filter has a leg.
 #
 # tools/ci.sh selects a quick run's gates from the same --paths output,
 # so it has no list of its own to check.
@@ -91,10 +92,6 @@ for config in packages/*/"$MUTATION_CONFIG"; do
       violation "$path, read by the $package gate, is not covered by the $filter filter in $WORKFLOW"
     fi
   done < <(bash tools/ci/mutation.sh --paths "$package")
-
-  if ! grep -qE "tools/ci/mutation\.sh +$package( |\$)" "$WORKFLOW"; then
-    violation "$WORKFLOW never runs tools/ci/mutation.sh $package"
-  fi
 done
 
 if [ "$packages" -eq 0 ]; then

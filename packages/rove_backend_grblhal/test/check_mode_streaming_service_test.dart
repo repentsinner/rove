@@ -295,7 +295,7 @@ void main() {
           () => mockCommRepo.sendCommand(any(), origin: MessageOrigin.program),
         ).called(2);
         await expectLater(
-          validateFuture,
+          validateFuture.timeout(const Duration(seconds: 1)),
           throwsA(isA<CheckModeValidationAbandoned>()),
         );
       });
@@ -570,7 +570,7 @@ void main() {
         await Future<void>.delayed(Duration.zero);
         receive(_banner);
         await expectLater(
-          validateFuture,
+          validateFuture.timeout(const Duration(seconds: 1)),
           throwsA(isA<CheckModeValidationAbandoned>()),
         );
 

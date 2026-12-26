@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Mutation test of the grblHAL backend's streaming and parsing decisions
+  (§spec:ci-coverage-gates): what each streamer sends and when, and how a
+  controller line is read. Run by tools/ci/mutation.sh, which gates on the
+  surviving-mutant count on this package's line of .mutation-baseline at
+  the repository root. The shared rules in tools/ci/mutation_rules.xml
+  supply the mutations; this file names the targets, the test command,
+  and what is never mutated.
+
+  Each mutant costs one run of the package's tests, so the run time grows
+  with every file listed. List a file when its decisions are what a
+  defect would get wrong, and add its tests to the command with it.
+-->
+<mutations version="1.2">
+  <files>
+    <file>lib/src/check_mode_streaming_service.dart</file>
+    <file>lib/src/character_counting_streaming_service.dart</file>
+    <file>lib/src/grblhal_answered_line.dart</file>
+    <file>lib/src/grblhal_backend_parser.dart</file>
+  </files>
+  <commands>
+    <!--
+      A mutant that hangs the suite counts as detected once it times out,
+      and the gate fails naming it, so a test that can hang under a mutant
+      should fail fast.
+    -->
+    <command group="test" expected-return="0" timeout="60">dart test --reporter silent test/</command>
+  </commands>
+  <exclude>
+    <!-- Comments and directives carry no behavior. -->
+    <token begin="//" end="\n"/>
+    <!--
+      A directive is excluded up to its own semicolon, so a `show`, `hide`
+      or `as` clause cannot extend the exclusion over the code after it.
+    -->
+    <regex pattern="import\s+&apos;[^&apos;]*&apos;[^;]*;"/>
+    <regex pattern="export\s+&apos;[^&apos;]*&apos;[^;]*;"/>
+    <regex pattern="/[*].*?[*]/" dotAll="true"/>
+    <!-- Increment and decrement mutants are mostly equivalent mutants. -->
+    <regex pattern="\+\+"/>
+    <regex pattern="--"/>
+    <!--
+      A mutated loop header can run forever, and so can a while body that
+      loses its step. Neither pattern crosses a brace before the loop's
+      own, so neither reaches code outside the loop.
+    -->
+    <regex pattern="[\s]for[\s]*\([^{}]*?\)[\s]*\{"/>
+    <regex pattern="[\s]while[\s]*\([^{};]*\)[\s]*\{[^{}]*"/>
+  </exclude>
+  <!-- The gate is the committed baseline, not a score. -->
+  <threshold failure="0">
+    <rating over="0" name="-"/>
+  </threshold>
+</mutations>

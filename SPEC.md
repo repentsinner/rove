@@ -11286,6 +11286,15 @@ own test command, and each package has its own count on its line of
   decisions whose verdict is a holder's own state
   (§spec:layered-design), with those decisions' tests as the test
   command. A listed file shall hold no BLoC, Cubit or subscription.
+- `cnc_machine_domain`: `lib/src/services/`, with the package's tests as
+  the test command. A mutant they miss also runs `rove_domain`'s
+  `test/services/`. **Why a second package's tests**: the safety, timing
+  and coordinate services are tested beside their callers.
+- `rove_backend_grblhal`: the files, listed by name, that decide what a
+  streamer sends and how a controller line is read, with the package's
+  tests as the test command.
+- `rove_backend_linuxcnc`: `lib/src/`, with the package's tests as the
+  test command.
 
 Every gate applies one rule set, `tools/ci/mutation_rules.xml`: the
 tool's builtin mutation rules without the tool's builtin exclusions.
@@ -11302,24 +11311,23 @@ no line. Each package's gate runs alone when only that package's gated
 paths change. The config is the list of record for those paths, and the
 lint run fails when the workflow's path filter for a package does not
 cover them. **Why a count per package**: one shared count would let a
-mutant killed in one package pay for a survivor in the other. The run
-time given below is the `rove_domain` gate's, which measured 32 minutes
-on a hosted runner. The `rove_application` gate runs in about 30
-seconds on a developer machine. The tool runs the
-test command on the unmodified sources first and stops when it fails,
-because a suite that already fails reads every mutant as detected. A
+mutant killed in one package pay for a survivor in another. The tool
+runs the test command on the unmodified sources first and stops when it
+fails, because a suite that already fails reads every mutant as detected. A
 mutant whose test command times out counts as detected, and a run
 with any timeout fails the gate with a message of its own. **Why not
 a survivor**: a test that hangs only under load would raise the count
 on a slow host and not on a fast one, while the hang itself is a
-defect of the test. In
-CI the gate runs as a job of its own, in parallel with the other
-checks, and only when the mutated code, its tests, the tool's config,
-the baseline or the gate script change. A local full run of
-`tools/ci.sh` runs it every time. **Why its own job, and why only
-then**: a run takes about 13 minutes on a developer machine and over
-30 on a hosted runner, and as the last step of the full-mode job it
-pushed that job past its time limit.
+defect of the test.
+
+In CI each package's gate runs as a job of its own, in parallel with the
+other checks, and only when the mutated code, its tests, the tool's
+config, the baseline or the gate script change. The workflow starts a job
+only for a package whose path filter matched. A local full run of
+`tools/ci.sh` runs every gate. **Why a job each, and why only then**: a
+gate costs one run of its tests per mutant, so the `rove_domain` gate
+takes about half an hour on a hosted runner, and a pull request waits for
+the slowest gate rather than for the sum.
 A change elsewhere leaves the surviving-mutant count as it was, unless
 it changes what the services' tests exercise through their
 dependencies.

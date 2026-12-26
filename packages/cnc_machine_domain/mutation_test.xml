@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Mutation test of the machine-domain services in lib/src/services/: the
+  contracts the backends implement and the policies that read them
+  (§spec:ci-coverage-gates). Run by tools/ci/mutation.sh, which gates on
+  the surviving-mutant count on this package's line of .mutation-baseline
+  at the repository root. The shared rules in tools/ci/mutation_rules.xml
+  supply the mutations; this file names the targets, the test command,
+  and what is never mutated.
+-->
+<mutations version="1.2">
+  <files>
+    <file>lib/src/services/*.dart</file>
+  </files>
+  <commands>
+    <!--
+      A mutant that hangs the suite counts as detected once it times out,
+      and the gate fails naming it, so a test that can hang under a mutant
+      should fail fast.
+    -->
+    <command group="test" expected-return="0" timeout="60">dart test --reporter silent test/</command>
+    <!--
+      The safety, timing and coordinate services are tested in rove_domain,
+      where their callers are, so a mutant this package's tests miss runs
+      those tests too.
+    -->
+    <command group="consumers" expected-return="0" timeout="60" working-directory="../rove_domain">dart test --reporter silent test/services/</command>
+  </commands>
+  <exclude>
+    <!-- Comments and directives carry no behavior. -->
+    <token begin="//" end="\n"/>
+    <!--
+      A directive is excluded up to its own semicolon, so a `show`, `hide`
+      or `as` clause cannot extend the exclusion over the code after it.
+    -->
+    <regex pattern="import\s+&apos;[^&apos;]*&apos;[^;]*;"/>
+    <regex pattern="export\s+&apos;[^&apos;]*&apos;[^;]*;"/>
+    <regex pattern="/[*].*?[*]/" dotAll="true"/>
+    <!-- Increment and decrement mutants are mostly equivalent mutants. -->
+    <regex pattern="\+\+"/>
+    <regex pattern="--"/>
+    <!--
+      A mutated loop header can run forever, and so can a while body that
+      loses its step. Neither pattern crosses a brace before the loop's
+      own, so neither reaches code outside the loop.
+    -->
+    <regex pattern="[\s]for[\s]*\([^{}]*?\)[\s]*\{"/>
+    <regex pattern="[\s]while[\s]*\([^{};]*\)[\s]*\{[^{}]*"/>
+  </exclude>
+  <!-- The gate is the committed baseline, not a score. -->
+  <threshold failure="0">
+    <rating over="0" name="-"/>
+  </threshold>
+</mutations>

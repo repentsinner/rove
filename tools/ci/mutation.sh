@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # CI subscript: mutation gate on the pure decision code
 # (§spec:ci-coverage-gates). One gate per package that carries a
-# mutation_test.xml: rove_domain's services, and the decisions that stay in
-# rove_application. A gate fails when more mutants survive than the
+# mutation_test.xml. A gate fails when more mutants survive than the
 # package's line of .mutation-baseline allows. A baseline ratchets down:
 # lower it when a run reports fewer survivors, never raise it.
 #
@@ -135,9 +134,21 @@ gate_paths() {
   fi
   sed -n 's|.*<file>\(.*\)</file>.*|\1|p' "$config" \
     | sed "s|^|$package_dir/|"
-  # The test command's arguments under test/ are what each mutant runs.
-  { sed -n '/<command /p' "$config" | tr ' <>' '\n\n\n' \
-    | grep '^test/' || true; } | sed "s|^|$package_dir/|"
+  # Each test command's arguments under test/ are what each mutant runs. A
+  # command with a working-directory of ../OTHER runs OTHER's tests, which
+  # exercise this package's code from the package that consumes it.
+  local line dir
+  while IFS= read -r line; do
+    dir="$package_dir"
+    case "$line" in
+      *'working-directory="../'*)
+        dir="${line#*working-directory=\"../}"
+        dir="packages/${dir%%\"*}"
+        ;;
+    esac
+    { echo "$line" | tr ' <>' '\n\n\n' | grep '^test/' || true; } \
+      | sed "s|^|$dir/|"
+  done < <(sed -n '/<command /p' "$config")
   echo "$package_dir/$MUTATION_CONFIG"
   echo "$MUTATION_RULES"
 }
