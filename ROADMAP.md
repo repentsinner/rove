@@ -1,15 +1,42 @@
 # Development Roadmap
 
-## Bloc lint and sealed states §road:bloc-lint-sealed-states
+## Envelope check tests §road:envelope-check-tests
 
-Spec: §spec:code-quality-static-analysis, §spec:fsm-type-safety.
+Spec: §spec:work-envelope-protection, §spec:ci-coverage-gates.
 
-### Bloc lint in CI §road:bloc-lint
+### Tests that catch a wrong envelope check §road:envelope-checker-mutants
 
-Run `bloc_lint` with its recommended rules in `tools/ci/lint.sh`.
-Confirm first that the pinned release supports the repository's SDK,
-and how it runs: its documentation runs it as `bloc lint .`, apart
-from `dart analyze`. §spec:code-quality-static-analysis.
+Test `envelope_violation_checker.dart` until its tests fail for each wrong
+rule the mutation gate can make of it. The gate counts 67 surviving
+mutants in that file, more than half of the `cnc_machine_domain`
+baseline. Where a mutant behaves as the code does, state so instead of
+testing it. Lower the package's line of `.mutation-baseline` to the new
+count. §spec:ci-coverage-gates. Closes section.
+
+**Verify:** Run `bash tools/ci/mutation.sh cnc_machine_domain`: it passes
+at the lowered baseline, and each mutant left in
+`envelope_violation_checker.dart` is one the change states is equivalent.
+
+## Line cursor as a function §road:line-cursor-function
+
+Spec: §spec:layered-design.
+
+### Line cursor decision §road:line-cursor-decision
+
+Move the choice of the line a run's cursor stands on to
+`ProgramExecutionPolicy`: a function of the current line, the reported
+line, how the run reads it and whether execution is held. Today
+`ProgramExecutionBloc` repeats the choice for the running, paused,
+tool-change and aborting states (`_onLineNumberUpdated`), and makes it
+again for a stop in flight. §spec:layered-design. Closes section.
+
+**Verify:** Run `bash tools/ci/mutation.sh rove_domain`: the gate covers
+the function and the survivors are at or below the baseline. Run the
+program execution journeys on both simulators: they pass unchanged.
+
+## Sealed fact states §road:sealed-fact-states
+
+Spec: §spec:fsm-type-safety.
 
 ### Sealed machine fact states §road:seal-machine-fact-states
 
@@ -20,23 +47,13 @@ than one shape, and consume each with an exhaustive `switch`
 (`packages/rove_application/lib/src/blocs/`). §spec:fsm-type-safety.
 Closes section.
 
-**Verify:** Run `tools/ci/lint.sh` and `tools/ci/analyze.sh`: both
-pass. Add a public method to a bloc on a scratch branch: `bloc_lint`
-fails. Add a subclass to one of the sealed states: every `switch` over
-it fails to compile until it handles the new shape.
+**Verify:** Run `tools/ci/analyze.sh`: it passes. Add a subclass to one
+of the sealed states on a scratch branch: every `switch` over it fails to
+compile until it handles the new shape.
 
 ## Run state as a function §road:run-state-function
 
 Spec: §spec:layered-design, §spec:seam-correctness-testing.
-
-### Line cursor decision §road:line-cursor-decision
-
-Move the choice of the line a run's cursor stands on to
-`ProgramExecutionPolicy`: a function of the current line, the reported
-line, how the run reads it and whether execution is held. Today
-`ProgramExecutionBloc` repeats the choice for the running, paused,
-tool-change and aborting states (`_onLineNumberUpdated`), and makes it
-again for a stop in flight. §spec:layered-design.
 
 ### Run state transition §road:run-state-transition
 
@@ -54,33 +71,21 @@ covers the extracted functions and the survivors are at or below the
 baseline. Run the program execution journeys on both simulators: they
 pass unchanged.
 
-## Signals pilot §road:signals-pilot
+## Execution control surface §road:execution-control-surface
 
-Spec: §spec:state-management, §spec:memoized-derivations,
-§spec:derived-state-ratchet.
+Spec: §spec:program-execution, §spec:linuxcnc-program-execution.
 
-### Effects write no signal §road:signals-effect-lint
+### Rename ProgramExecutionState → interpreter state §road:rename-program-execution-state
 
-Add a rule to the analyzer plugin (`packages/rove_analyzer_plugin`)
-that refuses a write to a signal inside an `effect`, the
-copy-kept-by-events shape the derived-state ratchet counts.
-§spec:derived-state-ratchet.
-
-### One projection on signals §road:signals-projection-pilot
-
-Convert one view cubit that only projects other components' state, the
-status bar's, to a signals `computed` that calls the same domain
-derivation, with the blocs it reads exposed through an adapter. Keep it
-only if the derived-state shape counts, `.rebuild-budget.json` and the
-from-scratch equivalence test are no worse than the cubit's; otherwise
-remove it. Infrastructure and the feature blocs stay as they are.
-Depends on §road:signals-effect-lint. §spec:state-management,
-§spec:memoized-derivations. Closes section.
-
-**Verify:** Run the status bar's widget and equivalence tests against
-the signals version: they pass unchanged. Compare the shape counts and
-the rebuild budget with the cubit's, and state the result in the change
-that keeps or removes the pilot.
+`ProgramExecutionState`/`ProgramExecutionBloc` names read like "the
+machine is executing/moving," but they are the program-streaming and
+interpreter lifecycle — the conflation that caused motion controls to be
+wrongly bound to them. Rename the type/bloc (and the residual
+`executionState` field on `GCodeOverlayViewState`) to an
+interpreter/program-state vocabulary distinct from the motion executor
+(`ActivityState`). Mechanical, cross-cutting rename across
+`rove_application`, `rove_ui`, and tests — no behavior change.
+§spec:program-execution.
 
 ## Defects the simulators exposed §road:simulator-exposed-defects
 
@@ -90,13 +95,6 @@ Spec: §spec:simulator-journeys, §spec:grblhal-message-routing,
 Each workstream is a defect seen while a journey or a live suite ran
 against a simulator. None has a failing test on `main` yet, so each
 lands with one (§spec:simulator-journeys).
-
-### Lost-reply marker with unread bytes §road:lost-reply-marker-unread-bytes
-
-Decide whether a controller that holds unread bytes outside its
-receive buffer count is a case for the record or a gap of the sim
-(`grbl_origin_router.dart`, `sim/grblhal`).
-§spec:grblhal-message-routing.
 
 ### Truncated LinuxCNC run §road:linuxcnc-truncated-run-outcome
 
@@ -119,18 +117,32 @@ session neither takes an error from the app nor misses one
 (`bridge/linuxcnc_ws`). §spec:bridge-daemon,
 §spec:backend-agnostic-journeys.
 
-### Sim that stops answering §road:grblhal-sim-stops-answering
-
-Diagnose the grblHAL sim going silent during a dwell with its process
-alive, and fail `tools/ci/grblhal-sim-app.sh` when the sim stops
-answering status requests. §spec:simulator-journeys.
-
 ### Check-mode entry order §road:check-mode-entry-order
 
 Enter check mode on grblHAL whichever order the controller writes
 `[MSG:Enabled]` and the `$C` reply in, since grblHAL writes the message
 first and the entry waits for the reply first and then times out
 (`check_mode_streaming_service.dart`). §spec:pre-run-validation.
+
+### Sim that stops answering §road:grblhal-sim-stops-answering
+
+Diagnose the grblHAL sim going silent during a dwell with its process
+alive, and fail `tools/ci/grblhal-sim-app.sh` when the sim stops
+answering status requests. §spec:simulator-journeys.
+
+### Alarm test that skips itself §road:alarm-test-self-skip
+
+Make the connect-in-Alarm test fail, not skip, when a reset during a
+move leaves the sim idle, and tag it by the capability it needs if the
+sim cannot hold the alarm (`connection_bloc_hardware_test.dart`).
+§spec:backend-agnostic-journeys.
+
+### Lost-reply marker with unread bytes §road:lost-reply-marker-unread-bytes
+
+Decide whether a controller that holds unread bytes outside its
+receive buffer count is a case for the record or a gap of the sim
+(`grbl_origin_router.dart`, `sim/grblhal`).
+§spec:grblhal-message-routing.
 
 ### Run shown complete before its motion §road:run-complete-before-motion
 
@@ -152,13 +164,7 @@ joins shows no stale link", and has not failed against a local simulator.
 The failure message prints the controller's command serial, motion mode,
 queue and position, which the next failure supplies
 (`linuxcnc_sim_fixture.dart`). §spec:simulator-journeys.
-
-### Alarm test that skips itself §road:alarm-test-self-skip
-
-Make the connect-in-Alarm test fail, not skip, when a reset during a
-move leaves the sim idle, and tag it by the capability it needs if the
-sim cannot hold the alarm (`connection_bloc_hardware_test.dart`).
-§spec:backend-agnostic-journeys. Closes section.
+Closes section.
 
 **Verify:** Run both sim jobs twenty times each: no run fails, and no
 test reports itself skipped at run time. On the LinuxCNC sim, run a
@@ -167,6 +173,53 @@ controller's message. Start a short program and abort it from a second
 session once it is read: History reports it stopped. Raise an error
 while two sessions are connected: both report it. Stop the grblHAL
 sim's replies without ending its process: the job fails.
+
+## Off-isolate program parsing §road:off-isolate-program-parsing
+
+### Parse programs off the UI isolate §road:parse-programs-off-ui-isolate
+
+Run the G-code processor's parse of a loaded program, and its parse
+again in the controller's start modes, on a background isolate whose
+result reaches the UI isolate without a copy, such as through
+`Isolate.exit`, so neither a load nor a mode change runs the parser on
+the UI isolate (`gcode_processor.dart`, `pre_run_validation_cubit.dart`).
+§spec:frame-budget. Closes section.
+
+**Verify:** Load the reference program in profile mode: no frame goes
+over budget while it loads. Select a program that assumes inches on a
+controller in G20: the toolpath and the run time estimate update without
+a stall.
+
+## Bloc lint §road:bloc-lint-gate
+
+Spec: §spec:code-quality-static-analysis.
+
+### Bloc lint in CI §road:bloc-lint
+
+Run `bloc_lint` with its recommended rules in `tools/ci/lint.sh`.
+Confirm first that the pinned release supports the repository's SDK,
+and how it runs: its documentation runs it as `bloc lint .`, apart
+from `dart analyze`. §spec:code-quality-static-analysis. Closes section.
+
+**Verify:** Run `tools/ci/lint.sh`: it passes. Add a public method to a
+bloc on a scratch branch: `bloc_lint` fails.
+
+## Validation report as functions §road:validation-report-functions
+
+Spec: §spec:layered-design, §spec:pre-run-validation.
+
+### Findings and their tasks §road:validation-findings-tasks
+
+Extract from `PreRunValidationCubit` the findings made of an envelope
+report (`_runStage1`, `_formatEnvelopeViolation`) and the choice of the
+tasks that follow from the findings, the file's assumptions and the
+controller's state (`_syncConditionTasks` and the methods it calls) as
+pure functions, each with its own tests. The cubit keeps its memos, its
+subscriptions and the publishing of the tasks. §spec:layered-design.
+Closes section.
+
+**Verify:** Run the functions' tests and the existing
+`PreRunValidationCubit` tests: the cubit's pass unchanged.
 
 ## Override-despite-errors blocked by stale program FSM §road:override-despite-errors-fsm
 
@@ -550,22 +603,6 @@ icon. `rove_ui`. Depends on §road:modal-state-checker.
 Derive summary UserTasks from `ValidationReport` lint findings.
 Remove direct `UserTasksRepository` call. Depends on
 §road:modal-state-checker.
-
-## Execution control surface §road:execution-control-surface
-
-Spec: §spec:program-execution, §spec:linuxcnc-program-execution.
-
-### Rename ProgramExecutionState → interpreter state §road:rename-program-execution-state
-
-`ProgramExecutionState`/`ProgramExecutionBloc` names read like "the
-machine is executing/moving," but they are the program-streaming and
-interpreter lifecycle — the conflation that caused motion controls to be
-wrongly bound to them. Rename the type/bloc (and the residual
-`executionState` field on `GCodeOverlayViewState`) to an
-interpreter/program-state vocabulary distinct from the motion executor
-(`ActivityState`). Mechanical, cross-cutting rename across
-`rove_application`, `rove_ui`, and tests — no behavior change.
-§spec:program-execution.
 
 ## Work envelope & workpiece safety §road:work-envelope-workpiece-safety
 
@@ -1161,6 +1198,34 @@ Sealed `GCodeCommand` hierarchy with `fileLineIndex`.
 `GCodePath.executableCommands`. Touches `gcode_core`,
 `cnc_machine_domain`, `rove_application`, `rove_ui`.
 
+## Signals pilot §road:signals-pilot
+
+Spec: §spec:state-management, §spec:memoized-derivations,
+§spec:derived-state-ratchet.
+
+### Effects write no signal §road:signals-effect-lint
+
+Add a rule to the analyzer plugin (`packages/rove_analyzer_plugin`)
+that refuses a write to a signal inside an `effect`, the
+copy-kept-by-events shape the derived-state ratchet counts.
+§spec:derived-state-ratchet.
+
+### One projection on signals §road:signals-projection-pilot
+
+Convert one view cubit that only projects other components' state, the
+status bar's, to a signals `computed` that calls the same domain
+derivation, with the blocs it reads exposed through an adapter. Keep it
+only if the derived-state shape counts, `.rebuild-budget.json` and the
+from-scratch equivalence test are no worse than the cubit's; otherwise
+remove it. Infrastructure and the feature blocs stay as they are.
+Depends on §road:signals-effect-lint. §spec:state-management,
+§spec:memoized-derivations. Closes section.
+
+**Verify:** Run the status bar's widget and equivalence tests against
+the signals version: they pass unchanged. Compare the shape counts and
+the rebuild budget with the cubit's, and state the result in the change
+that keeps or removes the pilot.
+
 ## Camera front-bias §road:camera-front-bias
 
 Spec: §spec:camera-front-bias.
@@ -1507,22 +1572,6 @@ break up, and a line on a model face shows no stipple. The in-app
 capture matches the screenshot on both. On Linux at a 1.25 output scale,
 thin lines shimmer visibly less than before, and the comparison reports
 `s = 0.625`.
-
-## Off-isolate program parsing §road:off-isolate-program-parsing
-
-### Parse programs off the UI isolate §road:parse-programs-off-ui-isolate
-
-Run the G-code processor's parse of a loaded program, and its parse
-again in the controller's start modes, on a background isolate whose
-result reaches the UI isolate without a copy, such as through
-`Isolate.exit`, so neither a load nor a mode change runs the parser on
-the UI isolate (`gcode_processor.dart`, `pre_run_validation_cubit.dart`).
-§spec:frame-budget. Closes section.
-
-**Verify:** Load the reference program in profile mode: no frame goes
-over budget while it loads. Select a program that assumes inches on a
-controller in G20: the toolpath and the run time estimate update without
-a stall.
 
 ## Homing switches in the sims §road:sim-homing-switches
 
