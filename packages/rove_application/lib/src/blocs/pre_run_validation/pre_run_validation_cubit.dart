@@ -784,10 +784,14 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
 
     final backend = await _communicationRepository?.getConnectionBackend();
     if (superseded()) return;
-    // With no backend reported, assume the sender-paced mechanism, which
-    // needs nothing resident on the controller.
-    final validator =
-        _controllerValidators[backend?.programPacing ?? ProgramPacing.sender];
+    if (backend == null) {
+      // No link reports its backend, so there is no controller to ask. The
+      // check has not been made, and runs once one is reported.
+      stage1.stage2 = const _Stage2NotStarted();
+      _settleOnStage1();
+      return;
+    }
+    final validator = _controllerValidators[backend.programPacing];
 
     if (validator == null || !validator.canValidate(file)) {
       stage1.stage2 = const _Stage2Settled();

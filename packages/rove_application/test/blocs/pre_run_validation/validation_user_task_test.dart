@@ -7,6 +7,8 @@ import 'package:rove_domain/rove_domain.dart';
 import 'package:test/test.dart';
 import 'package:vector_math/vector_math_64.dart' as vm;
 
+import '../../support/sender_paced_link.dart';
+
 // -- Mocks --
 
 class MockGCodeProcessingService extends Mock
@@ -202,6 +204,7 @@ void main() {
         ProgramPacing.sender: ?_checkMode(checkModeService),
       },
       userTasksRepository: mockUserTasksRepo,
+      communicationRepository: SenderPacedLink(),
     );
   }
 
