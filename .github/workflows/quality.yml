@@ -38,8 +38,7 @@ jobs:
       native: ${{ steps.paths.outputs.native }}
       bridge: ${{ steps.paths.outputs.bridge }}
       materials: ${{ steps.paths.outputs.materials }}
-      mutation_rove_domain: ${{ steps.paths.outputs.mutation_rove_domain }}
-      mutation_rove_application: ${{ steps.paths.outputs.mutation_rove_application }}
+      mutation_packages: ${{ steps.mutation.outputs.packages }}
     steps:
       - id: classify
         uses: point-source/flywheel/classify@59758d1940ebe054ce9fdd4b7a7dc79a0cf235e0 # v2.1.0
@@ -136,6 +135,45 @@ jobs:
               - 'tools/ci/mutation.sh'
               - 'tools/ci/mutation_rules.xml'
               - '.github/workflows/quality.yml'
+            mutation_cnc_machine_domain:
+              - 'packages/cnc_machine_domain/lib/src/services/**'
+              - 'packages/cnc_machine_domain/test/**'
+              - 'packages/rove_domain/test/services/**'
+              - 'packages/cnc_machine_domain/mutation_test.xml'
+              - '.mutation-baseline'
+              - 'tools/ci/mutation.sh'
+              - 'tools/ci/mutation_rules.xml'
+              - '.github/workflows/quality.yml'
+            mutation_rove_backend_grblhal:
+              - 'packages/rove_backend_grblhal/lib/src/check_mode_streaming_service.dart'
+              - 'packages/rove_backend_grblhal/lib/src/character_counting_streaming_service.dart'
+              - 'packages/rove_backend_grblhal/lib/src/grblhal_answered_line.dart'
+              - 'packages/rove_backend_grblhal/lib/src/grblhal_backend_parser.dart'
+              - 'packages/rove_backend_grblhal/test/**'
+              - 'packages/rove_backend_grblhal/mutation_test.xml'
+              - '.mutation-baseline'
+              - 'tools/ci/mutation.sh'
+              - 'tools/ci/mutation_rules.xml'
+              - '.github/workflows/quality.yml'
+            mutation_rove_backend_linuxcnc:
+              - 'packages/rove_backend_linuxcnc/lib/src/**'
+              - 'packages/rove_backend_linuxcnc/test/**'
+              - 'packages/rove_backend_linuxcnc/mutation_test.xml'
+              - '.mutation-baseline'
+              - 'tools/ci/mutation.sh'
+              - 'tools/ci/mutation_rules.xml'
+              - '.github/workflows/quality.yml'
+
+      # The mutation job's matrix: the package of each mutation_<package>
+      # filter that matched.
+      - name: List the mutation gates to run
+        id: mutation
+        if: steps.classify.outputs.derived_release_commit != 'true' && steps.classify.outputs.promotion_pr != 'true'
+        env:
+          CHANGES: ${{ steps.paths.outputs.changes }}
+        run: |
+          packages=$(jq -c '[.[] | select(startswith("mutation_")) | ltrimstr("mutation_")]' <<< "$CHANGES")
+          echo "packages=$packages" >> "$GITHUB_OUTPUT"
 
   # One job per group of checks, each a command a developer runs the same way
   # (tools/ci/run.sh). They all gate the pull request, and run in parallel so
@@ -349,27 +387,31 @@ jobs:
       - name: Live suite against the grblHAL sim
         run: bash tools/ci/run.sh grblhal-sim-app
 
-  # Mutation gate (SPEC §spec:ci-coverage-gates) on rove_domain's services
-  # and on the decisions that stay in rove_application, one gate each.
-  # A run takes over 30 minutes on a hosted runner, so it runs only when the mutated code, its tests, the tool's
-  # config, the baseline or the gate change. Each package has its own
-  # filter, mutation_<package>, so a change to one package's decisions does
-  # not run the other's gate. The package's mutation_test.xml is the list
-  # of record for its paths: tools/lint-mutation-paths.sh fails when a
-  # filter here does not cover them, and tools/ci.sh selects a local
-  # quick run's gates from the same list.
+  # Mutation gate (SPEC §spec:ci-coverage-gates), one leg per package that
+  # carries a mutation_test.xml. A gate costs one run of its tests per
+  # mutant, so it runs only when its mutated code, its tests, the tool's
+  # config, the baseline or the gate change. Each package has its own path
+  # filter, mutation_<package>, and classify makes a leg of each one that
+  # matched, so no leg holds a runner to find it has nothing to do. The
+  # package's mutation_test.xml is the list of record for its paths:
+  # tools/lint-mutation-paths.sh fails when a filter is missing or does not
+  # cover them, and tools/ci.sh selects a local quick run's gates from the
+  # same list.
   # The tests are pure Dart, so the job needs no native toolchain.
   mutation:
     needs: classify
     if: >-
       needs.classify.outputs.derived_release_commit != 'true'
       && needs.classify.outputs.promotion_pr != 'true'
-      && (needs.classify.outputs.mutation_rove_domain == 'true'
-      || needs.classify.outputs.mutation_rove_application == 'true')
+      && needs.classify.outputs.mutation_packages != '[]'
     runs-on: ubuntu-latest
-    # The run scales with the mutant count times the services' test time.
-    # It needs more than 30 minutes on a hosted runner.
+    # The run scales with the mutant count times the tests' run time.
     timeout-minutes: 60
+    strategy:
+      # Each leg has its own baseline, so one run reports every count.
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.classify.outputs.mutation_packages) }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -378,20 +420,14 @@ jobs:
 
       # The pub workspace includes Flutter packages, so resolving it needs
       # the Flutter SDK even though the gate runs plain `dart test`.
-      - id: dependencies
-        uses: ./.github/actions/setup-flutter
+      - uses: ./.github/actions/setup-flutter
         with:
           native: 'false'
 
       - name: Mutation gate
-        if: needs.classify.outputs.mutation_rove_domain == 'true'
-        run: bash tools/ci/mutation.sh rove_domain
-
-      # Runs after a failed gate above too, so one run reports both counts,
-      # and not after a failed setup, where it would only add a second error.
-      - name: Mutation gate (application decisions)
-        if: needs.classify.outputs.mutation_rove_application == 'true' && steps.dependencies.outcome == 'success' && !cancelled()
-        run: bash tools/ci/mutation.sh rove_application
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: bash tools/ci/mutation.sh "$PACKAGE"
 
   # Per-platform build and unit test. The checks above run on Linux only, so
   # they never touch macOS's Swift Package Manager linkage or Windows's CMake

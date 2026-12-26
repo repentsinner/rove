@@ -1,29 +1,5 @@
 # Development Roadmap
 
-## Mutation gate reach §road:mutation-gate-reach
-
-Spec: §spec:ci-coverage-gates.
-
-### Gate the backend and contract packages §road:mutation-gate-backends
-
-Add a mutation gate, with a baseline in `.mutation-baseline`, for
-`rove_backend_grblhal`, `rove_backend_linuxcnc` and `cnc_machine_domain`
-(a `mutation_test.xml` in each, `tools/ci/mutation.sh`). Three defects
-fixed in `check_mode_streaming_service.dart` sat in a package no gate
-reads, and the seam's contracts moved to `cnc_machine_domain` with five
-survivors that left the count of `rove_domain`.
-§spec:ci-coverage-gates. Closes section.
-
-**Verify:** Run `bash tools/ci/mutation.sh`: the report lists mutants
-across the whole of `controller_program_validator.dart`, and the
-surviving count is at or below the baseline. Add an import with a
-`show` clause as the last import of a service file on a scratch
-branch: the file's mutant count does not fall. Make one mutant's test
-command hang on a scratch branch: the gate names the timeout and the
-surviving count is unchanged. Weaken a condition in
-`check_mode_streaming_service.dart` on a scratch branch with its tests
-left as they are: the gate fails.
-
 ## Bloc lint and sealed states §road:bloc-lint-sealed-states
 
 Spec: §spec:code-quality-static-analysis, §spec:fsm-type-safety.
