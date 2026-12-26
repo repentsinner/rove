@@ -28,10 +28,12 @@ const Duration _controllerSettle = Duration(milliseconds: 500);
 /// motion the run should have waited out.
 const Duration _afterCompletion = Duration(milliseconds: 300);
 
-/// How often the test asks for a status report beside the app's own
-/// polling, so that a report falls between the last reply and the start
-/// of motion as often as the controller allows.
-const Duration _statusRequestInterval = Duration(milliseconds: 2);
+/// How long the test waits for a report before it asks again. It asks as
+/// soon as the last report arrives, so that a report falls between the
+/// last reply and the start of motion as often as the controller allows.
+/// Asking on a timer instead outruns a slow controller: the requests queue
+/// ahead of the program's lines, and the run waits behind them.
+const Duration _statusRequestRetry = Duration(milliseconds: 100);
 
 /// The real-time byte that asks for a status report.
 const int _statusRequest = 0x3F;
@@ -147,17 +149,22 @@ void main() {
 
     final live = app = LiveApp(program: _program, filename: 'two_moves.nc');
     var observation = _RunObservation();
-    final messages = live.repository.messageStream.listen(
-      (message) => observation.message(message),
-    );
+    Timer? retry;
+    void requestStatus() {
+      retry?.cancel();
+      live.sendRealtime(_statusRequest);
+      retry = Timer(_statusRequestRetry, requestStatus);
+    }
+
+    final messages = live.repository.messageStream.listen((message) {
+      observation.message(message);
+      if (retry != null && message.content.startsWith('<')) requestStatus();
+    });
     final states = live.stack.bloc.stream.listen((state) {
       if (state is ProgramExecutionCompleted) observation.showComplete();
     });
     await live.connect();
-    final requests = Timer.periodic(
-      _statusRequestInterval,
-      (_) => live.sendRealtime(_statusRequest),
-    );
+    requestStatus();
 
     var windows = 0;
     var runsWithMotionSeen = 0;
@@ -185,8 +192,8 @@ void main() {
         if (thisRun.sawMotion) runsWithMotionSeen++;
       }
     } finally {
-      requests.cancel();
       await messages.cancel();
+      retry?.cancel();
       await states.cancel();
     }
 

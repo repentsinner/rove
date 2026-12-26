@@ -138,6 +138,16 @@ against a local simulator. The test prints the run's messages around
 the moment it was shown complete, which the next failure supplies.
 §spec:program-execution, §spec:simulator-journeys.
 
+### Accepted LinuxCNC move that never starts §road:linuxcnc-move-not-started
+
+Find why the LinuxCNC sim took an MDI move and stayed idle, with its
+interpreter idle and no error reported, before the app had connected. It
+failed once on the `linuxcnc-sim-app` job, in "a moving machine the app
+joins shows no stale link", and has not failed against a local simulator.
+The failure message prints the controller's command serial, motion mode,
+queue and position, which the next failure supplies
+(`linuxcnc_sim_fixture.dart`). §spec:simulator-journeys.
+
 ### Alarm test that skips itself §road:alarm-test-self-skip
 
 Make the connect-in-Alarm test fail, not skip, when a reset during a
