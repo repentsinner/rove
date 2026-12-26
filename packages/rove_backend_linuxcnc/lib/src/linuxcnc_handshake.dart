@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:cnc_machine_domain/backend_seam.dart';
+import 'package:cnc_machine_domain/cnc_machine_domain.dart';
 import 'package:linuxcnc_protocol/linuxcnc_protocol.dart' as lcnc;
 import 'package:logging/logging.dart';
-import 'package:rove_domain/rove_domain.dart';
 
 import 'linuxcnc_state_adapter.dart';
 

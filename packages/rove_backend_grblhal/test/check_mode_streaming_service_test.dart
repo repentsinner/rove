@@ -10,7 +10,6 @@ import 'package:rove_backend_grblhal/src/grbl_message_plane.dart';
 import 'package:rove_backend_grblhal/src/grbl_origin_router.dart';
 import 'package:rove_backend_grblhal/src/grbl_protocol_service.dart';
 import 'package:rove_backend_grblhal/src/grblhal_command_translator.dart';
-import 'package:rove_domain/rove_domain.dart';
 import 'package:test/test.dart';
 
 const _banner = 'GrblHAL 1.1f [some info]';

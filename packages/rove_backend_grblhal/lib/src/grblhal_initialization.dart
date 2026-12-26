@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cnc_machine_domain/cnc_machine_domain.dart';
 import 'package:grblhal_protocol/grblhal_protocol.dart'
     hide
         Result,
@@ -16,7 +17,6 @@ import 'package:grblhal_protocol/grblhal_protocol.dart'
         SettingMetadataResult,
         SettingGroupMetadataResult;
 import 'package:logging/logging.dart';
-import 'package:rove_domain/rove_domain.dart';
 
 import 'grblhal_initialization_tasks.dart';
 import 'grblhal_state_adapter.dart';

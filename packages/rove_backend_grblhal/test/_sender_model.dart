@@ -10,7 +10,7 @@ import 'package:rove_backend_grblhal/src/grbl_message_plane.dart';
 import 'package:rove_backend_grblhal/src/grbl_origin_router.dart';
 import 'package:rove_backend_grblhal/src/grbl_protocol_service.dart';
 import 'package:rove_backend_grblhal/src/outbound_line_record.dart';
-import 'package:rove_domain/rove_domain.dart';
+import 'package:cnc_machine_domain/cnc_machine_domain.dart';
 
 /// Model-based test support for the character-counting sender
 /// (§spec:seam-correctness-testing).

@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:rove_backend_linuxcnc/src/http_program_upload_client.dart';
-import 'package:rove_domain/rove_domain.dart';
+import 'package:cnc_machine_domain/cnc_machine_domain.dart';
 import 'package:test/test.dart';
 
 class _MockCommunicationRepository extends Mock

@@ -6,7 +6,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:rove_backend_grblhal/src/character_counting_streaming_service.dart';
 import 'package:rove_backend_grblhal/src/grbl_message_plane.dart';
 import 'package:rove_backend_grblhal/src/grbl_origin_router.dart';
-import 'package:rove_domain/rove_domain.dart';
+import 'package:cnc_machine_domain/cnc_machine_domain.dart';
 import 'package:test/test.dart';
 
 class MockCommunicationRepository extends Mock

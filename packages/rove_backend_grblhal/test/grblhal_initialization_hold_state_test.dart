@@ -4,7 +4,7 @@ import 'package:grblhal_protocol/grblhal_protocol.dart' as grblhal;
 import 'package:mocktail/mocktail.dart';
 import 'package:rove_backend_grblhal/src/grblhal_initialization.dart';
 import 'package:rove_backend_grblhal/src/grblhal_initialization_tasks.dart';
-import 'package:rove_domain/rove_domain.dart';
+import 'package:cnc_machine_domain/cnc_machine_domain.dart';
 import 'package:test/test.dart';
 
 class MockCommunicationRepository extends Mock

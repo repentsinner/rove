@@ -1,7 +1,7 @@
 import 'dart:async';
 
+import 'package:cnc_machine_domain/cnc_machine_domain.dart';
 import 'package:linuxcnc_protocol/linuxcnc_protocol.dart';
-import 'package:rove_domain/rove_domain.dart';
 
 /// LinuxCNC bridge protocol service — peer of [GrblProtocolService]
 /// at the §spec:backend-seam seam.

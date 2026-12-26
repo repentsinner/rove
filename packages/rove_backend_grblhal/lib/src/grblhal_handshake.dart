@@ -1,10 +1,11 @@
 import 'dart:async';
 
 import 'package:cnc_machine_domain/backend_seam.dart';
+import 'package:cnc_machine_domain/cnc_machine_domain.dart';
 import 'package:grblhal_protocol/grblhal_protocol.dart'
     show DeviceInfoParser, GrblStringMessage, GrblStringMessageType;
 import 'package:logging/logging.dart';
-import 'package:rove_domain/rove_domain.dart';
+
 import 'grbl_protocol_service.dart';
 import 'outbound_origin_sink.dart';
 

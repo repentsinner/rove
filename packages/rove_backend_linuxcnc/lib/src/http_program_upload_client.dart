@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:cnc_machine_domain/cnc_machine_domain.dart';
 import 'package:crypto/crypto.dart';
 import 'package:linuxcnc_protocol/linuxcnc_protocol.dart' as lcnc;
-import 'package:rove_domain/rove_domain.dart';
 
 import 'data_plane_uri.dart';
 
