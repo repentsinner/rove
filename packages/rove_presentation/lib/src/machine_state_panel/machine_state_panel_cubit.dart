@@ -28,6 +28,7 @@ class MachineStatePanelCubit extends Cubit<MachineStatePanelState> {
   final MachineConfigurationCubit _configurationCubit;
   final MachineSystemInfoCubit _systemInfoCubit;
   final PinsSignalsCubit _pinsSignalsCubit;
+  final ReportFreshness _freshness;
 
   static const _rows = ListEquality<HierarchicalItem>();
 
@@ -42,6 +43,7 @@ class MachineStatePanelCubit extends Cubit<MachineStatePanelState> {
   late final StreamSubscription<MachineConfigurationState> _configurationSub;
   late final StreamSubscription<MachineSystemInfoState> _systemInfoSub;
   late final StreamSubscription<PinsSignalsState> _pinsSignalsSub;
+  late final StreamSubscription<bool> _freshnessSub;
 
   MachineStatePanelCubit({
     required SystemLifecycleCubit lifecycleCubit,
@@ -52,6 +54,7 @@ class MachineStatePanelCubit extends Cubit<MachineStatePanelState> {
     required MachineConfigurationCubit configurationCubit,
     required MachineSystemInfoCubit systemInfoCubit,
     required PinsSignalsCubit pinsSignalsCubit,
+    required ReportFreshness freshness,
   }) : _lifecycleCubit = lifecycleCubit,
        _coordinatesCubit = coordinatesCubit,
        _performanceCubit = performanceCubit,
@@ -60,6 +63,7 @@ class MachineStatePanelCubit extends Cubit<MachineStatePanelState> {
        _configurationCubit = configurationCubit,
        _systemInfoCubit = systemInfoCubit,
        _pinsSignalsCubit = pinsSignalsCubit,
+       _freshness = freshness,
        super(
          MachineStatePanelState(
            lifecycle: lifecycleCubit.state,
@@ -83,6 +87,7 @@ class MachineStatePanelCubit extends Cubit<MachineStatePanelState> {
     _configurationSub = _configurationCubit.stream.listen((_) => _rebuild());
     _systemInfoSub = _systemInfoCubit.stream.listen((_) => _rebuild());
     _pinsSignalsSub = _pinsSignalsCubit.stream.listen((_) => _rebuild());
+    _freshnessSub = _freshness.reportsOverdueChanges.listen((_) => _rebuild());
     _rebuild(rebuildStatusTree: true);
   }
 
@@ -158,6 +163,7 @@ class MachineStatePanelCubit extends Cubit<MachineStatePanelState> {
       performanceState: _performanceCubit.state,
       safetyState: _safetyCubit.state,
       systemInfoState: _systemInfoCubit.state,
+      reportsOverdue: _freshness.reportsOverdue,
     );
     if (!_rows.equals(curated, _curatedItems)) {
       _curatedItems = curated;
@@ -214,6 +220,7 @@ class MachineStatePanelCubit extends Cubit<MachineStatePanelState> {
     _configurationSub.cancel();
     _systemInfoSub.cancel();
     _pinsSignalsSub.cancel();
+    _freshnessSub.cancel();
     // A closed view model leaves no poll running behind it.
     _pinsSignalsCubit.setVisible(false);
     return super.close();

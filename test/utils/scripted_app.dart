@@ -9,8 +9,7 @@ import 'package:gcode_core/gcode_core.dart' show Point;
 import 'package:get_it/get_it.dart';
 import 'package:rove/di/injection.dart';
 import 'package:rove_application/rove_application.dart';
-import 'package:rove_application/testing.dart'
-    show MachineMessageDistributor, MachineStateCubit;
+import 'package:rove_application/testing.dart' show StatusReportWatchdog;
 import 'package:rove_domain/rove_domain.dart';
 import 'package:rove_backend_linuxcnc/rove_backend_linuxcnc.dart';
 import 'package:rove_infrastructure/src/repositories/profile_repository_impl.dart';
@@ -252,6 +251,7 @@ class ScriptedApp {
     required Directory documents,
     String? programDirectory,
     Duration profileStoreLatency = Duration.zero,
+    DateTime Function() clock = stillClock,
   }) async {
     final app = ScriptedApp._(ScriptedSocket(peer), ScriptedDataPlane());
     _composed = app;
@@ -280,7 +280,7 @@ class ScriptedApp {
     await configureOpenDependencies(
       bindLinks: (getIt) {
         app._bindLinks(getIt);
-        _bindStillWatchdog(getIt);
+        _bindWatchdog(getIt, clock);
         _bindUnrecordedCheckMode(getIt);
       },
     );
@@ -330,24 +330,27 @@ class ScriptedApp {
       );
   }
 
-  /// Builds the machine state's status report watchdog on a still clock.
+  /// Builds the status report watchdog on [clock], which stands still
+  /// unless a test moves it. Every reader of the app shares it.
   ///
   /// The scripted peer answers at once and a recording holds no timing, so
   /// the link carries no time for the watchdog to measure. On the wall
   /// clock, a machine that runs the replay slowly leaves a quiet spell
   /// between status reports that the recording does not hold, and the
   /// transport reads stale.
-  static void _bindStillWatchdog(GetIt getIt) {
+  ///
+  /// A test of a stall passes its own [clock] and moves it.
+  static void _bindWatchdog(GetIt getIt, DateTime Function() clock) {
     getIt
-      ..unregister<MachineStateCubit>()
-      ..registerLazySingleton<MachineStateCubit>(() {
-        final link = getIt<ConnectionStateProvider>();
-        return MachineStateCubit(
-          getIt<MachineMessageDistributor>(),
-          link: link,
-          watchdog: stillWatchdog(link),
-        );
-      });
+      ..unregister<StatusReportWatchdog>()
+      ..registerLazySingleton<StatusReportWatchdog>(
+        () => StatusReportWatchdog(
+          readLinkGeneration: () =>
+              getIt<ConnectionStateProvider>().openLinkGeneration,
+          clock: clock,
+        ),
+        dispose: (watchdog) => watchdog.dispose(),
+      );
   }
 
   /// Binds a check-mode validation that cannot be carried out.

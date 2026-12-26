@@ -506,5 +506,100 @@ void main() {
         });
       });
     });
+
+    /// @spec §spec:status-report-watchdog — values are marked not current
+    /// once ten reports are missed
+    group('overdue reports', () {
+      const interval = Duration(milliseconds: 8);
+
+      /// Runs [body] over a started watchdog and what it publishes.
+      void watch(
+        void Function(FakeAsync, StatusReportWatchdog, List<bool>) body, {
+        SystemPhase Function()? phase,
+      }) => fakeAsync((async) {
+        final watchdog = StatusReportWatchdog(
+          readLinkGeneration: _openLink,
+          clock: () => async.getClock(DateTime(2025)).now(),
+        )..bindPhase(phase ?? () => SystemPhase.operational);
+        final published = <bool>[];
+        watchdog.reportsOverdueChanges.listen(published.add);
+        watchdog
+          ..start()
+          ..reportReceived();
+        body(async, watchdog, published);
+        watchdog.dispose();
+      });
+
+      test('reports at the poll rate are never overdue', () {
+        watch((async, watchdog, published) {
+          for (var i = 0; i < 100; i++) {
+            async.elapse(interval);
+            watchdog.reportReceived();
+          }
+          expect(published, isEmpty);
+        });
+      });
+
+      test('are published at 80 ms, before the transport is stale', () {
+        watch((async, watchdog, published) {
+          async.elapse(const Duration(milliseconds: 79));
+          expect(watchdog.reportsOverdue, isFalse);
+          async.elapse(const Duration(milliseconds: 1));
+          expect(watchdog.reportsOverdue, isTrue);
+          expect(published, [true]);
+          expect(watchdog.staleSignalled, isFalse);
+          async.elapse(const Duration(milliseconds: 170));
+          expect(watchdog.staleSignalled, isTrue);
+          expect(published, [true]);
+        });
+      });
+
+      test('clear on the next report', () {
+        watch((async, watchdog, published) {
+          async.elapse(const Duration(milliseconds: 100));
+          watchdog.reportReceived();
+          expect(watchdog.reportsOverdue, isFalse);
+          expect(published, [true, false]);
+        });
+      });
+
+      test('each stall is published 80 ms after its last report', () {
+        watch((async, watchdog, published) {
+          for (var stall = 1; stall <= 5; stall++) {
+            async.elapse(const Duration(milliseconds: 79));
+            expect(watchdog.reportsOverdue, isFalse, reason: 'stall $stall');
+            async.elapse(const Duration(milliseconds: 21));
+            expect(watchdog.reportsOverdue, isTrue, reason: 'stall $stall');
+            watchdog.reportReceived();
+          }
+        });
+      });
+
+      test('a stall after a stale period is published at 80 ms too', () {
+        watch((async, watchdog, published) {
+          async.elapse(const Duration(milliseconds: 600));
+          watchdog.reportReceived();
+          async.elapse(const Duration(milliseconds: 80));
+          expect(watchdog.reportsOverdue, isTrue);
+          expect(watchdog.staleSignalled, isFalse);
+        });
+      });
+
+      test('stopping the watch clears them', () {
+        watch((async, watchdog, published) {
+          async.elapse(const Duration(milliseconds: 100));
+          watchdog.stop();
+          expect(watchdog.reportsOverdue, isFalse);
+          expect(published, [true, false]);
+        });
+      });
+
+      test('are not published while no report is expected', () {
+        watch((async, watchdog, published) {
+          async.elapse(const Duration(seconds: 1));
+          expect(published, isEmpty);
+        }, phase: () => SystemPhase.initializing);
+      });
+    });
   });
 }

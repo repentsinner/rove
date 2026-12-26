@@ -4,7 +4,6 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:gcode_core/gcode_core.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:rove_application/rove_application.dart';
-import 'package:rove_application/src/services/status_report_watchdog.dart';
 import 'package:rove_application/testing.dart';
 import 'package:rove_domain/rove_domain.dart';
 import 'package:rove_infrastructure/src/backends/link_session_holder.dart';

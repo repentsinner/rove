@@ -23,6 +23,7 @@ import 'package:gcode_core/gcode_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:rove_application/rove_application.dart';
+import 'package:rove_application/testing.dart' show FakeReportFreshness;
 import 'package:rove_domain/rove_domain.dart';
 import 'package:rove_presentation/rove_presentation.dart';
 import 'package:rove_ui/rove_ui.dart';
@@ -170,6 +171,7 @@ class _EditorArea {
       performanceCubit: performanceCubit,
       lifecycleCubit: lifecycleCubit,
       fixtureTableCubit: fixtureCubit,
+      freshness: FakeReportFreshness(),
     );
     final overlayView = GCodeOverlayViewCubit(
       fileManagementBloc: fileBloc,
@@ -532,6 +534,7 @@ Future<Map<String, int>> _statusPanelScenario(
     configurationCubit: configurationCubit,
     systemInfoCubit: systemInfoCubit,
     pinsSignalsCubit: pinsCubit,
+    freshness: FakeReportFreshness(),
   );
   addTearDown(panel.close);
   final focus = PanelLifecycleController(initialFocused: true);

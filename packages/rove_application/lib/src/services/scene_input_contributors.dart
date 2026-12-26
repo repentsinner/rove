@@ -18,6 +18,7 @@ import '../blocs/route_management/route_management_state.dart';
 import '../blocs/system_lifecycle/system_lifecycle_cubit.dart';
 import '../blocs/system_lifecycle/system_lifecycle_state.dart';
 import '../blocs/z_reference_chain_cubit.dart';
+import 'report_freshness.dart';
 import 'scene_inputs.dart';
 import 'spindle_arc_motion.dart';
 import 'timed_path_ahead.dart';
@@ -401,6 +402,32 @@ class SpindleActivitySceneContributor implements SceneInputContributor {
   }
 }
 
+/// Whether the controller's status reports are overdue, from their one
+/// owner (§spec:status-report-watchdog).
+class ReportFreshnessSceneContributor extends _StreamSceneContributor<bool> {
+  ReportFreshnessSceneContributor(this._freshness);
+
+  final ReportFreshness _freshness;
+
+  @override
+  Stream<bool> get states => _freshness.reportsOverdueChanges;
+
+  @override
+  String get source => 'Report freshness';
+
+  @override
+  ScenePatch translate(bool state) =>
+      ReportFreshnessPatch(overdue: _freshness.reportsOverdue);
+
+  /// Delivers the answer as it stands, since a scene can be built during a
+  /// stall, then follows its changes.
+  @override
+  void attach(void Function(ScenePatch patch) onPatch) {
+    onPatch(translate(_freshness.reportsOverdue));
+    super.attach(onPatch);
+  }
+}
+
 /// Reads the scene's on-demand values from the cubits that hold them.
 class CubitSceneSnapshots implements SceneSnapshots {
   const CubitSceneSnapshots({
@@ -469,6 +496,7 @@ List<SceneInputContributor> cubitSceneContributors({
   ProfileRepository? profiles,
   MachineSafetyCubit? safety,
   MachinePerformanceCubit? performance,
+  ReportFreshness? freshness,
 }) => [
   RouteSceneContributor(routes),
   MachineConfigurationSceneContributor(configuration, lifecycle),
@@ -480,4 +508,5 @@ List<SceneInputContributor> cubitSceneContributors({
   if (profiles != null) ProfileSceneContributor(profiles),
   if ((safety, performance) case (final safety?, final performance?))
     SpindleActivitySceneContributor(safety, performance),
+  if (freshness != null) ReportFreshnessSceneContributor(freshness),
 ];

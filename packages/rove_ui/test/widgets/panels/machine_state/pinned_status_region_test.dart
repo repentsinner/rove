@@ -88,7 +88,11 @@ Future<PinnedStatusItemsCubit> _cubit(
   return cubit;
 }
 
-Widget _harness(PinnedStatusItemsCubit cubit, {PinnedSamplesCubit? samples}) {
+Widget _harness(
+  PinnedStatusItemsCubit cubit, {
+  PinnedSamplesCubit? samples,
+  List<HierarchicalItem> items = _items,
+}) {
   final styles = MachineStateTextStyles(defaultTestWorkbenchTheme);
   return MaterialApp(
     theme: ThemeData(
@@ -111,7 +115,7 @@ Widget _harness(PinnedStatusItemsCubit cubit, {PinnedSamplesCubit? samples}) {
           ),
         ],
         child: PinnedStatusRegion(
-          items: _items,
+          items: items,
           styles: styles,
           keyColumnWidth: 120,
           columns: (value: 60, direction: 40),
@@ -122,6 +126,33 @@ Widget _harness(PinnedStatusItemsCubit cubit, {PinnedSamplesCubit? samples}) {
 }
 
 void main() {
+  /// @spec §spec:status-report-watchdog — a last known value draws faded,
+  /// in place
+  testWidgets('an overdue value fades and keeps its place', (tester) async {
+    final cubit = await _cubit(
+      tester,
+      const AppPreferences().copyWith(
+        pinnedItemKeys: {
+          'Shapeoko': ['Realtime Status/Position/X'],
+        },
+      ),
+    );
+    addTearDown(cubit.close);
+    final value = find.text('10.000');
+    double alpha() => tester.widget<Text>(value).style!.color!.a;
+
+    await tester.pumpWidget(_harness(cubit));
+    final live = alpha();
+    final place = tester.getRect(value);
+
+    await tester.pumpWidget(
+      _harness(cubit, items: [for (final item in _items) item.asOverdue()]),
+    );
+    expect(alpha(), lessThan(live));
+    expect(alpha(), greaterThan(0));
+    expect(tester.getRect(value), place);
+  });
+
   testWidgets('renders nothing when no pins', (tester) async {
     final cubit = await _cubit(tester, const AppPreferences());
     await tester.pumpWidget(_harness(cubit));

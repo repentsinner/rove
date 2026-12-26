@@ -36,6 +36,7 @@ import '../services/machine_setup_task_reporter.dart';
 import '../services/machine_status_service.dart';
 import '../services/pre_run_validation_gate.dart';
 import '../services/profile_document_saver.dart';
+import '../services/report_freshness.dart';
 import '../services/scene_input_contributors.dart';
 import '../services/scene_manager.dart';
 import '../services/status_report_watchdog.dart';
@@ -98,6 +99,11 @@ abstract class BlocModule {
   ) => StatusReportWatchdog(
     readLinkGeneration: () => connectionStateProvider.openLinkGeneration,
   );
+
+  /// The watchdog as the displays read it.
+  @lazySingleton
+  ReportFreshness reportFreshness(StatusReportWatchdog statusReportWatchdog) =>
+      statusReportWatchdog;
 
   @lazySingleton
   MachineStateCubit machineStateCubit(
@@ -516,6 +522,7 @@ abstract class BlocModule {
     ProfileRepository profileRepository,
     MachinePerformanceCubit machinePerformanceCubit,
     MachineSafetyCubit machineSafetyCubit,
+    ReportFreshness reportFreshness,
   ) => SceneManager(
     // One contributor per input source; the scene manager itself holds
     // no cubit or bloc (§spec:layered-design).
@@ -530,6 +537,7 @@ abstract class BlocModule {
       profiles: profileRepository,
       safety: machineSafetyCubit,
       performance: machinePerformanceCubit,
+      freshness: reportFreshness,
     ),
     CubitSceneSnapshots(
       coordinates: machineCoordinatesCubit,

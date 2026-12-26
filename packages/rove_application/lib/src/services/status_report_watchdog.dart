@@ -5,6 +5,8 @@ import 'package:cnc_machine_domain/cnc_machine_domain.dart'
 import 'package:logging/logging.dart';
 import 'package:meta/meta.dart';
 
+import 'report_freshness.dart';
+
 final _log = Logger('StatusReportWatchdog');
 
 /// Signal emitted by [StatusReportWatchdog] when the status report stream
@@ -54,7 +56,12 @@ final class WatchdogRecovered extends WatchdogSignal {
 /// The watchdog publishes staleness once, as [signals] and as the value
 /// they add up to, [staleSignalled]. Every consumer follows the published
 /// value, so none acts on staleness before the others have heard of it.
-class StatusReportWatchdog {
+class StatusReportWatchdog implements ReportFreshness {
+  /// Silence after which the values last reported no longer read as
+  /// current: ten reports missed at the 8 ms poll interval. Random loss
+  /// on a weak link seldom reaches it, and a stalled link does.
+  final Duration overdueThreshold;
+
   /// Duration after which the watchdog considers reports stale.
   final Duration stalenessThreshold;
 
@@ -70,6 +77,11 @@ class StatusReportWatchdog {
 
   final StreamController<bool> _staleSignalledController =
       StreamController<bool>.broadcast(sync: true);
+
+  final StreamController<bool> _reportsOverdueController =
+      StreamController<bool>.broadcast(sync: true);
+
+  bool _reportsOverdue = false;
 
   /// Whether a [WatchdogStale] signal is out with no [WatchdogRecovered]
   /// after it.
@@ -95,6 +107,7 @@ class StatusReportWatchdog {
   /// holds one link's report time for the next.
   StatusReportWatchdog({
     required int? Function() readLinkGeneration,
+    this.overdueThreshold = const Duration(milliseconds: 80),
     this.stalenessThreshold = const Duration(milliseconds: 250),
     this.reconciliationThreshold = const Duration(seconds: 1),
     DateTime Function()? clock,
@@ -122,6 +135,21 @@ class StatusReportWatchdog {
     _staleSignalledController.add(value);
   }
 
+  /// Whether no report has arrived for [overdueThreshold] on a link that
+  /// expects them. It turns true ahead of [staleSignalled], which starts
+  /// the heavier reactions to a dead transport.
+  @override
+  bool get reportsOverdue => _reportsOverdue;
+
+  @override
+  Stream<bool> get reportsOverdueChanges => _reportsOverdueController.stream;
+
+  void _setReportsOverdue(bool value) {
+    if (_reportsOverdue == value) return;
+    _reportsOverdue = value;
+    _reportsOverdueController.add(value);
+  }
+
   /// Names the owner of the system phase. [readPhase] is called each time
   /// staleness is decided.
   ///
@@ -145,14 +173,17 @@ class StatusReportWatchdog {
   ///
   /// False while no report time is held: none has arrived on this link
   /// and no watch has begun.
-  bool get isStale {
+  bool get isStale => _silentFor(stalenessThreshold);
+
+  /// Whether a link that expects reports has carried none for [threshold].
+  bool _silentFor(Duration threshold) {
     final phase = _phase;
     final lastReportTime = _lastReport.read(_readLinkGeneration());
     if (lastReportTime == null) return false;
     return SystemLifecyclePolicy.isTransportStale(
       phase: phase,
       sinceLastReport: clock().difference(lastReportTime),
-      threshold: stalenessThreshold,
+      threshold: threshold,
     );
   }
 
@@ -171,7 +202,7 @@ class StatusReportWatchdog {
       _lastReport.hold(clock(), generation);
     }
     if (_wakeUp != null) return;
-    _wakeUp = Timer(stalenessThreshold, _onWakeUp);
+    _scheduleWakeUp(Duration.zero);
     _log.fine('Watchdog started');
   }
 
@@ -184,6 +215,7 @@ class StatusReportWatchdog {
     _wakeUp?.cancel();
     _wakeUp = null;
     _lastReport.forget();
+    _setReportsOverdue(false);
     _setStaleSignalled(false);
     _log.fine('Watchdog stopped');
   }
@@ -199,6 +231,13 @@ class StatusReportWatchdog {
     final now = clock();
     final lastReportTime = _lastReport.read(generation);
     _lastReport.hold(now, generation);
+
+    if (_reportsOverdue) {
+      _setReportsOverdue(false);
+      // The pending wake-up was set for the silence that just ended, and
+      // could fall after the next one turns overdue.
+      if (_wakeUp != null) _scheduleWakeUp(Duration.zero);
+    }
 
     if (!_staleSignalled) return;
     final gapDuration = lastReportTime == null
@@ -218,6 +257,8 @@ class StatusReportWatchdog {
         ? Duration.zero
         : clock().difference(lastReportTime);
 
+    if (_silentFor(overdueThreshold)) _setReportsOverdue(true);
+
     if (!_staleSignalled && isStale) {
       _log.warning(
         'Status reports stale — no report for '
@@ -228,11 +269,23 @@ class StatusReportWatchdog {
       _staleSignalledController.add(true);
     }
 
-    // Wake next when the report in hand would turn stale. Once it has,
-    // or when it never will in this phase, look again a threshold on.
-    final untilStale = stalenessThreshold - sinceLastReport;
+    _scheduleWakeUp(sinceLastReport);
+  }
+
+  /// Wakes next when the report in hand, [sinceLastReport] old, would
+  /// cross the nearer threshold it has not crossed. Once it has crossed
+  /// both, or when it never will in this phase, looks again a threshold
+  /// on.
+  void _scheduleWakeUp(Duration sinceLastReport) {
+    final waits = [
+      overdueThreshold - sinceLastReport,
+      stalenessThreshold - sinceLastReport,
+    ].where((wait) => wait > Duration.zero);
+    _wakeUp?.cancel();
     _wakeUp = Timer(
-      untilStale > Duration.zero ? untilStale : stalenessThreshold,
+      waits.isEmpty
+          ? stalenessThreshold
+          : waits.reduce((a, b) => a < b ? a : b),
       _onWakeUp,
     );
   }
@@ -242,6 +295,7 @@ class StatusReportWatchdog {
     stop();
     _signalController.close();
     _staleSignalledController.close();
+    _reportsOverdueController.close();
   }
 }
 

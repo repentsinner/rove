@@ -1853,6 +1853,21 @@ Staleness is a derived value (§spec:derived-state): the phase is
 `operational` and the time since the last report exceeds the threshold.
 A closed link is not stale, because no report is expected on it.
 
+**Overdue reports**: Status reports are overdue after a silence of 80 ms
+(10 missed reports at 125 Hz) on a link that expects them. Until the next
+report, the values of the last one are last known values, not current
+ones (§req:success-criteria, criterion 12). The DRO, the status panel's
+realtime values, and the scene's tool with its position callout shall
+keep showing those values and draw them faded. The fluted length of a
+spinning tool (§spec:tool-activity-glyphs) keeps its full strength, so
+that a turning cutter never reads as stopped. The displays shall all read
+the watchdog's one answer, so that no display marks a position another
+shows as current. The fade shall move no layout.
+
+**Why two thresholds**: The fade costs the operator nothing when a stall
+passes, so it follows a stall closely. The reactions at 250 ms interrupt
+work, so they wait for a silence that a passing stall does not reach.
+
 #### Link Quality §spec:link-quality
 
 *Status: not started*

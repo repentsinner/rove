@@ -77,6 +77,7 @@ import 'package:rove_application/src/services/pre_run_validation_gate.dart'
     as _i108;
 import 'package:rove_application/src/services/profile_document_saver.dart'
     as _i250;
+import 'package:rove_application/src/services/report_freshness.dart' as _i6;
 import 'package:rove_application/src/services/scene_manager.dart' as _i13;
 import 'package:rove_application/src/services/status_report_watchdog.dart'
     as _i656;
@@ -283,6 +284,9 @@ class RoveApplicationPackageModule extends _i526.MicroPackageModule {
         gh<_i590.PerformanceMonitoringBloc>(),
       ),
     );
+    gh.lazySingleton<_i6.ReportFreshness>(
+      () => blocModule.reportFreshness(gh<_i656.StatusReportWatchdog>()),
+    );
     gh.lazySingleton<_i467.MachineStateCubit>(
       () => blocModule.machineStateCubit(
         gh<_i1065.MachineMessageDistributor>(),
@@ -473,6 +477,25 @@ class RoveApplicationPackageModule extends _i526.MicroPackageModule {
         gh<_i292.EventJournal>(),
       ),
     );
+    gh.lazySingleton<_i13.SceneManager>(
+      () => blocModule.sceneManager(
+        gh<_i969.RouteManagementCubit>(),
+        gh<_i261.MachineConfigurationCubit>(),
+        gh<_i527.MachineCoordinatesCubit>(),
+        gh<_i937.SystemLifecycleCubit>(),
+        gh<_i252.CameraDirectorService>(),
+        gh<_i201.GCodeProcessingService>(),
+        gh<_i454.ProgramExecutionBloc>(),
+        gh<_i468.PreRunValidationCubit>(),
+        gh<_i891.ZReferenceChainCubit>(),
+        gh<_i13.LabelTextResolver>(),
+        gh<_i201.ModelBoundsReader>(),
+        gh<_i201.ProfileRepository>(),
+        gh<_i53.MachinePerformanceCubit>(),
+        gh<_i587.MachineSafetyCubit>(),
+        gh<_i6.ReportFreshness>(),
+      ),
+    );
     gh.lazySingleton<_i863.ConsoleMessageService>(
       () => blocModule.consoleUIService(
         gh<_i559.CommunicationService>(),
@@ -492,24 +515,6 @@ class RoveApplicationPackageModule extends _i526.MicroPackageModule {
         gh<_i201.ConnectionStateProvider>(),
         gh<_i201.CommunicationRepository>(),
         gh<_i454.ProgramExecutionBloc>(),
-      ),
-    );
-    gh.lazySingleton<_i13.SceneManager>(
-      () => blocModule.sceneManager(
-        gh<_i969.RouteManagementCubit>(),
-        gh<_i261.MachineConfigurationCubit>(),
-        gh<_i527.MachineCoordinatesCubit>(),
-        gh<_i937.SystemLifecycleCubit>(),
-        gh<_i252.CameraDirectorService>(),
-        gh<_i201.GCodeProcessingService>(),
-        gh<_i454.ProgramExecutionBloc>(),
-        gh<_i468.PreRunValidationCubit>(),
-        gh<_i891.ZReferenceChainCubit>(),
-        gh<_i13.LabelTextResolver>(),
-        gh<_i201.ModelBoundsReader>(),
-        gh<_i201.ProfileRepository>(),
-        gh<_i53.MachinePerformanceCubit>(),
-        gh<_i587.MachineSafetyCubit>(),
       ),
     );
     gh.lazySingleton<_i438.GuidanceCubit>(

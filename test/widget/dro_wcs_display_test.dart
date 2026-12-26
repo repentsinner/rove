@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:cnc_machine_domain/cnc_machine_domain.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -36,6 +38,42 @@ void main() {
 
     setUp(() {
       mockDroCubit = MockDROViewCubit();
+    });
+
+    /// @spec §spec:digital-readout — last known values draw faded, in place
+    testWidgets('fades its values in place while reports are overdue', (
+      tester,
+    ) async {
+      final live = DROViewState(
+        isOperational: true,
+        machinePosition: Point.xyz(15.123, 25.456, 35.789),
+      );
+      final states = StreamController<DROViewState>();
+      addTearDown(states.close);
+      whenListen(mockDroCubit, states.stream, initialState: live);
+      await tester.pumpWidget(_buildDro(mockDroCubit));
+
+      double opacity() => tester
+          .widget<Opacity>(
+            find.descendant(
+              of: find.byType(DRODisplay),
+              matching: find.byType(Opacity),
+            ),
+          )
+          .opacity;
+      final row = find.textContaining('15.123');
+      final place = tester.getRect(row);
+      expect(opacity(), 1);
+
+      states.add(live.copyWith(reportsOverdue: true));
+      await tester.pumpAndSettle();
+      expect(opacity(), lessThan(1));
+      expect(opacity(), greaterThan(0));
+      expect(tester.getRect(row), place);
+
+      states.add(live);
+      await tester.pumpAndSettle();
+      expect(opacity(), 1);
     });
 
     testWidgets('displays WCS information next to WPos label when available', (

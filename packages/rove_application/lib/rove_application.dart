@@ -69,6 +69,7 @@ export 'src/services/jog_activity.dart';
 export 'src/services/machine_setup_task_reporter.dart';
 export 'src/services/pre_run_validation_gate.dart';
 export 'src/services/profile_document_saver.dart';
+export 'src/services/report_freshness.dart';
 export 'src/services/scene_input_contributors.dart';
 export 'src/services/scene_inputs.dart';
 export 'src/services/scene_manager.dart';

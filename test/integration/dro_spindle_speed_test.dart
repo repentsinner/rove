@@ -6,6 +6,7 @@ import 'package:grblhal_protocol/grblhal_protocol.dart'
     show GrblMessageParser, GrblRealtimeReportParser;
 import 'package:mocktail/mocktail.dart';
 import 'package:rove_application/rove_application.dart';
+import 'package:rove_application/testing.dart' show FakeReportFreshness;
 import 'package:rove_domain/rove_domain.dart';
 import 'package:rove_backend_grblhal/src/grblhal_backend_parser.dart';
 import 'package:rove_presentation/rove_presentation.dart';
@@ -75,6 +76,7 @@ void main() {
       performanceCubit: performance,
       lifecycleCubit: lifecycle,
       fixtureTableCubit: fixtures,
+      freshness: FakeReportFreshness(),
     );
   });
 

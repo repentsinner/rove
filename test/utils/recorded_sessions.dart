@@ -6,6 +6,7 @@ import 'package:rove_domain/rove_domain.dart';
 import 'scripted_app.dart';
 import 'scripted_controllers.dart';
 import 'session_trace.dart';
+import 'test_mocks.dart' show stillClock;
 
 /// A recorded session, and how to open a connection to the controller it
 /// was recorded from.
@@ -112,6 +113,7 @@ class SessionBench {
     RecordedSession session,
     Directory documents, {
     Duration profileStoreLatency = Duration.zero,
+    DateTime Function() clock = stillClock,
   }) async {
     noteReplayStep('the ${session.name} bench was asked for');
     final trace = SessionTrace.read(session.name);
@@ -125,6 +127,7 @@ class SessionBench {
       documents: documents,
       programDirectory: programs.path,
       profileStoreLatency: profileStoreLatency,
+      clock: clock,
     );
     app.dataPlane.store(session.program, trace.program);
     return SessionBench._(session, trace, app);

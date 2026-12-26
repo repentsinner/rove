@@ -35,6 +35,19 @@ class RovePresentationPackageModule extends _i526.MicroPackageModule {
     gh.lazySingleton<_i330.InlayHintSettingsCubit>(
       () => presentationModule.inlayHintSettingsCubit(),
     );
+    gh.lazySingleton<_i637.MachineStatePanelCubit>(
+      () => presentationModule.machineStatePanelCubit(
+        gh<_i727.SystemLifecycleCubit>(),
+        gh<_i727.MachineCoordinatesCubit>(),
+        gh<_i727.MachinePerformanceCubit>(),
+        gh<_i727.MachineSafetyCubit>(),
+        gh<_i727.SettingsManagementCubit>(),
+        gh<_i727.MachineConfigurationCubit>(),
+        gh<_i727.MachineSystemInfoCubit>(),
+        gh<_i727.PinsSignalsCubit>(),
+        gh<_i727.ReportFreshness>(),
+      ),
+    );
     gh.lazySingleton<_i815.PinnedSamplesCubit>(
       () => _i815.PinnedSamplesCubit(
         gh<_i2.MessageDistributor>(),
@@ -49,14 +62,6 @@ class RovePresentationPackageModule extends _i526.MicroPackageModule {
     );
     gh.lazySingleton<_i189.HistoryViewCubit>(
       () => presentationModule.historyViewCubit(gh<_i727.EventJournal>()),
-    );
-    gh.lazySingleton<_i777.DROViewCubit>(
-      () => presentationModule.droViewCubit(
-        gh<_i727.MachineCoordinatesCubit>(),
-        gh<_i727.MachinePerformanceCubit>(),
-        gh<_i727.SystemLifecycleCubit>(),
-        gh<_i727.FixtureTableCubit>(),
-      ),
     );
     gh.lazySingleton<_i232.RunJobPanelCubit>(
       () => presentationModule.runJobPanelCubit(
@@ -74,16 +79,13 @@ class RovePresentationPackageModule extends _i526.MicroPackageModule {
         gh<_i330.InlayHintSettingsCubit>(),
       ),
     );
-    gh.lazySingleton<_i637.MachineStatePanelCubit>(
-      () => presentationModule.machineStatePanelCubit(
-        gh<_i727.SystemLifecycleCubit>(),
+    gh.lazySingleton<_i777.DROViewCubit>(
+      () => presentationModule.droViewCubit(
         gh<_i727.MachineCoordinatesCubit>(),
         gh<_i727.MachinePerformanceCubit>(),
-        gh<_i727.MachineSafetyCubit>(),
-        gh<_i727.SettingsManagementCubit>(),
-        gh<_i727.MachineConfigurationCubit>(),
-        gh<_i727.MachineSystemInfoCubit>(),
-        gh<_i727.PinsSignalsCubit>(),
+        gh<_i727.SystemLifecycleCubit>(),
+        gh<_i727.FixtureTableCubit>(),
+        gh<_i727.ReportFreshness>(),
       ),
     );
     gh.lazySingleton<_i68.StatusBarViewCubit>(

@@ -272,5 +272,69 @@ void main() {
 
       expect(spinning(), isFalse);
     });
+
+    /// @spec §spec:tool-activity-glyphs — a tool at a last known position
+    /// draws faded
+    group('while status reports are overdue', () {
+      const overdue = ReportFreshnessPatch(overdue: true);
+      const onTime = ReportFreshnessPatch(overdue: false);
+
+      List<SceneElement> tool() =>
+          backend.categories[CncSceneDescription.toolCategoryName]!.elements;
+
+      /// The opacity of each mesh and of the position callout, by id.
+      Map<String, double> opacities() => {
+        for (final element in tool())
+          ...switch (element) {
+            PrimitiveElement(
+              primitive: MeshPrimitive(:final opacity),
+              :final id?,
+            ) =>
+              {id: opacity},
+            CalloutElement(:final id, :final opacity) => {id: opacity},
+            _ => const <String, double>{},
+          },
+      };
+
+      test('every part of the tool and its callout fade, and return', () {
+        final live = opacities();
+        expect(live, hasLength(greaterThan(3)));
+
+        patches.push(overdue);
+        final faded = opacities();
+        expect(faded.keys, live.keys);
+        for (final id in live.keys) {
+          expect(faded[id], lessThan(live[id]!), reason: id);
+          expect(faded[id], greaterThan(0), reason: id);
+        }
+
+        patches.push(onTime);
+        expect(opacities(), live);
+      });
+
+      test('the tool stays where it was last reported', () {
+        final place = backend.transforms[CncSceneDescription.toolCategoryName]!;
+        patches.push(overdue);
+        expect(backend.transforms[CncSceneDescription.toolCategoryName], place);
+      });
+
+      test('a spinning tool still draws spinning', () {
+        patches.push(_running);
+        runFrames(const Duration(seconds: 2));
+        patches.push(overdue);
+        expect(spinning(), isTrue);
+      });
+
+      test('the tool is built once per change', () {
+        patches.push(overdue);
+        final built = backend.categories[CncSceneDescription.toolCategoryName];
+        patches.push(overdue);
+        manager.updateMachinePosition(Point.xyz(11, 20, 5));
+        expect(
+          backend.categories[CncSceneDescription.toolCategoryName],
+          same(built),
+        );
+      });
+    });
   });
 }

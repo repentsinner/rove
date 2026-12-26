@@ -414,6 +414,12 @@ class SceneComposer {
   /// assembly, while the tool and toolpath behind it stay in view.
   static const _assemblyOpacity = 0.5;
 
+  /// How much of its opacity the tool, its assembly and its position
+  /// callout keep while status reports are overdue: faint enough to read
+  /// as a last known position beside the solid tool of a live one, and
+  /// plain enough to find.
+  static const _overdueOpacity = 0.4;
+
   /// Creates machine position indicator when available.
   ///
   /// Returns the tool, keyed [LineCategory.machinePosition]; its holder,
@@ -434,13 +440,20 @@ class SceneComposer {
   /// the solid core every rotation fills is an opaque mesh, the third
   /// (§spec:tool-activity-glyphs "Spinning tool"). A tool without flutes
   /// draws still.
+  ///
+  /// When [overdue], every mesh draws fainter but the spinning bound and
+  /// its core. Those two draw at full strength, because the core writes
+  /// depth for what is behind it, and a tool last known to turn must not
+  /// read as stopped.
   static List<SceneElement> createMachinePositionIndicator(
     SceneConfiguration config, {
     bool spinning = false,
+    bool overdue = false,
   }) {
     if (!config.hasMachinePosition) return [];
 
-    final assembly = _assemblyElements();
+    final strength = overdue ? _overdueOpacity : 1.0;
+    final assembly = _assemblyElements(strength);
     final spun = spinning
         ? ToolMeshGenerator().generateSpinningTool(_tool)
         : null;
@@ -466,6 +479,7 @@ class SceneComposer {
         spun.body,
         key: LineCategory.machinePosition,
         id: 'machine_position_indicator_model',
+        opacity: strength,
       ),
       // Opaque, so it writes depth before anything translucent draws, and
       // nothing behind the tool shows through its core from any side.
@@ -485,8 +499,9 @@ class SceneComposer {
   );
 
   /// The tool, holder, spindle nose and collet, built about the tool tip at
-  /// the origin, as [createMachinePositionIndicator] returns them.
-  static List<PrimitiveElement> _assemblyElements() {
+  /// the origin, as [createMachinePositionIndicator] returns them, each at
+  /// [strength] of its own opacity.
+  static List<PrimitiveElement> _assemblyElements(double strength) {
     final gen = ToolMeshGenerator();
 
     // Tool mesh, its tip at the origin.
@@ -507,21 +522,23 @@ class SceneComposer {
         toolMesh,
         key: LineCategory.machinePosition,
         id: 'machine_position_indicator_model',
+        opacity: strength,
       ),
       _meshElement(
         holderMesh,
         key: LineCategory.toolHolder,
         id: 'tool_holder_model',
-        opacity: _assemblyOpacity,
+        opacity: _assemblyOpacity * strength,
       ),
       _meshElement(
         noseMesh,
         key: LineCategory.spindleNose,
         id: 'spindle_nose_model',
-        opacity: _assemblyOpacity,
+        opacity: _assemblyOpacity * strength,
         dz: stickout + holder.gaugeLength,
       ),
-      if (holder.colletSize case final size?) _colletElement(size, stickout),
+      if (holder.colletSize case final size?)
+        _colletElement(size, stickout, strength),
     ];
   }
 
@@ -568,7 +585,7 @@ class SceneComposer {
   /// meshes: the tool, the holder, the collet and the spindle nose, and any
   /// part a holder adds.
   static final TurnedProfile _assemblyProfile = TurnedProfile.of([
-    for (final element in _assemblyElements())
+    for (final element in _assemblyElements(1))
       if (element.primitive case MeshPrimitive(:final mesh))
         (positions: mesh.positions, indices: mesh.indices),
   ]);
@@ -656,7 +673,11 @@ class SceneComposer {
   ///
   /// The collet is interior detail: it shows where the shank is gripped,
   /// and leaves the holder's outline and gauge line as they are.
-  static PrimitiveElement _colletElement(int size, double stickout) {
+  static PrimitiveElement _colletElement(
+    int size,
+    double stickout,
+    double strength,
+  ) {
     final collet = ErCollet.forSize(size);
     final mesh = ToolMeshGenerator().generateHolder(
       collet.shape,
@@ -666,7 +687,7 @@ class SceneComposer {
       mesh,
       key: LineCategory.toolHolder,
       id: 'collet_model',
-      opacity: _assemblyOpacity,
+      opacity: _assemblyOpacity * strength,
     );
   }
 
@@ -714,11 +735,13 @@ class SceneComposer {
   /// viewer-facing label, connected to the tool tip by a leader line. The
   /// callout is anchored at the origin, in tool coordinates, so the tool
   /// category's transform moves it with the tool. Later reports redraw its
-  /// text in place through the renderer's callout text update.
+  /// text in place through the renderer's callout text update. When
+  /// [overdue], it draws as faint as the tool.
   static List<SceneElement> createMachinePositionCallout(
     SceneConfiguration config,
     LabelTextResolver text, {
     String? wcsLabel,
+    bool overdue = false,
   }) {
     final mPos = config.machinePosition;
     if (mPos == null) return [];
@@ -738,6 +761,7 @@ class SceneComposer {
         key: LineCategory.machinePosition,
         chromeKey: LineCategory.machinePositionCallout,
         leaderStyle: CncLayoutConstants.calloutLeaderStyle,
+        opacity: overdue ? _overdueOpacity : 1.0,
       ),
     ];
   }

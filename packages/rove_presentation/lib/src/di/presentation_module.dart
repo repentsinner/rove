@@ -22,11 +22,13 @@ abstract class PresentationModule {
     MachinePerformanceCubit machinePerformanceCubit,
     SystemLifecycleCubit systemLifecycleCubit,
     FixtureTableCubit fixtureTableCubit,
+    ReportFreshness reportFreshness,
   ) => DROViewCubit(
     coordinatesCubit: machineCoordinatesCubit,
     performanceCubit: machinePerformanceCubit,
     lifecycleCubit: systemLifecycleCubit,
     fixtureTableCubit: fixtureTableCubit,
+    freshness: reportFreshness,
   );
 
   @lazySingleton
@@ -92,6 +94,7 @@ abstract class PresentationModule {
     MachineConfigurationCubit machineConfigurationCubit,
     MachineSystemInfoCubit machineSystemInfoCubit,
     PinsSignalsCubit pinsSignalsCubit,
+    ReportFreshness reportFreshness,
   ) => MachineStatePanelCubit(
     lifecycleCubit: systemLifecycleCubit,
     coordinatesCubit: machineCoordinatesCubit,
@@ -101,5 +104,6 @@ abstract class PresentationModule {
     configurationCubit: machineConfigurationCubit,
     systemInfoCubit: machineSystemInfoCubit,
     pinsSignalsCubit: pinsSignalsCubit,
+    freshness: reportFreshness,
   );
 }
