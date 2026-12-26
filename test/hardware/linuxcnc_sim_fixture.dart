@@ -263,6 +263,10 @@ class LinuxCncSimFixture {
           '${stat.taskState}, task_mode: ${stat.taskMode}, interp_state: '
           '${stat.interpState}, exec_state: ${stat.execState}, paused: '
           '${stat.paused}, estop: ${stat.estop}, enabled: ${stat.enabled}, '
+          'state: ${stat.state}, echo_serial_number: '
+          '${stat.echoSerialNumber}, motion_mode: ${stat.motionMode}, queue: '
+          '${stat.queue}, feedrate: ${stat.feedrate}, limit: ${stat.limit}, '
+          'actual_position: ${stat.actualPosition}, '
           'homed: ${stat.homed}, errors: '
           '${errors.map((error) => error.description).toList()}',
         );
