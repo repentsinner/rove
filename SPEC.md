@@ -5662,7 +5662,7 @@ mid-stream errors.
 The system tracks execution progress via two complementary signals:
 
 1. **`Ln:` field** in real-time status reports — maps the controller's
-   reported N-word to the loaded file via `nWordToLineIndex`. Reflects
+   reported N-word to the loaded file via `ReportedLines`. Reflects
    the line the stepper ISR is currently executing. Accurate for motion
    commands but absent when no planner block is active (non-motion
    commands like M6, planner drain between segments).
@@ -7217,7 +7217,7 @@ injury or damage.
 `CommandStreamingService.streamProgram()` accepts the full command
 list but begins sending from a specified start index. Commands
 before the start index are not sent. N-word injection and the
-`nWordToLineIndex` mapping cover only the streamed subset (start
+`ReportedLines` mapping cover only the streamed subset (start
 index onward) so that `Ln:` reports map correctly.
 
 The preamble commands are prepended to the streamed command list.
@@ -12094,7 +12094,9 @@ validation, and performance monitoring. The boundary test is whether
 the type describes the machine or describes the application's use of
 it. `rove_domain` re-exports
 `cnc_machine_domain`, so application code has one domain import and
-the machine domain stays free of application concepts.
+the machine domain stays free of application concepts. A backend
+package describes a machine, so it shall depend on `cnc_machine_domain`
+and not on `rove_domain`, and the boundary lint refuses the import.
 
 Scroll widget packages (`line_snap_scroll_physics`,
 `sticky_hierarchical_scroll`, `fixed_line_view`, `repl_view`) publish
@@ -12513,7 +12515,9 @@ exists per pacing. The program execution use case selects the runner
 by the connected backend's pacing and delegates; it names no backend.
 Each runner owns the status of its run and reports it without naming a
 pacing, so the execution state above the seam is one projection of that
-status (§spec:execution-pacing).
+status (§spec:execution-pacing). Its plan carries how to read the line
+numbers the controller reports, as the file's own lines or as the numbers
+the lines were sent with, so nothing above the seam infers the reading.
 
 - The caller shall give every runner each report of the machine's
   safety and activity, and each report of a closed link, and shall
