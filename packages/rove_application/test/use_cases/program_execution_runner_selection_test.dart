@@ -47,7 +47,7 @@ class _FakeRunner implements ProgramRunner {
       programLines: const ['G0 X1', 'G1 X2'],
       commandToMotionIndex: const {0: 0, 1: 1},
       totalMotionCommands: 2,
-      nWordToLineIndex: const {1: 0, 2: 1},
+      reportedLines: ReportedLines.numbered(const {1: 0, 2: 1}),
     );
     plan = started;
     // A sender's run is running as the start returns, and a controller's
@@ -180,7 +180,7 @@ void main() {
 
       expect(result.value.plan.totalCommands, 2);
       expect(result.value.plan.program, file);
-      expect(result.value.plan.nWordToLineIndex, {1: 0, 2: 1});
+      expect(result.value.plan.reportedLines.fileLineIndex(2), 1);
       expect(result.value.plan.commandToMotionIndex, {0: 0, 1: 1});
       expect(senderRunner.calls, ['start']);
       expect(controllerRunner.calls, isEmpty);

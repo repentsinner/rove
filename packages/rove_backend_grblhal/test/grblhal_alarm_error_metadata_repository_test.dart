@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:cnc_machine_domain/testing.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:rove_backend_grblhal/src/grblhal_alarm_error_metadata_repository.dart';
-import 'package:rove_domain/rove_domain.dart';
+import 'package:cnc_machine_domain/cnc_machine_domain.dart';
 import 'package:test/test.dart';
 
 class MockCommunicationRepository extends Mock

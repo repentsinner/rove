@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:collection';
 
+import 'package:cnc_machine_domain/cnc_machine_domain.dart';
 import 'package:logging/logging.dart';
-import 'package:rove_domain/rove_domain.dart';
 
 import 'grblhal_answered_line.dart';
 import 'grblhal_code_table_lines.dart';

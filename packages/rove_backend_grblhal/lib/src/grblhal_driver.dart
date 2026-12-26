@@ -1,5 +1,5 @@
 import 'package:cnc_machine_domain/backend_seam.dart';
-import 'package:rove_domain/rove_domain.dart';
+import 'package:cnc_machine_domain/cnc_machine_domain.dart';
 
 import 'grbl_protocol_service.dart';
 import 'grblhal_fingerprint.dart';

@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:cnc_machine_domain/backend_seam.dart';
+import 'package:cnc_machine_domain/cnc_machine_domain.dart';
 import 'package:grblhal_protocol/grblhal_protocol.dart'
     show GrblMessageParser, GrblRealtimeReportParser;
-import 'package:rove_domain/rove_domain.dart';
 
 import 'character_counting_streaming_service.dart';
 import 'check_mode_streaming_service.dart';

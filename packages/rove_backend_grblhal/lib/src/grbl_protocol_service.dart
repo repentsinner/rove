@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:cnc_machine_domain/cnc_machine_domain.dart';
 import 'package:grblhal_protocol/grblhal_protocol.dart';
 import 'package:logging/logging.dart';
-import 'package:rove_domain/rove_domain.dart';
 
 import 'grbl_line_framer.dart';
 

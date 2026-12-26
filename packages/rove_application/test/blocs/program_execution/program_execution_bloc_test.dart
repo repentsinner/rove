@@ -63,7 +63,7 @@ void main() {
     lineCount: 3,
   );
 
-  final nWordMap = {10: 0, 20: 1, 30: 2};
+  final reportedLines = ReportedLines.numbered(const {10: 0, 20: 1, 30: 2});
   final programLines = ['N10 G0 X0', 'N20 G1 X10 F100', 'N30 G1 X20', ''];
 
   /// The plan of a run of [program] its runner took up from a controller
@@ -79,6 +79,7 @@ void main() {
     programLines: lines ?? programLines,
     commandToMotionIndex: motionIndex,
     totalMotionCommands: 0,
+    reportedLines: const ReportedLines.ofFile(),
   );
 
   SystemLifecycleState operational(ActivityState activity) =>
@@ -384,7 +385,7 @@ void main() {
 
   group('ProgramLineNumberUpdated', () {
     blocTest<ProgramExecutionBloc, ProgramExecutionState>(
-      'maps N-word to correct line index via nWordToLineIndex',
+      'maps a reported N-word to the line it was sent with',
       build: () => buildBloc(),
       seed: () => ProgramExecutionRunning(
         programFile: testFile,
@@ -393,7 +394,7 @@ void main() {
         commandsAcknowledged: 3,
         startTime: DateTime(2026),
         lastUpdate: DateTime(2026),
-        nWordToLineIndex: nWordMap,
+        reportedLines: reportedLines,
         programLines: programLines,
       ),
       act: (bloc) => bloc.add(const ProgramLineNumberUpdated(20)),
@@ -404,6 +405,23 @@ void main() {
           1,
         ),
       ],
+    );
+
+    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+      'a run that sent no line numbers does not read one as a file line',
+      build: () => buildBloc(),
+      seed: () => ProgramExecutionRunning(
+        programFile: testFile,
+        totalCommands: 3,
+        commandsSent: 3,
+        commandsAcknowledged: 3,
+        startTime: DateTime(2026),
+        lastUpdate: DateTime(2026),
+        reportedLines: ReportedLines.numbered(const {}),
+        programLines: programLines,
+      ),
+      act: (bloc) => bloc.add(const ProgramLineNumberUpdated(2)),
+      expect: () => <ProgramExecutionState>[],
     );
 
     // The Run Job pane's Elapsed reads lastUpdate, so a line-only advance
@@ -418,7 +436,7 @@ void main() {
         commandsAcknowledged: 0,
         startTime: DateTime(2026),
         lastUpdate: DateTime(2026),
-        nWordToLineIndex: nWordMap,
+        reportedLines: reportedLines,
         programLines: programLines,
       ),
       act: (bloc) => bloc.add(const ProgramLineNumberUpdated(20)),
@@ -441,7 +459,7 @@ void main() {
         commandsAcknowledged: 3,
         startTime: DateTime(2026),
         lastUpdate: DateTime(2026),
-        nWordToLineIndex: nWordMap,
+        reportedLines: reportedLines,
         programLines: programLines,
       ),
       act: (bloc) => bloc.add(const ProgramLineNumberUpdated(999)),
@@ -465,7 +483,7 @@ void main() {
         commandsSent: 3,
         commandsAcknowledged: 3,
         startTime: DateTime(2026),
-        nWordToLineIndex: nWordMap,
+        reportedLines: reportedLines,
         programLines: programLines,
       ),
       act: (bloc) => bloc.add(const ProgramLineNumberUpdated(20)),
@@ -487,7 +505,7 @@ void main() {
         commandsSent: 3,
         commandsAcknowledged: 3,
         startTime: DateTime(2026),
-        nWordToLineIndex: nWordMap,
+        reportedLines: reportedLines,
         programLines: programLines,
       ),
       act: (bloc) {
@@ -671,7 +689,7 @@ void main() {
         lastUpdate: DateTime(2026),
         programLines: programLines,
       ),
-      // motion_line 2 → file index 1 (2 − 1), no nWordToLineIndex lookup.
+      // motion_line 2 → file index 1 (2 − 1), no N-word lookup.
       act: (bloc) => bloc.add(const ProgramLineNumberUpdated(2)),
       expect: () => [
         isA<ProgramExecutionRunning>().having(
@@ -930,7 +948,7 @@ void main() {
         currentLineIndex: 0,
         readFrontierLineIndex: 1,
         controllerMessage: 'fault',
-        nWordToLineIndex: nWordMap,
+        reportedLines: reportedLines,
         programLines: programLines,
       ),
       // Ln: report N20 → file line index 1 (the machine cut on past the fault).
@@ -1114,7 +1132,7 @@ void main() {
         commandsAcknowledged: 3,
         startTime: DateTime(2026),
         lastUpdate: DateTime(2026),
-        nWordToLineIndex: nWordMap,
+        reportedLines: reportedLines,
         programLines: programLines,
       ),
       act: (bloc) async {
@@ -1188,7 +1206,7 @@ void main() {
         startTime: startTime,
         lastUpdate: startTime,
         currentLineIndex: 0,
-        nWordToLineIndex: nWordMap,
+        reportedLines: reportedLines,
         programLines: programLines,
       );
     }
@@ -1886,7 +1904,7 @@ void main() {
         commandsAcknowledged: 1,
         startTime: DateTime(2026),
         lastUpdate: DateTime(2026),
-        nWordToLineIndex: nWordMap,
+        reportedLines: reportedLines,
         programLines: programLines,
       ),
       act: (bloc) async {
@@ -1920,7 +1938,7 @@ void main() {
         commandsSent: 2,
         commandsAcknowledged: 1,
         startTime: DateTime(2026),
-        nWordToLineIndex: nWordMap,
+        reportedLines: reportedLines,
         programLines: programLines,
       ),
       act: (bloc) => run.report(const RunToolChange()),
@@ -1958,7 +1976,7 @@ void main() {
         commandsSent: 2,
         commandsAcknowledged: 1,
         startTime: DateTime(2026),
-        nWordToLineIndex: nWordMap,
+        reportedLines: reportedLines,
         programLines: programLines,
       ),
       act: (bloc) => bloc.add(const ProgramExecutionToolChangeConfirmed()),
@@ -1989,7 +2007,7 @@ void main() {
         commandsAcknowledged: 1,
         startTime: DateTime(2026),
         lastUpdate: DateTime(2026),
-        nWordToLineIndex: nWordMap,
+        reportedLines: reportedLines,
         programLines: programLines,
       ),
       act: (bloc) => bloc.add(const ProgramExecutionToolChangeConfirmed()),
@@ -2700,7 +2718,7 @@ void main() {
         startTime: DateTime(2026),
         lastUpdate: DateTime(2026),
         streamingComplete: true,
-        nWordToLineIndex: nWordMap,
+        reportedLines: reportedLines,
         programLines: programLines,
       ),
       act: (bloc) async {
@@ -3277,7 +3295,7 @@ void main() {
         commandsSent: 2,
         commandsAcknowledged: 1,
         startTime: DateTime(2026),
-        nWordToLineIndex: nWordMap,
+        reportedLines: reportedLines,
         programLines: programLines,
       ),
       act: (bloc) => bloc.add(const ProgramLineNumberUpdated(20)),
@@ -3299,7 +3317,7 @@ void main() {
         commandsSent: 2,
         commandsAcknowledged: 1,
         startTime: DateTime(2026),
-        nWordToLineIndex: nWordMap,
+        reportedLines: reportedLines,
         programLines: programLines,
       ),
       act: (bloc) => bloc.add(const ProgramLineNumberUpdated(999)),
@@ -3344,7 +3362,7 @@ void main() {
         commandsAcknowledged: 1,
         startTime: DateTime(2026),
         currentLineIndex: 1,
-        nWordToLineIndex: nWordMap,
+        reportedLines: reportedLines,
         programLines: programLines,
       ),
       // The runner judges the idle report: no run of its pacing rests
@@ -3397,7 +3415,7 @@ void main() {
         startTime: DateTime(2026),
         lastUpdate: DateTime(2026),
         currentLineIndex: 2, // Already at line 2 (N30)
-        nWordToLineIndex: nWordMap,
+        reportedLines: reportedLines,
         programLines: programLines,
       ),
       act: (bloc) =>
@@ -3417,7 +3435,7 @@ void main() {
         startTime: DateTime(2026),
         lastUpdate: DateTime(2026),
         currentLineIndex: 0, // At line 0 (N10)
-        nWordToLineIndex: nWordMap,
+        reportedLines: reportedLines,
         programLines: programLines,
       ),
       act: (bloc) =>
@@ -3443,7 +3461,7 @@ void main() {
               programFile: testFile,
               totalCommands: 3,
               progressStream: progressController.stream,
-              nWordToLineIndex: nWordMap,
+              reportedLines: reportedLines,
               programLines: programLines,
               commandToMotionIndex: const {0: 0, 1: 1, 2: 2},
               totalMotionCommands: 3,
@@ -3498,7 +3516,7 @@ void main() {
               programFile: testFile,
               totalCommands: 3,
               progressStream: progressController.stream,
-              nWordToLineIndex: nWordMap,
+              reportedLines: reportedLines,
               programLines: programLines,
               commandToMotionIndex: const {0: 0, 1: 1, 2: 2},
               totalMotionCommands: 3,
@@ -3543,7 +3561,7 @@ void main() {
               programFile: testFile,
               totalCommands: 3,
               progressStream: progressController.stream,
-              nWordToLineIndex: nWordMap,
+              reportedLines: reportedLines,
               programLines: programLines,
               commandToMotionIndex: const {0: 0, 1: 1, 2: 2},
               totalMotionCommands: 3,

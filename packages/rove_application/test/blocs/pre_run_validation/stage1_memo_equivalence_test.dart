@@ -9,6 +9,8 @@ import 'package:rove_application/testing.dart';
 import 'package:rove_domain/rove_domain.dart';
 import 'package:test/test.dart';
 
+import '../../support/sender_paced_link.dart';
+
 class _MockSystemLifecycleCubit extends Mock implements SystemLifecycleCubit {}
 
 class _MockMachineConfigurationCubit extends Mock
@@ -357,6 +359,7 @@ void main() {
       programExecutionBloc: execution,
       envelopeChecker: EnvelopeViolationChecker(),
       controllerValidators: {ProgramPacing.sender: _AnsweringValidator()},
+      communicationRepository: SenderPacedLink(),
       factCache: factCache,
       preRunValidationGate: gate,
     );

@@ -9,6 +9,8 @@ import 'package:rove_domain/rove_domain.dart';
 import 'package:test/test.dart';
 import 'package:vector_math/vector_math_64.dart' as vm;
 
+import '../../support/sender_paced_link.dart';
+
 // -- Mocks --
 
 class MockGCodeProcessingService extends Mock
@@ -234,7 +236,7 @@ void main() {
         ProgramPacing.sender: ?_checkMode(checkModeService),
         ProgramPacing.controller: ?_interpreter(interpreterValidationService),
       },
-      communicationRepository: communicationRepository,
+      communicationRepository: communicationRepository ?? SenderPacedLink(),
       userTasksRepository: userTasksRepository,
       link: link,
     );
@@ -1151,6 +1153,42 @@ void main() {
       expect(completed.report.hasBlockingErrors, isFalse);
 
       await sub.cancel();
+      await cubit.close();
+    });
+
+    // §spec:backend-seam: no layer above the seam assumes a backend.
+    test('asks no controller while the link reports no backend, and asks '
+        'once it does', () async {
+      stubConfigAvailable();
+      stubNoViolations();
+      stubFileLoaded();
+      when(() => mockLifecycleCubit.state).thenReturn(_operationalIdle());
+      ControllerBackend? backend;
+      when(
+        () => mockCommunicationRepository.getConnectionBackend(),
+      ).thenAnswer((_) async => backend);
+      when(
+        () => mockCheckModeService.validate(any()),
+      ).thenAnswer((_) async => CheckModeReport(results: const []));
+
+      final cubit = buildCubit(
+        checkModeService: mockCheckModeService,
+        communicationRepository: mockCommunicationRepository,
+      );
+      gcodeEventController.add(
+        GCodeProcessingCompleted(fakePath, key: _loadKey(fakeFile)),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      verifyNever(() => mockCheckModeService.validate(any()));
+      expect(cubit.state, isA<PreRunValidationCompleted>());
+
+      backend = ControllerBackend.grblHal;
+      lifecycleController.add(_operationalIdle());
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      verify(() => mockCheckModeService.validate(any())).called(1);
+
       await cubit.close();
     });
 

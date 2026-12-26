@@ -649,6 +649,7 @@ class ControllerPacedProgramRunner implements ProgramRunner {
     programLines: const [],
     commandToMotionIndex: const {},
     totalMotionCommands: 0,
+    reportedLines: const ReportedLines.ofFile(),
   );
 
   /// The cursor advances over the app's own copy of the file. The
@@ -672,6 +673,7 @@ class ControllerPacedProgramRunner implements ProgramRunner {
       commandToMotionIndex: motionIndex.byFileLine,
       totalMotionCommands: motionIndex.totalMotionCommands,
       controllerPath: controllerPath,
+      reportedLines: const ReportedLines.ofFile(),
     );
   }
 }

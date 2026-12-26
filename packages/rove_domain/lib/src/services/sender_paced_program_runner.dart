@@ -222,9 +222,6 @@ class SenderPacedProgramRunner implements ProgramRunner {
       );
     }
 
-    final nWordToLineIndex = Map<int, int>.unmodifiable(
-      injection.nWordToLineIndex,
-    );
     // The parser places the moves the scene draws. Which lines move does
     // not depend on the start modes, so a parse in the power-on modes maps
     // the lines as the scene's parse does.
@@ -290,7 +287,7 @@ class SenderPacedProgramRunner implements ProgramRunner {
       program: file,
       totalCommands: injectedCommands.length,
       progress: progress.transform(_notingFeedDone(streamingService)),
-      nWordToLineIndex: nWordToLineIndex,
+      reportedLines: ReportedLines.numbered(injection.nWordToLineIndex),
       programLines: fileLines,
       commandToMotionIndex: motionIndex.byFileLine,
       totalMotionCommands: motionIndex.totalMotionCommands,

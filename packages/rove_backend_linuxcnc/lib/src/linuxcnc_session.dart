@@ -1,5 +1,5 @@
 import 'package:cnc_machine_domain/backend_seam.dart';
-import 'package:rove_domain/rove_domain.dart';
+import 'package:cnc_machine_domain/cnc_machine_domain.dart';
 
 import 'bridge_hal_introspection_service.dart';
 import 'bridge_interpreter_validation_service.dart';

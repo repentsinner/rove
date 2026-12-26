@@ -7,6 +7,8 @@ import 'package:rove_application/testing.dart';
 import 'package:rove_domain/rove_domain.dart';
 import 'package:test/test.dart';
 
+import '../../support/sender_paced_link.dart';
+
 class _MockSystemLifecycleCubit extends Mock implements SystemLifecycleCubit {}
 
 class _MockMachineConfigurationCubit extends Mock
@@ -205,6 +207,7 @@ void main() {
       preRunValidationGate: gate,
       jogActivity: JogActivity(motion),
       controllerValidators: {ProgramPacing.sender: controllerValidator},
+      communicationRepository: SenderPacedLink(),
     );
   });
 

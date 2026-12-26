@@ -36,8 +36,8 @@ allowed_deps() {
     rove_domain)            echo "gcode_core cnc_machine_domain" ;;
     rove_application)       echo "camera_rig rove_domain cnc_machine_domain gcode_core cnc_scene_description tech_vis_renderer tool_geometry" ;;
     rove_infrastructure)    echo "rove_domain cnc_machine_domain gcode_core rove_backend_grblhal rove_backend_linuxcnc" ;;
-    rove_backend_grblhal)   echo "rove_domain cnc_machine_domain gcode_core grblhal_protocol" ;;
-    rove_backend_linuxcnc)  echo "rove_domain cnc_machine_domain gcode_core linuxcnc_protocol" ;;
+    rove_backend_grblhal)   echo "cnc_machine_domain gcode_core grblhal_protocol" ;;
+    rove_backend_linuxcnc)  echo "cnc_machine_domain gcode_core linuxcnc_protocol" ;;
     rove_presentation)      echo "rove_application rove_domain cnc_machine_domain gcode_core cnc_scene_description tool_geometry" ;;
     rove_rendering)         echo "cnc_scene_description tech_vis_renderer tech_vis_thermion" ;;
     rove_ui)                echo "rove_domain rove_application rove_presentation cnc_machine_domain gcode_core cnc_scene_description tech_vis_renderer" ;;

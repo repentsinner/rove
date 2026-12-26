@@ -103,6 +103,35 @@ abstract interface class ProgramRunner {
   void dispose();
 }
 
+/// How a run reads the line numbers its controller reports
+/// (§spec:backend-seam).
+///
+/// The runner that plans a run knows what the controller will report, so
+/// it chooses the reading, and nothing above the seam infers it from who
+/// paces the run.
+final class ReportedLines {
+  /// The 0-based file line each reported number stands for, or null when
+  /// the number is the file line itself.
+  final Map<int, int>? _byNumber;
+
+  /// The controller reports the 1-based line of the file.
+  const ReportedLines.ofFile() : _byNumber = null;
+
+  /// The controller reports the number a line was sent with, and
+  /// [byNumber] maps it to the 0-based file line.
+  ReportedLines.numbered(Map<int, int> byNumber)
+    : _byNumber = Map.unmodifiable(byNumber);
+
+  /// The 0-based file line [reported] names, or null when it names none.
+  int? fileLineIndex(int reported) {
+    final byNumber = _byNumber;
+
+    return byNumber == null
+        ? ProgramExecutionPolicy.reportedLineIndex(reported)
+        : byNumber[reported];
+  }
+}
+
 /// What a run consists of: one a start began, or one its runner took up
 /// from the controller.
 class ProgramRunPlan {
@@ -119,9 +148,8 @@ class ProgramRunPlan {
   /// for the length of the run.
   final Stream<StreamingProgress> progress;
 
-  /// Maps N-word values to original file line indices, when the run
-  /// tracks position by injected line numbers.
-  final Map<int, int> nWordToLineIndex;
+  /// Reads the line numbers the controller reports during the run.
+  final ReportedLines reportedLines;
 
   /// Original program lines (including comments and blanks) for display.
   final List<String> programLines;
@@ -146,7 +174,7 @@ class ProgramRunPlan {
     required this.programLines,
     required this.commandToMotionIndex,
     required this.totalMotionCommands,
-    this.nWordToLineIndex = const {},
+    required this.reportedLines,
     this.controllerPath,
   });
 }
