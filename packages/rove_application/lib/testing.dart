@@ -17,11 +17,9 @@ export 'src/services/gcode_processor.dart';
 export 'src/services/machine_initialization_service.dart';
 export 'src/services/machine_message_distributor.dart';
 export 'src/services/machine_status_service.dart';
-export 'src/services/status_report_watchdog.dart';
 export 'src/services/timer_factory.dart';
 
 // Test support shared by the packages above this one
-export 'src/testing/fake_report_freshness.dart';
 export 'src/testing/link_at_rest.dart';
 export 'src/testing/memo_equivalence.dart';
 export 'src/testing/no_machine_position.dart';

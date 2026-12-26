@@ -8,7 +8,7 @@ import 'dro_view_state.dart';
 /// View-model cubit for the DRO display.
 ///
 /// Subscribes to [MachineCoordinatesCubit], [MachinePerformanceCubit],
-/// [SystemLifecycleCubit], [FixtureTableCubit], and [ReportFreshness]. Emits a single
+/// [SystemLifecycleCubit], and [FixtureTableCubit]. Emits a single
 /// [DROViewState] so the widget needs only one [BlocBuilder].
 ///
 /// Fixes the reactivity bug where fixture-label changes did not
@@ -19,25 +19,21 @@ class DROViewCubit extends Cubit<DROViewState> {
   final MachinePerformanceCubit _performanceCubit;
   final SystemLifecycleCubit _lifecycleCubit;
   final FixtureTableCubit _fixtureTableCubit;
-  final ReportFreshness _freshness;
 
   StreamSubscription<MachineCoordinatesState>? _coordsSub;
   StreamSubscription<MachinePerformanceState>? _perfSub;
   StreamSubscription<SystemLifecycleState>? _lifecycleSub;
   StreamSubscription<FixtureTableState>? _fixtureSub;
-  StreamSubscription<bool>? _freshnessSub;
 
   DROViewCubit({
     required MachineCoordinatesCubit coordinatesCubit,
     required MachinePerformanceCubit performanceCubit,
     required SystemLifecycleCubit lifecycleCubit,
     required FixtureTableCubit fixtureTableCubit,
-    required ReportFreshness freshness,
   }) : _coordinatesCubit = coordinatesCubit,
        _performanceCubit = performanceCubit,
        _lifecycleCubit = lifecycleCubit,
        _fixtureTableCubit = fixtureTableCubit,
-       _freshness = freshness,
        super(const DROViewState()) {
     // Seed from current state of each source cubit.
     _recompute();
@@ -46,9 +42,6 @@ class DROViewCubit extends Cubit<DROViewState> {
     _perfSub = _performanceCubit.stream.listen((_) => _recompute());
     _lifecycleSub = _lifecycleCubit.stream.listen((_) => _recompute());
     _fixtureSub = _fixtureTableCubit.stream.listen((_) => _recompute());
-    _freshnessSub = _freshness.reportsOverdueChanges.listen(
-      (_) => _recompute(),
-    );
   }
 
   void _recompute() {
@@ -95,7 +88,6 @@ class DROViewCubit extends Cubit<DROViewState> {
         feedOverride: feedOverride,
         spindleOverride: spindleOverride,
         hasPerformanceData: hasPerf,
-        reportsOverdue: _freshness.reportsOverdue,
       ),
     );
   }
@@ -106,7 +98,6 @@ class DROViewCubit extends Cubit<DROViewState> {
     _perfSub?.cancel();
     _lifecycleSub?.cancel();
     _fixtureSub?.cancel();
-    _freshnessSub?.cancel();
     return super.close();
   }
 }

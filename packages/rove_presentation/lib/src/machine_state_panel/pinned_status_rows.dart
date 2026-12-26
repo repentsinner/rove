@@ -29,9 +29,6 @@ class PinnedStatusRow extends Equatable {
   final IntrospectionKind? kind;
   final bool isPresent;
 
-  /// Whether [value] is a last known one ([HierarchicalItem.isOverdue]).
-  final bool isOverdue;
-
   const PinnedStatusRow({
     required this.key,
     required this.label,
@@ -39,7 +36,6 @@ class PinnedStatusRow extends Equatable {
     required this.isPresent,
     this.annotation,
     this.kind,
-    this.isOverdue = false,
   });
 
   /// This row with its value replaced by a display-rate sample
@@ -52,19 +48,10 @@ class PinnedStatusRow extends Equatable {
     isPresent: isPresent,
     annotation: annotation,
     kind: kind,
-    isOverdue: isOverdue,
   );
 
   @override
-  List<Object?> get props => [
-    key,
-    label,
-    value,
-    annotation,
-    kind,
-    isPresent,
-    isOverdue,
-  ];
+  List<Object?> get props => [key, label, value, annotation, kind, isPresent];
 }
 
 /// Derive the pin key for the row at [index] in [items], or null when the
@@ -119,7 +106,6 @@ List<PinnedStatusRow> resolvePinnedRows(
           annotation: item.annotation,
           kind: item.kind,
           isPresent: true,
-          isOverdue: item.isOverdue,
         )
       else
         PinnedStatusRow(

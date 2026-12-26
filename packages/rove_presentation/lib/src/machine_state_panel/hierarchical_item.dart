@@ -31,10 +31,6 @@ class HierarchicalItem extends Equatable {
   /// performance rows and section headers, which are not HAL-backed.
   final IntrospectionKind? kind;
 
-  /// Whether [value] is a last known one, because the status reports that
-  /// carry it are overdue (§spec:status-report-watchdog).
-  final bool isOverdue;
-
   const HierarchicalItem({
     required this.level,
     required this.title,
@@ -42,7 +38,6 @@ class HierarchicalItem extends Equatable {
     this.annotation,
     this.isSection = false,
     this.kind,
-    this.isOverdue = false,
   });
 
   /// Create a leaf item (has value, not a section). [annotation] is an
@@ -55,7 +50,6 @@ class HierarchicalItem extends Equatable {
     required String this.value,
     this.annotation,
     this.kind,
-    this.isOverdue = false,
   }) : isSection = false;
 
   /// Create a section header (no value, is a section)
@@ -63,35 +57,13 @@ class HierarchicalItem extends Equatable {
     : value = null,
       annotation = null,
       isSection = true,
-      kind = null,
-      isOverdue = false;
-
-  /// This leaf with its value marked as a last known one. A section holds
-  /// no value, so it stays as it is.
-  HierarchicalItem asOverdue() => isSection
-      ? this
-      : HierarchicalItem(
-          level: level,
-          title: title,
-          value: value,
-          annotation: annotation,
-          kind: kind,
-          isOverdue: true,
-        );
+      kind = null;
 
   /// Whether this item is a leaf/data item (has value and is not a section)
   bool get isLeaf => value != null && !isSection;
 
   @override
-  List<Object?> get props => [
-    level,
-    title,
-    value,
-    annotation,
-    isSection,
-    kind,
-    isOverdue,
-  ];
+  List<Object?> get props => [level, title, value, annotation, isSection, kind];
 
   @override
   String toString() {

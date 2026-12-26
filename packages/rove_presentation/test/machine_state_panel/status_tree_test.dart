@@ -2,7 +2,6 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:cnc_machine_domain/cnc_machine_domain.dart';
 import 'package:gcode_core/gcode_core.dart' show Point;
 import 'package:rove_application/rove_application.dart';
-import 'package:rove_application/testing.dart' show FakeReportFreshness;
 import 'package:rove_presentation/rove_presentation.dart';
 import 'package:test/test.dart';
 
@@ -91,7 +90,6 @@ List<String> _tree({
       _PinsSignals(),
       pins,
     ),
-    freshness: FakeReportFreshness(),
   )..setStatusVisible(visible);
   final rows = cubit.state.statusItems.map(_row).toList();
   cubit.close();

@@ -512,9 +512,6 @@ class SceneManager {
         _updateMachineFront(patch.machineFront);
       case SpindleActivityPatch(:final activity):
         _spindleActivity = activity;
-      case ReportFreshnessPatch(:final overdue):
-        _reportsOverdue = overdue;
-        _updateToolCategory();
     }
   }
 
@@ -1354,11 +1351,6 @@ class SceneManager {
   bool _toolSpinning = false;
   bool? _toolDrawnSpinning;
 
-  /// Whether status reports are overdue, and whether the tool category was
-  /// last built to show it.
-  bool _reportsOverdue = false;
-  bool? _toolDrawnOverdue;
-
   /// What each slot's category was last built from, by slot.
   final Map<int, ({int id, int fade, int brightness, bool clockwise})>
   _builtStreaks = {};
@@ -1637,9 +1629,7 @@ class SceneManager {
   /// link is operational with a machine position, and remove them
   /// otherwise. A category already built is kept while the theme it was
   /// sized in stands: the machine position moves it, and redraws the
-  /// callout's text in place. It is built again, faded, while status
-  /// reports are overdue, because the position it stands at is then the
-  /// last known one.
+  /// callout's text in place.
   void _updateToolCategory() {
     const name = CncSceneDescription.toolCategoryName;
     final drawn = _rendererPush.category(name) != null;
@@ -1647,9 +1637,7 @@ class SceneManager {
         _snapshots.isOperational && _currentConfiguration.hasMachinePosition;
     final theme = _rendererPush.visualizerTheme;
     final current =
-        identical(_toolTheme, theme) &&
-        _toolDrawnSpinning == _toolSpinning &&
-        _toolDrawnOverdue == _reportsOverdue;
+        identical(_toolTheme, theme) && _toolDrawnSpinning == _toolSpinning;
     if (drawn == shown && (!drawn || current)) return;
     if (!shown) {
       _clearToolCategory();
@@ -1657,18 +1645,15 @@ class SceneManager {
     }
     _toolTheme = theme;
     _toolDrawnSpinning = _toolSpinning;
-    _toolDrawnOverdue = _reportsOverdue;
     final elements = [
       ...SceneComposer.createMachinePositionIndicator(
         _currentConfiguration,
         spinning: _toolSpinning,
-        overdue: _reportsOverdue,
       ),
       ...SceneComposer.createMachinePositionCallout(
         _currentConfiguration,
         _labelText,
         wcsLabel: currentWcsLabel,
-        overdue: _reportsOverdue,
       ),
     ];
     _applyCategory(

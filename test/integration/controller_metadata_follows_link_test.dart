@@ -177,7 +177,6 @@ void main() {
       configurationCubit: configuration,
       systemInfoCubit: systemInfo,
       pinsSignalsCubit: pinsSignals,
-      freshness: FakeReportFreshness(),
     );
     async.elapse(Duration.zero);
   }

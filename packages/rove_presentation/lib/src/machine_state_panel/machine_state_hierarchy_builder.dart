@@ -20,17 +20,12 @@ class MachineStateHierarchyBuilder {
   /// ([introspectionItems], §spec:live-introspection) follows these
   /// sections as ordinary rows, so the whole Status column scrolls as one
   /// sticky-hierarchical list.
-  ///
-  /// While [reportsOverdue], every realtime value is marked as a last known
-  /// one, because one status report carries them all. System info does not
-  /// come from status reports, so it is not marked.
   static List<HierarchicalItem> buildHierarchy({
     required MachineCoordinatesState coordinatesState,
     required SystemLifecycleState lifecycleState,
     required MachinePerformanceState performanceState,
     required MachineSafetyState safetyState,
     required MachineSystemInfoState systemInfoState,
-    bool reportsOverdue = false,
   }) {
     final List<HierarchicalItem> flatList = [];
 
@@ -41,11 +36,6 @@ class MachineStateHierarchyBuilder {
       performanceState,
       safetyState,
     );
-    if (reportsOverdue) {
-      for (var i = 0; i < flatList.length; i++) {
-        flatList[i] = flatList[i].asOverdue();
-      }
-    }
 
     _addSystemInfoItems(flatList, systemInfoState);
 

@@ -4,7 +4,6 @@ import 'package:cnc_machine_domain/cnc_machine_domain.dart';
 import 'package:gcode_core/gcode_core.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:rove_application/rove_application.dart';
-import 'package:rove_application/testing.dart' show FakeReportFreshness;
 import 'package:rove_presentation/rove_presentation.dart';
 import 'package:test/test.dart';
 
@@ -84,14 +83,12 @@ void main() {
   late MockMachinePerformanceCubit perf;
   late MockSystemLifecycleCubit lifecycle;
   late MockFixtureTableCubit fixtures;
-  late FakeReportFreshness freshness;
 
   setUp(() {
     coords = MockMachineCoordinatesCubit();
     perf = MockMachinePerformanceCubit();
     lifecycle = MockSystemLifecycleCubit();
     fixtures = MockFixtureTableCubit();
-    freshness = FakeReportFreshness();
 
     when(() => coords.state).thenReturn(const MachineCoordinatesInitial());
     when(() => perf.state).thenReturn(const MachinePerformanceInitial());
@@ -104,7 +101,6 @@ void main() {
     await perf.dispose();
     await lifecycle.dispose();
     await fixtures.dispose();
-    await freshness.close();
   });
 
   DROViewCubit createCubit() => DROViewCubit(
@@ -112,31 +108,9 @@ void main() {
     performanceCubit: perf,
     lifecycleCubit: lifecycle,
     fixtureTableCubit: fixtures,
-    freshness: freshness,
   );
 
   group('DROViewCubit', () {
-    /// @spec §spec:digital-readout — the DRO marks last known values
-    test('keeps the position and marks it while reports are overdue', () async {
-      final mPos = Point.create(x: -100.0, y: -200.0, z: -50.0);
-      when(() => lifecycle.state).thenReturn(_operational());
-      when(() => coords.state).thenReturn(
-        MachineCoordinatesUpdated(workPosition: null, machinePosition: mPos),
-      );
-      final cubit = createCubit();
-      addTearDown(cubit.close);
-      expect(cubit.state.reportsOverdue, isFalse);
-
-      freshness.reportsOverdue = true;
-      await Future<void>.delayed(Duration.zero);
-      expect(cubit.state.reportsOverdue, isTrue);
-      expect(cubit.state.machinePosition, mPos);
-
-      freshness.reportsOverdue = false;
-      await Future<void>.delayed(Duration.zero);
-      expect(cubit.state.reportsOverdue, isFalse);
-    });
-
     test('initial state is not operational with no data', () {
       final cubit = createCubit();
       addTearDown(cubit.close);

@@ -5,8 +5,6 @@ import 'package:rove_application/rove_application.dart';
 import 'package:rove_presentation/rove_presentation.dart';
 import 'package:workbench_shell/workbench_shell.dart';
 
-import '../theming/layout_constants.dart';
-
 /// Digital Read-Out (DRO) component for machine coordinate information.
 ///
 /// Layout (top to bottom):
@@ -31,30 +29,10 @@ class DRODisplay extends StatelessWidget {
         if (!isOperational) {
           return const SizedBox.shrink();
         }
-        return const _OverdueFade(child: _DRODisplayBody());
+        return const _DRODisplayBody();
       },
     );
   }
-}
-
-/// Fades [child] while status reports are overdue, because every value the
-/// DRO shows is then a last known one (§spec:status-report-watchdog).
-///
-/// The fade changes no text, so nothing moves and no row rebuilds.
-class _OverdueFade extends StatelessWidget {
-  const _OverdueFade({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) =>
-      BlocSelector<DROViewCubit, DROViewState, bool>(
-        selector: (state) => state.reportsOverdue,
-        builder: (context, overdue) => Opacity(
-          opacity: overdue ? RoveLayoutConstants.overdueValueOpacity : 1,
-          child: child,
-        ),
-      );
 }
 
 /// DRO body — composes the feed/spindle row, legend, and two

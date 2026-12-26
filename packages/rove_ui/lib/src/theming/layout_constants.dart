@@ -36,11 +36,6 @@ class RoveLayoutConstants {
   /// Space between the (monospace, padded-to-longest) key column and the value.
   static const double valueColumnGap = WorkbenchLayoutConstants.spacingSize120;
 
-  /// Opacity of a value whose status reports are overdue
-  /// (§spec:status-report-watchdog): plainly fainter than a current value,
-  /// and still legible.
-  static const double overdueValueOpacity = 0.4;
-
   /// Largest icon size, used by empty-state placeholders.
   ///
   /// The shell carried this alongside the content primitives it has since

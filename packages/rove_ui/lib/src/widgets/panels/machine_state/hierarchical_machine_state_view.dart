@@ -397,7 +397,6 @@ class _HierarchicalMachineStateViewState
             valueWidth: columns.value,
             directionWidth: columns.direction,
             dimmed: !hovered,
-            overdue: item.isOverdue,
           ),
         ),
       ],
@@ -551,7 +550,7 @@ class MachineStateTextStyles {
 ///
 /// The direction/type annotation is half-opacity by default and full when
 /// [dimmed] is false (the hovered row), so the active row's metadata reads
-/// clearly while the rest recedes. The value fades only when [overdue].
+/// clearly while the rest recedes. The value is never dimmed.
 class MachineStateLeafTrailing extends StatelessWidget {
   final String value;
   final ({String direction, String type})? annotation;
@@ -559,10 +558,6 @@ class MachineStateLeafTrailing extends StatelessWidget {
   final double valueWidth;
   final double directionWidth;
   final bool dimmed;
-
-  /// Whether [value] is a last known one, which draws faded
-  /// (§spec:status-report-watchdog).
-  final bool overdue;
 
   const MachineStateLeafTrailing({
     super.key,
@@ -572,24 +567,15 @@ class MachineStateLeafTrailing extends StatelessWidget {
     required this.valueWidth,
     required this.directionWidth,
     required this.dimmed,
-    this.overdue = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final annotation = this.annotation;
-    final color = styles.value.color;
-    final valueStyle = overdue
-        ? styles.value.copyWith(
-            color: color?.withValues(
-              alpha: color.a * RoveLayoutConstants.overdueValueOpacity,
-            ),
-          )
-        : styles.value;
     if (annotation == null) {
       return Text(
         value,
-        style: valueStyle,
+        style: styles.value,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       );
@@ -606,7 +592,7 @@ class MachineStateLeafTrailing extends StatelessWidget {
           width: valueWidth,
           child: Text(
             value,
-            style: valueStyle,
+            style: styles.value,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),

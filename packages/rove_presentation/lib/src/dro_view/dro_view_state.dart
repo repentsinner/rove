@@ -41,10 +41,6 @@ class DROViewState extends Equatable {
   /// Whether performance data (feed/spindle) is available.
   final bool hasPerformanceData;
 
-  /// Whether status reports are overdue, so the values are the last known
-  /// ones and not current (§spec:status-report-watchdog).
-  final bool reportsOverdue;
-
   const DROViewState({
     this.isOperational = false,
     this.workPosition,
@@ -56,7 +52,6 @@ class DROViewState extends Equatable {
     this.feedOverride,
     this.spindleOverride,
     this.hasPerformanceData = false,
-    this.reportsOverdue = false,
   });
 
   DROViewState copyWith({
@@ -70,7 +65,6 @@ class DROViewState extends Equatable {
     int? feedOverride,
     int? spindleOverride,
     bool? hasPerformanceData,
-    bool? reportsOverdue,
     // Allow clearing nullable fields.
     bool clearWorkPosition = false,
     bool clearMachinePosition = false,
@@ -99,7 +93,6 @@ class DROViewState extends Equatable {
           ? null
           : spindleOverride ?? this.spindleOverride,
       hasPerformanceData: hasPerformanceData ?? this.hasPerformanceData,
-      reportsOverdue: reportsOverdue ?? this.reportsOverdue,
     );
   }
 
@@ -115,6 +108,5 @@ class DROViewState extends Equatable {
     feedOverride,
     spindleOverride,
     hasPerformanceData,
-    reportsOverdue,
   ];
 }

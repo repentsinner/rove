@@ -236,7 +236,6 @@ class _PinnedRowState extends State<_PinnedRow> {
                         valueWidth: widget.columns.value,
                         directionWidth: widget.columns.direction,
                         dimmed: !_hovered,
-                        overdue: widget.row.isOverdue,
                       ),
                     ),
                   ],

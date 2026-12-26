@@ -156,15 +156,6 @@ final class SpindleActivityPatch extends ScenePatch {
   final SpindleActivity activity;
 }
 
-/// The controller's status reports fell overdue or resumed, so the tool
-/// stands at a last known position or at a current one
-/// (§spec:status-report-watchdog).
-final class ReportFreshnessPatch extends ScenePatch {
-  const ReportFreshnessPatch({required this.overdue});
-
-  final bool overdue;
-}
-
 /// One input source of the scene: owns its subscription and translates
 /// each change into a [ScenePatch].
 abstract interface class SceneInputContributor {

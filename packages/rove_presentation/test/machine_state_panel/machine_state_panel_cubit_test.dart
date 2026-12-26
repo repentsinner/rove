@@ -13,10 +13,8 @@ import 'package:cnc_machine_domain/cnc_machine_domain.dart'
         SafetyOk,
         SettingMetadata,
         SystemLifecycle;
-import 'package:gcode_core/gcode_core.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:rove_application/rove_application.dart';
-import 'package:rove_application/testing.dart' show FakeReportFreshness;
 import 'package:rove_presentation/rove_presentation.dart';
 import 'package:test/test.dart';
 
@@ -45,9 +43,6 @@ class MockPinsSignalsCubit extends MockCubit<PinsSignalsState>
     implements PinsSignalsCubit {}
 
 void main() {
-  late FakeReportFreshness freshness;
-  setUp(() => freshness = FakeReportFreshness());
-  tearDown(() => freshness.close());
   late MockSystemLifecycleCubit lifecycle;
   late MockMachineCoordinatesCubit coordinates;
   late MockMachinePerformanceCubit performance;
@@ -105,43 +100,9 @@ void main() {
     configurationCubit: configuration,
     systemInfoCubit: systemInfo,
     pinsSignalsCubit: pinsSignals,
-    freshness: freshness,
   );
 
   group('MachineStatePanelCubit', () {
-    /// @spec §spec:status-report-watchdog — the Status panel marks last
-    /// known values
-    test('marks the realtime values, and no other, while reports are '
-        'overdue', () async {
-      when(() => coordinates.state).thenReturn(
-        MachineCoordinatesUpdated(
-          workPosition: Point.xyz(1, 2, 3),
-          machinePosition: Point.xyz(11, 12, 13),
-        ),
-      );
-      final cubit = buildCubit()..setStatusVisible(true);
-      addTearDown(cubit.close);
-      List<String> marked() => [
-        for (final item in cubit.state.statusItems)
-          if (item.isOverdue) item.title,
-      ];
-      final titles = [for (final i in cubit.state.statusItems) i.title];
-      expect(marked(), isEmpty);
-
-      freshness.reportsOverdue = true;
-      await Future<void>.delayed(Duration.zero);
-      expect(marked(), containsAll(['Machine X', 'Machine Y', 'Machine Z']));
-      final systemInfo = cubit.state.statusItems.skipWhile(
-        (item) => item.title != 'System Info',
-      );
-      expect(systemInfo.any((item) => item.isOverdue), isFalse);
-      expect([for (final i in cubit.state.statusItems) i.title], titles);
-
-      freshness.reportsOverdue = false;
-      await Future<void>.delayed(Duration.zero);
-      expect(marked(), isEmpty);
-    });
-
     test('initial state aggregates all source cubit states', () {
       final cubit = buildCubit();
 
