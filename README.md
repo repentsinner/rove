@@ -34,9 +34,6 @@ within reach.
 - **A toolpath that shows what the machine will do.** Color shows the
   feed rate, and opacity shows the spindle speed. During a run, finished
   moves dim and the moves coming up in the next moments glow.
-- **Step jogs short enough to watch.** Rove refuses a step jog that would
-  take longer than five seconds, because an operator can't judge the whole
-  path of a long move before committing to it.
 
 Rove also covers much of what any sender does: homing, jogging, work
 offsets, a G-code console, starting and pausing programs, feed and spindle
