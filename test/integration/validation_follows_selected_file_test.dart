@@ -59,6 +59,7 @@ class _RecordingRunner implements ProgramRunner {
         programLines: lines,
         commandToMotionIndex: const {},
         totalMotionCommands: 0,
+        reportedLines: const ReportedLines.ofFile(),
       ),
     );
   }

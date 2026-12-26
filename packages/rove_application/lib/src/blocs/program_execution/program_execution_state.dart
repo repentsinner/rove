@@ -140,8 +140,8 @@ final class ProgramExecutionRunning extends ProgramExecutionState {
   /// 0-based index of the currently executing command, derived from Ln: reports.
   final int? currentLineIndex;
 
-  /// N-word to command index mapping for line number lookups.
-  final Map<int, int> nWordToLineIndex;
+  /// Reads the line numbers the controller reports during the run.
+  final ReportedLines reportedLines;
 
   /// Original G-code file lines for display in the file view.
   final List<String> programLines;
@@ -167,13 +167,12 @@ final class ProgramExecutionRunning extends ProgramExecutionState {
     required this.lastUpdate,
     List<StreamingError> streamingErrors = const [],
     this.currentLineIndex,
-    Map<int, int> nWordToLineIndex = const {},
+    this.reportedLines = const ReportedLines.ofFile(),
     List<String> programLines = const [],
     this.streamingComplete = false,
     Map<int, int> commandToMotionIndex = const {},
     this.totalMotionCommands = 0,
   }) : streamingErrors = _freezeList(streamingErrors),
-       nWordToLineIndex = _freezeIndex(nWordToLineIndex),
        programLines = _freezeList(programLines),
        commandToMotionIndex = _freezeIndex(commandToMotionIndex);
 
@@ -243,7 +242,7 @@ final class ProgramExecutionRunning extends ProgramExecutionState {
     DateTime? startTime,
     required DateTime lastUpdate,
     int? currentLineIndex,
-    Map<int, int>? nWordToLineIndex,
+    ReportedLines? reportedLines,
     List<String>? programLines,
     bool? streamingComplete,
     Map<int, int>? commandToMotionIndex,
@@ -258,7 +257,7 @@ final class ProgramExecutionRunning extends ProgramExecutionState {
       startTime: startTime ?? this.startTime,
       lastUpdate: lastUpdate,
       currentLineIndex: currentLineIndex ?? this.currentLineIndex,
-      nWordToLineIndex: nWordToLineIndex ?? this.nWordToLineIndex,
+      reportedLines: reportedLines ?? this.reportedLines,
       programLines: programLines ?? this.programLines,
       streamingComplete: streamingComplete ?? this.streamingComplete,
       commandToMotionIndex: commandToMotionIndex ?? this.commandToMotionIndex,
@@ -299,7 +298,7 @@ final class ProgramExecutionAborting extends ProgramExecutionState {
   // owns: the message that started the abort in progress, its evidence
   final String? controllerMessage;
 
-  final Map<int, int> nWordToLineIndex;
+  final ReportedLines reportedLines;
   final List<String> programLines;
   final Map<int, int> commandToMotionIndex;
   final int totalMotionCommands;
@@ -311,12 +310,11 @@ final class ProgramExecutionAborting extends ProgramExecutionState {
     this.readFrontierLineIndex,
     this.controllerMessage,
     List<StreamingError> streamingErrors = const [],
-    Map<int, int> nWordToLineIndex = const {},
+    this.reportedLines = const ReportedLines.ofFile(),
     List<String> programLines = const [],
     Map<int, int> commandToMotionIndex = const {},
     this.totalMotionCommands = 0,
   }) : streamingErrors = _freezeList(streamingErrors),
-       nWordToLineIndex = _freezeIndex(nWordToLineIndex),
        programLines = _freezeList(programLines),
        commandToMotionIndex = _freezeIndex(commandToMotionIndex);
 
@@ -339,7 +337,7 @@ final class ProgramExecutionAborting extends ProgramExecutionState {
       readFrontierLineIndex: readFrontierLineIndex,
       controllerMessage: controllerMessage,
       streamingErrors: streamingErrors,
-      nWordToLineIndex: nWordToLineIndex,
+      reportedLines: reportedLines,
       programLines: programLines,
       commandToMotionIndex: commandToMotionIndex,
       totalMotionCommands: totalMotionCommands,
@@ -358,7 +356,7 @@ abstract interface class _HeldRun {
   List<StreamingError> get streamingErrors;
   DateTime get startTime;
   int? get currentLineIndex;
-  Map<int, int> get nWordToLineIndex;
+  ReportedLines get reportedLines;
   List<String> get programLines;
   Map<int, int> get commandToMotionIndex;
   int get totalMotionCommands;
@@ -382,7 +380,7 @@ final class ProgramExecutionPaused extends ProgramExecutionState
   @override
   final int? currentLineIndex;
   @override
-  final Map<int, int> nWordToLineIndex;
+  final ReportedLines reportedLines;
   @override
   final List<String> programLines;
   @override
@@ -398,12 +396,11 @@ final class ProgramExecutionPaused extends ProgramExecutionState
     required this.startTime,
     List<StreamingError> streamingErrors = const [],
     this.currentLineIndex,
-    Map<int, int> nWordToLineIndex = const {},
+    this.reportedLines = const ReportedLines.ofFile(),
     List<String> programLines = const [],
     Map<int, int> commandToMotionIndex = const {},
     this.totalMotionCommands = 0,
   }) : streamingErrors = _freezeList(streamingErrors),
-       nWordToLineIndex = _freezeIndex(nWordToLineIndex),
        programLines = _freezeList(programLines),
        commandToMotionIndex = _freezeIndex(commandToMotionIndex);
 
@@ -454,7 +451,7 @@ final class ProgramExecutionToolChange extends ProgramExecutionState
   @override
   final int? currentLineIndex;
   @override
-  final Map<int, int> nWordToLineIndex;
+  final ReportedLines reportedLines;
   @override
   final List<String> programLines;
   @override
@@ -477,14 +474,13 @@ final class ProgramExecutionToolChange extends ProgramExecutionState
     required this.startTime,
     List<StreamingError> streamingErrors = const [],
     this.currentLineIndex,
-    Map<int, int> nWordToLineIndex = const {},
+    this.reportedLines = const ReportedLines.ofFile(),
     List<String> programLines = const [],
     Map<int, int> commandToMotionIndex = const {},
     this.totalMotionCommands = 0,
     this.targetToolNumber,
     this.preChangePosition,
   }) : streamingErrors = _freezeList(streamingErrors),
-       nWordToLineIndex = _freezeIndex(nWordToLineIndex),
        programLines = _freezeList(programLines),
        commandToMotionIndex = _freezeIndex(commandToMotionIndex);
 

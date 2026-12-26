@@ -509,7 +509,7 @@ void main() {
     });
 
     group('reset', () {
-      test('second program after reset gets fresh nWordToLineIndex', () async {
+      test('second program after reset reads its own line numbers', () async {
         // Arrange — two distinct programs with different line counts
         final program1 = GCodeFile(
           filename: 'program1.gcode',
@@ -528,8 +528,7 @@ void main() {
         ).thenAnswer((_) async => program1);
         final first = await useCase.startProgram();
 
-        final program1Map = first.value.plan.nWordToLineIndex;
-        expect(program1Map, hasLength(3));
+        expect(first.value.plan.reportedLines.fileLineIndex(3), 2);
 
         // Reset between runs
         useCase.reset();
@@ -540,14 +539,13 @@ void main() {
         ).thenAnswer((_) async => program2);
         final result = await useCase.startProgram();
 
-        // Assert — fresh mapping from program 2, not program 1
+        // Assert — the numbers of program 2, which sent no third line
         expect(result.isSuccess, isTrue);
-        final program2Map = result.value.plan.nWordToLineIndex;
-        expect(program2Map, hasLength(2));
-        expect(program2Map, isNot(equals(program1Map)));
+        final reportedLines = result.value.plan.reportedLines;
         // Sparse N-words: N1 maps to file line 0, N2 maps to file line 1
-        expect(program2Map[1], 0);
-        expect(program2Map[2], 1);
+        expect(reportedLines.fileLineIndex(1), 0);
+        expect(reportedLines.fileLineIndex(2), 1);
+        expect(reportedLines.fileLineIndex(3), isNull);
       });
     });
   });
@@ -667,7 +665,8 @@ void main() {
 
           final value = result.value;
           expect(value.plan.programLines, ['G0 X0 Y0', 'G1 X10 Y10', 'M2']);
-          expect(value.plan.nWordToLineIndex, isEmpty);
+          // The controller reports the 1-based line of its own file.
+          expect(value.plan.reportedLines.fileLineIndex(3), 2);
           // The controller has yet to confirm the run.
           expect(value.status, const RunStarting());
           await expectLater(value.plan.progress, emitsDone);

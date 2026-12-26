@@ -662,7 +662,7 @@ class ProgramExecutionBloc
             streamingErrors: currentState.streamingErrors,
             startTime: currentState.startTime,
             currentLineIndex: lineIndex,
-            nWordToLineIndex: currentState.nWordToLineIndex,
+            reportedLines: currentState.reportedLines,
             programLines: currentState.programLines,
             commandToMotionIndex: currentState.commandToMotionIndex,
             totalMotionCommands: currentState.totalMotionCommands,
@@ -676,23 +676,6 @@ class ProgramExecutionBloc
     }
   }
 
-  /// Resolve the reported line value to a 0-based file line index for the
-  /// running program.
-  ///
-  /// grbl streams with an N-word map: the reported value is an N-word, and
-  /// [nWordToLineIndex] maps it to the file line index (null when the value
-  /// is unmapped — a non-executable line). LinuxCNC owns its program and
-  /// reports the 1-based file line directly (§spec:linuxcnc-program-execution); it carries no N-word
-  /// map, so an empty map signals the LinuxCNC path and the value maps to
-  /// `value - 1`. A non-positive value (no active segment) yields null.
-  static int? _reportedLineToFileIndex(
-    int reported,
-    Map<int, int> nWordToLineIndex,
-  ) {
-    if (nWordToLineIndex.isNotEmpty) return nWordToLineIndex[reported];
-    return ProgramExecutionPolicy.reportedLineIndex(reported);
-  }
-
   /// The file line index [event] puts the cursor on, or null when its line
   /// is unmapped.
   ///
@@ -701,11 +684,11 @@ class ProgramExecutionBloc
   /// (§spec:program-execution, held line).
   static int? _executingLineIndex(
     ProgramLineNumberUpdated event, {
-    required Map<int, int> nWordToLineIndex,
+    required ReportedLines reportedLines,
     required List<String> programLines,
     required Map<int, int> commandToMotionIndex,
   }) {
-    final lineIndex = _reportedLineToFileIndex(event.nWord, nWordToLineIndex);
+    final lineIndex = reportedLines.fileLineIndex(event.nWord);
     if (lineIndex == null || !event.held) return lineIndex;
     return ProgramExecutionPolicy.heldLineIndex(
       motionLineIndex: lineIndex,
@@ -923,7 +906,7 @@ class ProgramExecutionBloc
       programFile: run?.programFile,
       elapsedTime: run == null ? Duration.zero : now.difference(run.startTime),
       lineReached: written?.lineReached ?? run?.lineReached,
-      nWordToLineIndex: run == null ? const {} : _lineMapOf(currentState),
+      reportedLines: _reportedLinesOf(currentState),
       errorCount: run?.errorCount ?? 0,
       restore: run == null ? currentState : null,
     );
@@ -978,13 +961,13 @@ class ProgramExecutionBloc
   ///
   /// The machine moves on until the stop lands, so [lineReached] follows
   /// the line the controller reports through the stop, mapped by
-  /// [nWordToLineIndex], and is the resting line once the stop settles
+  /// [reportedLines], and is the resting line once the stop settles
   /// (§spec:program-execution).
   ({
     GCodeFile? programFile,
     Duration elapsedTime,
     int? lineReached,
-    Map<int, int> nWordToLineIndex,
+    ReportedLines reportedLines,
     int errorCount,
     ProgramExecutionState? restore,
   })?
@@ -1227,7 +1210,7 @@ class ProgramExecutionBloc
       case ProgramExecutionRunning():
         final lineIndex = _executingLineIndex(
           event,
-          nWordToLineIndex: currentState.nWordToLineIndex,
+          reportedLines: currentState.reportedLines,
           programLines: currentState.programLines,
           commandToMotionIndex: currentState.commandToMotionIndex,
         );
@@ -1250,7 +1233,7 @@ class ProgramExecutionBloc
       case ProgramExecutionToolChange():
         final lineIndex = _executingLineIndex(
           event,
-          nWordToLineIndex: currentState.nWordToLineIndex,
+          reportedLines: currentState.reportedLines,
           programLines: currentState.programLines,
           commandToMotionIndex: currentState.commandToMotionIndex,
         );
@@ -1270,7 +1253,7 @@ class ProgramExecutionBloc
             streamingErrors: currentState.streamingErrors,
             startTime: currentState.startTime,
             currentLineIndex: lineIndex,
-            nWordToLineIndex: currentState.nWordToLineIndex,
+            reportedLines: currentState.reportedLines,
             programLines: currentState.programLines,
             commandToMotionIndex: currentState.commandToMotionIndex,
             totalMotionCommands: currentState.totalMotionCommands,
@@ -1285,7 +1268,7 @@ class ProgramExecutionBloc
         // (§spec:linuxcnc-program-execution).
         final lineIndex = _executingLineIndex(
           event,
-          nWordToLineIndex: currentState.nWordToLineIndex,
+          reportedLines: currentState.reportedLines,
           programLines: currentState.programLines,
           commandToMotionIndex: currentState.commandToMotionIndex,
         );
@@ -1303,7 +1286,7 @@ class ProgramExecutionBloc
       case ProgramExecutionPaused():
         final lineIndex = _executingLineIndex(
           event,
-          nWordToLineIndex: currentState.nWordToLineIndex,
+          reportedLines: currentState.reportedLines,
           programLines: currentState.programLines,
           commandToMotionIndex: currentState.commandToMotionIndex,
         );
@@ -1323,7 +1306,7 @@ class ProgramExecutionBloc
             streamingErrors: currentState.streamingErrors,
             startTime: currentState.startTime,
             currentLineIndex: lineIndex,
-            nWordToLineIndex: currentState.nWordToLineIndex,
+            reportedLines: currentState.reportedLines,
             programLines: currentState.programLines,
             commandToMotionIndex: currentState.commandToMotionIndex,
             totalMotionCommands: currentState.totalMotionCommands,
@@ -1343,31 +1326,29 @@ class ProgramExecutionBloc
   void _followStop(ProgramLineNumberUpdated event) {
     final pending = _pendingStop;
     if (pending == null || pending.restore != null) return;
-    final lineIndex = _reportedLineToFileIndex(
-      event.nWord,
-      pending.nWordToLineIndex,
-    );
+    final lineIndex = pending.reportedLines.fileLineIndex(event.nWord);
     final reached = _resolveLineIndex(lineIndex, pending.lineReached);
     if (reached == pending.lineReached) return;
     _pendingStop = (
       programFile: pending.programFile,
       elapsedTime: pending.elapsedTime,
       lineReached: reached,
-      nWordToLineIndex: pending.nWordToLineIndex,
+      reportedLines: pending.reportedLines,
       errorCount: pending.errorCount,
       restore: pending.restore,
     );
   }
 
-  /// The map from a line number the controller reports to a file line
-  /// that the run in [execution] carries, empty when it carries none.
-  static Map<int, int> _lineMapOf(ProgramExecutionState execution) =>
+  /// How the run in [execution] reads the line numbers the controller
+  /// reports. With no run there is no line to name, so the reading is not
+  /// used.
+  static ReportedLines _reportedLinesOf(ProgramExecutionState execution) =>
       switch (execution) {
-        ProgramExecutionRunning(:final nWordToLineIndex) ||
-        ProgramExecutionPaused(:final nWordToLineIndex) ||
-        ProgramExecutionToolChange(:final nWordToLineIndex) ||
-        ProgramExecutionAborting(:final nWordToLineIndex) => nWordToLineIndex,
-        _ => const {},
+        ProgramExecutionRunning(:final reportedLines) ||
+        ProgramExecutionPaused(:final reportedLines) ||
+        ProgramExecutionToolChange(:final reportedLines) ||
+        ProgramExecutionAborting(:final reportedLines) => reportedLines,
+        _ => const ReportedLines.ofFile(),
       };
 
   /// Reports the machine's safety and activity to the run's runner and
@@ -1558,12 +1539,12 @@ class ProgramExecutionBloc
       lastUpdate: startTime,
       currentLineIndex: at == null
           ? _seededLineIndex(
-              plan.nWordToLineIndex,
+              plan.reportedLines,
               plan.programLines,
               plan.commandToMotionIndex,
             )
           : null,
-      nWordToLineIndex: plan.nWordToLineIndex,
+      reportedLines: plan.reportedLines,
       programLines: plan.programLines,
       commandToMotionIndex: plan.commandToMotionIndex,
       totalMotionCommands: plan.totalMotionCommands,
@@ -1589,6 +1570,7 @@ class ProgramExecutionBloc
           programFile: plan.program,
           totalCommands: plan.totalCommands,
           programLines: plan.programLines,
+          reportedLines: plan.reportedLines,
           commandToMotionIndex: plan.commandToMotionIndex,
           totalMotionCommands: plan.totalMotionCommands,
           lastUpdate: DateTime.now(),
@@ -1680,7 +1662,7 @@ class ProgramExecutionBloc
         streamingErrors: running.streamingErrors,
         startTime: running.startTime,
         currentLineIndex: running.currentLineIndex,
-        nWordToLineIndex: running.nWordToLineIndex,
+        reportedLines: running.reportedLines,
         programLines: running.programLines,
         commandToMotionIndex: running.commandToMotionIndex,
         totalMotionCommands: running.totalMotionCommands,
@@ -1751,7 +1733,7 @@ class ProgramExecutionBloc
         readFrontierLineIndex: sourceLineIndex,
         controllerMessage: controllerMessage,
         streamingErrors: currentState.streamingErrors,
-        nWordToLineIndex: currentState.nWordToLineIndex,
+        reportedLines: currentState.reportedLines,
         programLines: currentState.programLines,
         commandToMotionIndex: currentState.commandToMotionIndex,
         totalMotionCommands: currentState.totalMotionCommands,
@@ -1841,7 +1823,7 @@ class ProgramExecutionBloc
   /// with motion drained (§spec:program-execution, held line). A reconnect
   /// during a program pause lands on the pause.
   int? _seededLineIndex(
-    Map<int, int> nWordToLineIndex,
+    ReportedLines reportedLines,
     List<String> programLines,
     Map<int, int> commandToMotionIndex,
   ) {
@@ -1853,7 +1835,7 @@ class ProgramExecutionBloc
         held: _reportedLineHeld,
         optionalStop: _reportedOptionalStop,
       ),
-      nWordToLineIndex: nWordToLineIndex,
+      reportedLines: reportedLines,
       programLines: programLines,
       commandToMotionIndex: commandToMotionIndex,
     );
@@ -1869,7 +1851,7 @@ class ProgramExecutionBloc
         streamingErrors: source.streamingErrors,
         startTime: source.startTime,
         currentLineIndex: source.currentLineIndex,
-        nWordToLineIndex: source.nWordToLineIndex,
+        reportedLines: source.reportedLines,
         programLines: source.programLines,
         commandToMotionIndex: source.commandToMotionIndex,
         totalMotionCommands: source.totalMotionCommands,
@@ -1887,7 +1869,7 @@ class ProgramExecutionBloc
         startTime: source.startTime,
         lastUpdate: DateTime.now(),
         currentLineIndex: source.currentLineIndex,
-        nWordToLineIndex: source.nWordToLineIndex,
+        reportedLines: source.reportedLines,
         programLines: source.programLines,
         commandToMotionIndex: source.commandToMotionIndex,
         totalMotionCommands: source.totalMotionCommands,

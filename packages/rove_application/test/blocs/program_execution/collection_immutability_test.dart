@@ -38,24 +38,6 @@ void main() {
       );
     });
 
-    test('nWordToLineIndex map is unmodifiable', () {
-      final mapping = {1: 0, 2: 1, 3: 2};
-      final state = ProgramExecutionRunning(
-        programFile: testFile,
-        totalCommands: 10,
-        commandsSent: 5,
-        commandsAcknowledged: 3,
-        startTime: DateTime.now(),
-        lastUpdate: DateTime.now(),
-        nWordToLineIndex: mapping,
-      );
-
-      mapping[4] = 3;
-      expect(state.nWordToLineIndex, hasLength(3));
-
-      expect(() => state.nWordToLineIndex[4] = 3, throwsUnsupportedError);
-    });
-
     test('programLines list is unmodifiable', () {
       final lines = ['G0 X0', 'G1 Y10', 'M30'];
       final state = ProgramExecutionRunning(
@@ -115,7 +97,7 @@ void main() {
         commandsAcknowledged: 0,
         startTime: DateTime.now(),
         lastUpdate: DateTime.now(),
-        nWordToLineIndex: {10: 0, 20: 1},
+        reportedLines: ReportedLines.numbered(const {10: 0, 20: 1}),
         commandToMotionIndex: {0: 0, 1: 1},
       );
 
@@ -123,7 +105,7 @@ void main() {
         commandsAcknowledged: 1,
         lastUpdate: DateTime.now(),
       );
-      expect(acked.nWordToLineIndex, same(state.nWordToLineIndex));
+      expect(acked.reportedLines, same(state.reportedLines));
       expect(acked.commandToMotionIndex, same(state.commandToMotionIndex));
 
       final paused = ProgramExecutionPaused(
@@ -132,10 +114,10 @@ void main() {
         commandsSent: 1,
         commandsAcknowledged: 1,
         startTime: DateTime.now(),
-        nWordToLineIndex: acked.nWordToLineIndex,
+        reportedLines: acked.reportedLines,
         commandToMotionIndex: acked.commandToMotionIndex,
       );
-      expect(paused.nWordToLineIndex, same(state.nWordToLineIndex));
+      expect(paused.reportedLines, same(state.reportedLines));
       expect(paused.commandToMotionIndex, same(state.commandToMotionIndex));
 
       final toolChange = ProgramExecutionToolChange(
@@ -144,19 +126,19 @@ void main() {
         commandsSent: 1,
         commandsAcknowledged: 1,
         startTime: DateTime.now(),
-        nWordToLineIndex: paused.nWordToLineIndex,
+        reportedLines: paused.reportedLines,
         commandToMotionIndex: paused.commandToMotionIndex,
       );
-      expect(toolChange.nWordToLineIndex, same(state.nWordToLineIndex));
+      expect(toolChange.reportedLines, same(state.reportedLines));
       expect(toolChange.commandToMotionIndex, same(state.commandToMotionIndex));
 
       final aborting = ProgramExecutionAborting(
         programFile: testFile,
         startTime: DateTime.now(),
-        nWordToLineIndex: acked.nWordToLineIndex,
+        reportedLines: acked.reportedLines,
         commandToMotionIndex: acked.commandToMotionIndex,
       ).copyWith(currentLineIndex: 1);
-      expect(aborting.nWordToLineIndex, same(state.nWordToLineIndex));
+      expect(aborting.reportedLines, same(state.reportedLines));
       expect(aborting.commandToMotionIndex, same(state.commandToMotionIndex));
     });
 
