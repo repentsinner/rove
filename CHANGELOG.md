@@ -1,3 +1,10 @@
+## [0.32.1](https://github.com/repentsinner/rove/compare/v0.32.0...v0.32.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **validation:** ask no controller until its backend is known ([6426f38](https://github.com/repentsinner/rove/commit/6426f383867e3cc983f6edf51b9f5d94b9e5cfd5))
+
 # [0.32.0](https://github.com/repentsinner/rove/compare/v0.31.2...v0.32.0) (2026-12-26)
 
 
