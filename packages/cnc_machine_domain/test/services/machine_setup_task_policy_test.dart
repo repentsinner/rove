@@ -203,6 +203,33 @@ void main() {
     });
   });
 
+  group('MachineSetupTaskPolicy.controllerModeTasks', () {
+    test('raises the pendant task while the link is open', () {
+      for (final phase in [SystemPhase.initializing, SystemPhase.operational]) {
+        final tasks = MachineSetupTaskPolicy.controllerModeTasks(
+          phase: phase,
+          mpgMode: true,
+        );
+
+        expect(tasks.map((task) => task.id), [
+          UserTaskIds.machineStatePendantMode,
+        ], reason: phase.name);
+      }
+    });
+
+    test('raises nothing while the link is closed', () {
+      for (final phase in [SystemPhase.disconnected, SystemPhase.connecting]) {
+        final tasks = MachineSetupTaskPolicy.controllerModeTasks(
+          phase: phase,
+          mpgMode: true,
+          reportInches: true,
+        );
+
+        expect(tasks, isEmpty, reason: phase.name);
+      }
+    });
+  });
+
   group('MachineSetupTaskPolicy.sanityTasks', () {
     test('each task holds exactly while its condition holds', () {
       for (final phase in SystemPhase.values) {

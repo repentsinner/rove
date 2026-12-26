@@ -20,6 +20,35 @@ void main() {
     });
   });
 
+  group('ProgramDirectoryEntry equality', () {
+    test('holds for the same path and size only', () {
+      const entry = ProgramDirectoryEntry(path: 'part.ngc', size: 1);
+
+      expect(entry, const ProgramDirectoryEntry(path: 'part.ngc', size: 1));
+      expect(
+        entry.hashCode,
+        const ProgramDirectoryEntry(path: 'part.ngc', size: 1).hashCode,
+      );
+      expect(entry, isNot(const ProgramDirectoryEntry(path: 'a.ngc', size: 1)));
+      expect(
+        entry,
+        isNot(const ProgramDirectoryEntry(path: 'part.ngc', size: 2)),
+      );
+      expect(entry, isNot('part.ngc'));
+    });
+  });
+
+  group('ProgramDirectoryListing.isUnset', () {
+    test('holds only when no directory is configured', () {
+      expect(const ProgramDirectoryListing.unset().isUnset, isTrue);
+      expect(
+        const ProgramDirectoryListing.awaitingConnection().isUnset,
+        isFalse,
+      );
+      expect(const ProgramDirectoryListing(root: '/jobs').isUnset, isFalse);
+    });
+  });
+
   group('decodeProgramText', () {
     test('decodes UTF-8 bytes', () {
       expect(
