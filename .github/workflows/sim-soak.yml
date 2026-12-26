@@ -1,0 +1,47 @@
+name: Sim soak
+
+# Repeats the simulator suites each night. They time a real controller, so a
+# fault can show in one run of many, and a pull request makes one run
+# (SPEC §spec:ci-pipeline-architecture). It gates nothing.
+on:
+  schedule:
+    - cron: '17 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  soak:
+    strategy:
+      # Each run is a sample, so one failure must not end the others.
+      fail-fast: false
+      # Leaves runners free for pull requests.
+      max-parallel: 6
+      matrix:
+        suite: [sim-app, grblhal-sim-app]
+        sample: [1, 2, 3, 4, 5, 6]
+    name: ${{ matrix.suite }} (${{ matrix.sample }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-flutter
+
+      # The key the quality workflow stores the image under.
+      - name: Cache the LinuxCNC sim image
+        if: matrix.suite == 'sim-app'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/linuxcnc-sim-image.tar
+          key: linuxcnc-sim-image-${{ hashFiles('bridge/linuxcnc_ws/conformance_ci/Dockerfile', 'tools/versions.yaml') }}
+
+      - name: Run the suite
+        env:
+          LINUXCNC_SIM_IMAGE_ARCHIVE: ${{ runner.temp }}/linuxcnc-sim-image.tar
+          SUITE: ${{ matrix.suite }}
+        run: bash tools/ci/run.sh "$SUITE"

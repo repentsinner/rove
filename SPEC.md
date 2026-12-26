@@ -10448,9 +10448,10 @@ shell environment. Direct Flutter invocations go through fvm
 (`fvm flutter …`); a bare `flutter` resolves to whatever is on the
 system path and bypasses the pinned SDK.
 
-`tools/build.sh ci` runs `tools/ci.sh` — the same script GitHub
-Actions runs. **Why one script**: a local pass guarantees a CI pass;
-divergent check sets train contributors to ignore local results.
+`tools/build.sh ci` runs the subscripts under `tools/ci/` in sequence,
+the ones GitHub Actions runs as parallel jobs
+(§spec:ci-pipeline-architecture). **Why the same subscripts**: divergent
+checks train contributors to ignore local results.
 
 Toolchain configuration rules:
 
@@ -11356,10 +11357,9 @@ checks depend on.
 **The workflow orchestrates; each check is one command**: the quality
 workflow decides which checks run, which gate a merge, and what they run
 against, through its jobs, matrices, path filters and caches. Each job
-runs one check, and each check is one command a developer runs the same
-way locally: a subscript under `tools/ci/`, or the bug-free-happiness
-Dart and Flutter check for dependency resolution, analysis, formatting
-and tests. A failing job names that command, so reproducing a failure
+runs one check, or a group of short ones, and each is one command a
+developer runs the same way locally: `tools/ci/run.sh` with the names of
+the subscripts under `tools/ci/`. A failing job names that command, so reproducing a failure
 is one command, not a whole pipeline.
 
 **What gates every pull request**: formatting, analysis with infos
@@ -11373,14 +11373,14 @@ otherwise, which counts as passing. A wire-schema change that breaks the
 other side therefore fails the pull request, as the single-source wire
 contract requires (§req:constraints).
 
-**Which packages a pull request tests**: every package it changes, and
-every package that depends on one of them, including the app. A change
-reaches the code that consumes it, so a package whose own sources are
-untouched can still break, and testing only the changed package misses
-it.
+**Which packages a pull request tests**: every package, and the app. A
+change reaches the code that consumes it, so a package whose own sources
+are untouched can still break, and testing only the changed package
+misses it. The coverage threshold also needs every suite's result.
 
-**After merge**: a push to main runs the whole suite against every
-package. That run is a detection net, not a gate: anything it alone
+**After merge**: a push to main runs the whole suite, with the checks a
+pull request skips by path. The mutation gate alone keeps its path filter
+(§spec:ci-coverage-gates). That run is a detection net, not a gate: anything it alone
 catches has already merged, and it shall report the failure for an
 immediate fix rather than wait for the next pull request.
 
@@ -11390,11 +11390,14 @@ and gated nothing. The cheap checks among them take seconds and now gate
 every pull request. The expensive ones run as parallel jobs, which costs
 runner minutes but not the time a pull request waits.
 
-**Why coverage runs as its own job**: collecting coverage re-runs the
-tests instrumented, which takes minutes. As a parallel job it adds no
-wait. **Tradeoff accepted:** the tests run twice on a pull request,
-which costs runner minutes, until the shared
-Dart and Flutter check can collect coverage in the same run.
+**Nightly simulator soak**: a scheduled workflow repeats each simulator
+suite several times a night and gates nothing. **Why repeat them**: the
+suites time a real controller, so a fault can show in one run of many,
+and a pull request makes one run. A failure there is a defect to
+diagnose, in the app, the test or the simulator.
+
+**Why the coverage run is the test run**: a second pass without coverage
+runs every suite twice and finds nothing more.
 
 **Governance has one implementation**: `quality / governance`, from
 symphonize's governance lint, checks the governance documents' markdown,

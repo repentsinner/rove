@@ -1,0 +1,94 @@
+name: Set up Flutter
+description: >-
+  Installs the pinned Flutter SDK, resolves the workspace, and restores the
+  native assets the tests and builds link.
+
+inputs:
+  native:
+    description: >-
+      Whether the job runs thermion_dart's native build hook, which `flutter
+      test`, `flutter build` and `dart run` all do.
+    default: 'true'
+  linux-packages:
+    description: Linux packages to install beside the build hook's own.
+    default: ''
+
+outputs:
+  thermion-ref:
+    description: The thermion version, which keys the Filament caches.
+    value: ${{ steps.thermion.outputs.ref }}
+
+runs:
+  using: composite
+  steps:
+    - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+      with:
+        channel: stable
+        flutter-version-file: .fvmrc
+        cache: true
+
+    # The caches key on the thermion version, so an unrelated dependency
+    # change does not repeat the 5-minute native build. That is resolved-ref
+    # for a git-sourced thermion and version for a hosted one. An empty key
+    # would equal the restore-keys prefix and always hit, so it fails here.
+    - name: Extract thermion cache key
+      id: thermion
+      shell: bash
+      run: |
+        ref=$(awk '
+          /^  thermion_dart:$/ {f=1; next}
+          f && /^  [^ ]/ {exit}
+          f && /resolved-ref:/ {print $2; exit}
+          f && /^    version:/ {gsub(/"/,"",$2); print $2; exit}
+        ' pubspec.lock)
+        if [ -z "$ref" ]; then
+          echo "::error::could not derive thermion cache key from pubspec.lock"
+          exit 1
+        fi
+        echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
+    # thermion_dart's native build hook compiles C++ with -stdlib=libc++
+    # and links GL.
+    - name: Install Linux build dependencies
+      if: inputs.native == 'true' && runner.os == 'Linux'
+      shell: bash
+      env:
+        EXTRA_PACKAGES: ${{ inputs.linux-packages }}
+      run: |
+        read -ra extra <<< "$EXTRA_PACKAGES"
+        sudo apt-get update
+        sudo apt-get install -y clang libc++-dev libc++abi-dev libgl-dev \
+          libegl-dev libgles-dev libdrm-dev libgbm-dev zlib1g-dev libudev-dev \
+          ${extra[@]+"${extra[@]}"}
+
+    - name: Cache native assets
+      if: inputs.native == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .dart_tool/hooks_runner/
+        key: native-assets-${{ runner.os }}-${{ steps.thermion.outputs.ref }}
+        restore-keys: |
+          native-assets-${{ runner.os }}-
+
+    - name: Install dependencies
+      shell: bash
+      run: flutter pub get --enforce-lockfile
+
+    # pub get runs first. A Filament hit restored into an absent
+    # git/thermion-<sha>/ leaves a directory with no .git, and pub then
+    # fails on .git/pub-packages instead of cloning.
+    #
+    # Filament's prebuilt libraries download from a CDN into the pub cache.
+    # Both source layouts are listed: a hosted thermion_dart unpacks under
+    # hosted/pub.dev/, and a git override under git/thermion-<sha>/. Listing
+    # one lets the cache silently never hit after a switch between them.
+    - name: Cache Filament downloads
+      if: inputs.native == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.pub-cache/hosted/pub.dev/thermion_dart-*/.dart_tool/thermion_dart/lib/
+          ~/.pub-cache/git/thermion-*/thermion_dart/.dart_tool/thermion_dart/lib/
+        key: filament-${{ runner.os }}-${{ steps.thermion.outputs.ref }}
+        restore-keys: |
+          filament-${{ runner.os }}-

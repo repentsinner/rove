@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Shared CI script — identical checks run locally and on GitHub Actions.
+# Runs the CI checks locally, one after another.
 # Usage: tools/ci.sh [quick|full]
 #
-# This is the single source of truth for CI checks. The GitHub Actions
-# workflow calls this script; `tools/build.sh ci` delegates to it.
-# If a check passes here, it passes in CI. No divergence.
+# A convenience for a developer's machine; `tools/build.sh ci` delegates to
+# it. GitHub Actions never calls it: the quality workflow decides which
+# checks gate a pull request and runs the same subscripts as parallel jobs
+# (SPEC §spec:ci-pipeline-architecture).
 #
 # Modes:
 #   full  (default) — all checks: format, analyze, test, rebuild budget,
@@ -29,11 +30,6 @@ if [ "$MODE" = "full" ]; then
   unset CI_MUTATION_PKGS
 fi
 
-# Initialize structured failure log.
-export CI_FAILURES_LOG="$PROJECT_ROOT/ci-failures.log"
-rm -f "$CI_FAILURES_LOG"
-touch "$CI_FAILURES_LOG"
-
 # Resolve all workspace members from root (single pubspec.lock).
 # CI does this once up front; all downstream flutter commands use
 # --no-pub to avoid redundant resolution and the "File modified
@@ -43,19 +39,10 @@ flutter pub get --enforce-lockfile 2>/dev/null || flutter pub get
 # (§spec:code-quality-static-analysis), with its own lockfile.
 (cd packages/rove_analyzer_plugin && dart pub get --enforce-lockfile)
 
-failed=0
-failures=()
-
-# Run a subscript. Captures its exit code and appends to failures
-# if non-zero. Does not abort — all subscripts run regardless.
+# The checks this run makes, in order. tools/ci/run.sh runs them.
+checks=()
 run_subscript() {
-  local script="$1"
-  local name
-  name="$(basename "$script" .sh)"
-  if ! bash "$script"; then
-    failures+=("$name")
-    failed=1
-  fi
+  checks+=("$(basename "$1" .sh)")
 }
 
 # ── Diff-scoped package detection (quick mode) ──────────────────
@@ -176,38 +163,20 @@ fi
 
 # LinuxCNC binding conformance (SPEC §spec:binding-conformance): containerized, Linux-only,
 # so it runs via Docker (conformance.sh prints a loud skip notice when
-# Docker is missing — never silent). In GitHub Actions it runs as the
-# parallel linuxcnc-conformance job (quality workflow), so it is skipped here to
-# keep the analyze-and-test wall clock unchanged while the check still
-# gates the PR.
+# Docker is missing — never silent).
 if [ "$MODE" = "full" ] || [ "${CI_CONFORMANCE_CHANGED:-0}" = "1" ]; then
-  if [ -n "${GITHUB_ACTIONS:-}" ]; then
-    echo "LinuxCNC conformance: covered by the linuxcnc-conformance job"
-  else
-    run_subscript "$CI_DIR/conformance.sh"
-  fi
+  run_subscript "$CI_DIR/conformance.sh"
 fi
 
 # The app against the LinuxCNC sim (SPEC §spec:sim-development-loop): boots
-# a sim of its own in a container and runs every `linuxcnc-sim` test. In
-# GitHub Actions it runs as the parallel linuxcnc-sim-app job, so it is
-# skipped here, as conformance is.
+# a sim of its own in a container and runs every `linuxcnc-sim` test.
 if [ "$MODE" = "full" ]; then
-  if [ -n "${GITHUB_ACTIONS:-}" ]; then
-    echo "App against the LinuxCNC sim: covered by the linuxcnc-sim-app job"
-  else
-    run_subscript "$CI_DIR/sim-app.sh"
-  fi
+  run_subscript "$CI_DIR/sim-app.sh"
 fi
 
-# The grblHAL live suite against the grblHAL sim (sim/grblhal). In GitHub
-# Actions it runs as the parallel grblhal-sim-app job, so it is skipped here.
+# The grblHAL live suite against the grblHAL sim (sim/grblhal).
 if [ "$MODE" = "full" ]; then
-  if [ -n "${GITHUB_ACTIONS:-}" ]; then
-    echo "grblHAL live suite against the grblHAL sim: covered by the grblhal-sim-app job"
-  else
-    run_subscript "$CI_DIR/grblhal-sim-app.sh"
-  fi
+  run_subscript "$CI_DIR/grblhal-sim-app.sh"
 fi
 
 # Generated DI matches its sources. A stale initializer here registers
@@ -233,54 +202,12 @@ if [ "$MODE" = "full" ]; then
 fi
 
 # Mutation gate (§spec:ci-coverage-gates), one gate per package that
-# carries a mutation_test.xml. The rove_domain gate takes minutes, so in
-# GitHub Actions the gates run in the parallel mutation job (quality
-# workflow), each behind its own path filter, and are skipped here. Full
-# mode runs every gate. Quick mode runs the gates whose paths changed
+# carries a mutation_test.xml. Full mode runs every gate. Quick mode runs
+# the gates whose paths changed
 # (CI_MUTATION_PKGS), or every gate when the baseline or the gate script
 # changed.
 if [ "$MODE" = "full" ] || [ "${CI_MUTATION_CHANGED:-0}" = "1" ]; then
-  if [ -n "${GITHUB_ACTIONS:-}" ]; then
-    echo "Mutation gate: covered by the mutation job"
-  else
-    run_subscript "$CI_DIR/mutation.sh"
-  fi
+  run_subscript "$CI_DIR/mutation.sh"
 fi
 
-# ── Result ────────────────────────────────────────────────────────
-echo ""
-if [ $failed -ne 0 ]; then
-  echo "❌ CI checks failed:"
-  for f in "${failures[@]}"; do
-    echo "  • $f"
-  done
-
-  # Print structured failure log if it has entries.
-  if [ -s "$CI_FAILURES_LOG" ]; then
-    echo ""
-    echo "Structured failures (check|file:line|message):"
-    cat "$CI_FAILURES_LOG"
-  fi
-
-  # Write GitHub Actions job summary when running in CI.
-  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
-    {
-      echo "## CI Failures"
-      echo ""
-      echo "| Check | Location | Message |"
-      echo "|-------|----------|---------|"
-      while IFS='|' read -r check location message; do
-        echo "| $check | \`$location\` | $message |"
-      done < "$CI_FAILURES_LOG"
-      # Include any failures without structured detail.
-      for f in "${failures[@]}"; do
-        if ! grep -q "^${f}|" "$CI_FAILURES_LOG" 2>/dev/null; then
-          echo "| $f | | (see log output) |"
-        fi
-      done
-    } >> "$GITHUB_STEP_SUMMARY"
-  fi
-
-  exit 1
-fi
-echo "✅ All CI checks passed."
+exec bash "$CI_DIR/run.sh" "${checks[@]}"

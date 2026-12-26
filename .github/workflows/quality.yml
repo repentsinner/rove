@@ -22,9 +22,9 @@ permissions:
 
 jobs:
   # Decides which jobs a change needs, before any of them starts a runner.
-  # A job that filters its own paths has already been given a machine, and
-  # a macOS or Windows runner bills a whole minute to find it has nothing
-  # to do. The jobs below read these outputs in their `if`, so an unneeded
+  # A job that filters its own paths holds a runner to find it has nothing
+  # to do, and the account's runners are shared by every open pull request.
+  # The jobs below read these outputs in their `if`, so an unneeded
   # one is skipped, which the summary jobs count as passing. The summary
   # jobs depend on classify too, so a failed filter fails the pull request.
   classify:
@@ -36,6 +36,8 @@ jobs:
       conformance: ${{ steps.surface.outputs.conformance }}
       workflows: ${{ steps.surface.outputs.workflows }}
       native: ${{ steps.paths.outputs.native }}
+      bridge: ${{ steps.paths.outputs.bridge }}
+      materials: ${{ steps.paths.outputs.materials }}
       mutation_rove_domain: ${{ steps.paths.outputs.mutation_rove_domain }}
       mutation_rove_application: ${{ steps.paths.outputs.mutation_rove_application }}
     steps:
@@ -94,6 +96,28 @@ jobs:
               - 'assets/materials/**'
               - '.fvmrc'
               - '.github/workflows/quality.yml'
+              - '.github/actions/**'
+            bridge:
+              - 'bridge/**'
+              - 'proto/**'
+              - 'buf*.yaml'
+              - 'packages/linuxcnc_protocol/lib/src/generated/**'
+              - 'tools/ci/bridge.sh'
+              - 'tools/ci/proto.sh'
+              - 'tools/setup-buf.sh'
+              - 'tools/setup-python.sh'
+              - 'tools/versions.yaml'
+              - '.github/workflows/quality.yml'
+            materials:
+              - 'materials/**'
+              - 'assets/materials/**'
+              - 'packages/tech_vis_thermion/**'
+              - 'pubspec.lock'
+              - 'tools/ci/materials.sh'
+              - 'tools/compile-line-styles.sh'
+              - 'tools/resolve-filament-version.sh'
+              - 'tools/setup-matc.sh'
+              - '.github/workflows/quality.yml'
             mutation_rove_domain:
               - 'packages/rove_domain/lib/src/services/**'
               - 'packages/rove_domain/test/services/**'
@@ -113,136 +137,136 @@ jobs:
               - 'tools/ci/mutation_rules.xml'
               - '.github/workflows/quality.yml'
 
-  analyze-and-test:
+  # One job per group of checks, each a command a developer runs the same way
+  # (tools/ci/run.sh). They all gate the pull request, and run in parallel so
+  # a pull request waits for the slowest rather than for the sum.
+  checks:
     needs: classify
     if: >-
       needs.classify.outputs.derived_release_commit != 'true'
       && needs.classify.outputs.promotion_pr != 'true'
       && needs.classify.outputs.code == 'true'
+    strategy:
+      # Every group reports, so one run shows every failure.
+      fail-fast: false
+      matrix:
+        include:
+          - name: lint
+            run: format lint
+          - name: analyze
+            run: analyze
+          # The coverage run is the test run (§spec:ci-coverage-gates).
+          - name: test
+            run: coverage
+          - name: budgets
+            run: count-budget rebuild-budget integration
+          - name: generated-di
+            run: di
+    name: checks (${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 40
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-flutter
+
+      # The analyzer plugin is a package of its own, outside the workspace
+      # (§spec:code-quality-static-analysis), with its own lockfile.
+      - name: Resolve the analyzer plugin
+        working-directory: packages/rove_analyzer_plugin
+        run: dart pub get --enforce-lockfile
+
+      - name: Run the checks
+        env:
+          # analyze.sh analyzes only: the test group runs the tests.
+          CI_TESTS_WITH_COVERAGE: '1'
+          CHECKS: ${{ matrix.run }}
+        run: |
+          read -ra checks <<< "$CHECKS"
+          bash tools/ci/run.sh "${checks[@]}"
+
+      - name: Upload coverage
+        if: always() && matrix.name == 'test'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: coverage/combined-lcov.info
+          if-no-files-found: warn
+
+  # The bridge daemon's own checks, and the wire schema with the code
+  # generated from it.
+  bridge:
+    needs: classify
+    if: >-
+      needs.classify.outputs.derived_release_commit != 'true'
+      && needs.classify.outputs.promotion_pr != 'true'
+      && needs.classify.outputs.code == 'true'
+      && (github.event_name != 'pull_request' || needs.classify.outputs.bridge == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # The breaking-change check compares against origin/main.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-
-      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+      - uses: ./.github/actions/setup-flutter
         with:
-          channel: stable
-          flutter-version-file: .fvmrc
-          cache: true
+          native: 'false'
+      - name: Run the checks
+        run: bash tools/ci/run.sh bridge proto
 
-      # Extract the thermion version for cache keys. Unrelated
-      # dependency changes no longer invalidate the 5-min native build.
-      - name: Extract thermion cache key
-        id: thermion
-        run: |
-          # Keys on resolved-ref for a git-sourced thermion and on
-          # version for a hosted one. The previous grep -A7 window
-          # stopped short of version: on a git entry, which produced an
-          # empty key equal to the restore-keys prefix — so the cache
-          # always hit and a thermion bump could restore stale assets.
-          ref=$(awk '
-            /^  thermion_dart:$/ {f=1; next}
-            f && /^  [^ ]/ {exit}
-            f && /resolved-ref:/ {print $2; exit}
-            f && /^    version:/ {gsub(/"/,"",$2); print $2; exit}
-          ' pubspec.lock)
-          if [ -z "$ref" ]; then
-            echo "::error::could not derive thermion cache key from pubspec.lock"
-            exit 1
-          fi
-          echo "ref=$ref" >> "$GITHUB_OUTPUT"
-
-      # thermion_dart's native build hook compiles C++ with -stdlib=libc++
-      - name: Install Linux build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y clang libc++-dev libc++abi-dev libgl-dev libegl-dev libgles-dev libdrm-dev libgbm-dev zlib1g-dev libudev-dev
-
-      # Cache thermion_dart's compiled native assets (~5 min cold build)
-      - name: Cache native assets
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .dart_tool/hooks_runner/
-          key: native-assets-${{ runner.os }}-${{ steps.thermion.outputs.ref }}
-          restore-keys: |
-            native-assets-${{ runner.os }}-
-
-      - name: Install dependencies
-        run: flutter pub get
-
-      # pub get runs first. A Filament hit restored into an absent
-      # git/thermion-<sha>/ leaves a directory with no .git, and pub then
-      # fails on .git/pub-packages instead of cloning.
-      # Cache Filament prebuilt library downloads from Cloudflare R2.
-      # Lives inside the pub-cache package; without this cache every CI
-      # run re-downloads ~100 MB and is vulnerable to CDN outages.
-      #
-      # Both source layouts are listed. A hosted thermion_dart unpacks
-      # under hosted/pub.dev/, but a dependency_overrides entry that
-      # points thermion at a git ref unpacks it under
-      # git/thermion-<sha>/ instead. Listing only one layout lets the
-      # cache silently never hit after a switch between them.
-      - name: Cache Filament downloads
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.pub-cache/hosted/pub.dev/thermion_dart-*/.dart_tool/thermion_dart/lib/
-            ~/.pub-cache/git/thermion-*/thermion_dart/.dart_tool/thermion_dart/lib/
-          key: filament-${{ runner.os }}-${{ steps.thermion.outputs.ref }}
-          restore-keys: |
-            filament-${{ runner.os }}-
-
-      # tools/ci/materials.sh recompiles the committed .filamat blobs and
-      # diffs them, so the job needs matc from thermion's Filament release.
-      # setup-matc.sh derives that version and is a no-op when the cached
-      # toolchain already matches.
+  # tools/ci/materials.sh recompiles the committed .filamat blobs and diffs
+  # them, so the job needs matc from thermion's Filament release.
+  # setup-matc.sh derives that version and is a no-op when the cached
+  # toolchain already matches.
+  materials:
+    needs: classify
+    if: >-
+      needs.classify.outputs.derived_release_commit != 'true'
+      && needs.classify.outputs.promotion_pr != 'true'
+      && needs.classify.outputs.code == 'true'
+      && (github.event_name != 'pull_request' || needs.classify.outputs.materials == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: setup
+        uses: ./.github/actions/setup-flutter
       - name: Cache Filament toolchain (matc)
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: toolchain/matc
-          key: matc-${{ runner.os }}-${{ steps.thermion.outputs.ref }}
-
+          key: matc-${{ runner.os }}-${{ steps.setup.outputs.thermion-ref }}
       - name: Install matc
         run: |
           ./tools/setup-matc.sh
           echo "$PWD/toolchain/matc/bin" >> "$GITHUB_PATH"
+      - name: Run the checks
+        run: bash tools/ci/run.sh materials
 
-      # All analysis and test checks are in tools/ci.sh — the same
-      # script runs locally via `tools/build.sh ci`. One source of
-      # truth, no local/CI divergence.
-      # PRs run quick mode (format + analyze + diff-scoped tests + rebuild budget).
-      # Push to main runs full mode (all checks).
-      - name: Analyze, test, and lint
-        run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            bash tools/ci.sh quick
-          else
-            bash tools/ci.sh
-          fi
-
-      - name: Upload coverage
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: coverage
-          path: coverage/lcov.info
-          if-no-files-found: warn
+  # Every active spec section has a tagged test. It reads SPEC.md, so a
+  # documentation change runs it too.
+  spec-coverage:
+    needs: classify
+    if: needs.classify.outputs.derived_release_commit != 'true' && needs.classify.outputs.promotion_pr != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Spec coverage gate
+        run: bash tools/spec-coverage.sh --gate
 
   # LinuxCNC binding conformance (SPEC §spec:binding-conformance): boots a pinned
   # LinuxCNC sim in Docker and validates the wire schema against the
-  # live binding plus the daemon protocol round-trip. A separate
-  # parallel job, path-filtered to the wire contract, so it never
-  # extends analyze-and-test's wall clock or runs for unrelated PRs.
-  # Locally the same check runs via tools/ci/conformance.sh.
+  # live binding plus the daemon protocol round-trip. On a pull
+  # request it runs when the wire contract changes.
   linuxcnc-conformance:
     needs: classify
     if: >-
       needs.classify.outputs.derived_release_commit != 'true'
       && needs.classify.outputs.promotion_pr != 'true'
-      && needs.classify.outputs.conformance == 'true'
+      && needs.classify.outputs.code == 'true'
+      && (github.event_name != 'pull_request' || needs.classify.outputs.conformance == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -261,15 +285,14 @@ jobs:
       - name: LinuxCNC sim conformance
         env:
           LINUXCNC_SIM_IMAGE_ARCHIVE: ${{ runner.temp }}/linuxcnc-sim-image.tar
-        run: bash tools/ci/conformance.sh
+        run: bash tools/ci/run.sh conformance
 
   # The app against the LinuxCNC sim (SPEC §spec:sim-development-loop): boots
   # the dev-mode sim in a container and runs every `linuxcnc-sim` test, the
   # protocol tests and the app-level tests that compose the whole app over
   # the sim's WebSocket and HTTP data plane. The scripted tests cannot find
   # what only a real controller does, such as the frames LinuxCNC reports on
-  # its way into an e-stop. A separate parallel job, so it never extends
-  # analyze-and-test's wall clock. Locally it runs via tools/ci/sim-app.sh.
+  # its way into an e-stop.
   linuxcnc-sim-app:
     needs: classify
     if: >-
@@ -284,54 +307,8 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
-        with:
-          channel: stable
-          flutter-version-file: .fvmrc
-          cache: true
-
-      # The app-level tests compose the app, which links thermion, so the
-      # job builds the same native assets as analyze-and-test.
-      - name: Extract thermion cache key
-        id: thermion
-        run: |
-          ref=$(awk '
-            /^  thermion_dart:$/ {f=1; next}
-            f && /^  [^ ]/ {exit}
-            f && /resolved-ref:/ {print $2; exit}
-            f && /^    version:/ {gsub(/"/,"",$2); print $2; exit}
-          ' pubspec.lock)
-          if [ -z "$ref" ]; then
-            echo "::error::could not derive thermion cache key from pubspec.lock"
-            exit 1
-          fi
-          echo "ref=$ref" >> "$GITHUB_OUTPUT"
-
-      - name: Install Linux build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y clang libc++-dev libc++abi-dev libgl-dev libegl-dev libgles-dev libdrm-dev libgbm-dev zlib1g-dev libudev-dev
-
-      - name: Cache native assets
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .dart_tool/hooks_runner/
-          key: native-assets-${{ runner.os }}-${{ steps.thermion.outputs.ref }}
-          restore-keys: |
-            native-assets-${{ runner.os }}-
-
-      - name: Install dependencies
-        run: flutter pub get
-
-      - name: Cache Filament downloads
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.pub-cache/hosted/pub.dev/thermion_dart-*/.dart_tool/thermion_dart/lib/
-            ~/.pub-cache/git/thermion-*/thermion_dart/.dart_tool/thermion_dart/lib/
-          key: filament-${{ runner.os }}-${{ steps.thermion.outputs.ref }}
-          restore-keys: |
-            filament-${{ runner.os }}-
+      # The app-level tests compose the app, which links thermion.
+      - uses: ./.github/actions/setup-flutter
 
       # The sim image, kept between runs (tools/ci/_helpers.sh).
       - name: Cache the LinuxCNC sim image
@@ -343,7 +320,7 @@ jobs:
       - name: App against the LinuxCNC sim
         env:
           LINUXCNC_SIM_IMAGE_ARCHIVE: ${{ runner.temp }}/linuxcnc-sim-image.tar
-        run: bash tools/ci/sim-app.sh
+        run: bash tools/ci/run.sh sim-app
 
   # The grblHAL live suite against the grblHAL sim (sim/grblhal): builds
   # grblHAL/Simulator at its pinned commit, boots it behind a WebSocket shim,
@@ -351,9 +328,7 @@ jobs:
   # the sim lacks or a parity gap of Rove's backend, both declared in
   # test/journeys/journey_capabilities.dart and listed in the job log, or
   # `grblhal-sim-gap` (a defect of the sim's own). Lifting an exclusion or
-  # removing a tag adds tests here. A
-  # separate parallel job, so it never extends analyze-and-test's wall
-  # clock. Locally it runs via tools/ci/grblhal-sim-app.sh.
+  # removing a tag adds tests here.
   grblhal-sim-app:
     needs: classify
     if: >-
@@ -368,69 +343,21 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
-        with:
-          channel: stable
-          flutter-version-file: .fvmrc
-          cache: true
-
-      # The app-level tests compose the app, which links thermion, so the
-      # job builds the same native assets as analyze-and-test.
-      - name: Extract thermion cache key
-        id: thermion
-        run: |
-          ref=$(awk '
-            /^  thermion_dart:$/ {f=1; next}
-            f && /^  [^ ]/ {exit}
-            f && /resolved-ref:/ {print $2; exit}
-            f && /^    version:/ {gsub(/"/,"",$2); print $2; exit}
-          ' pubspec.lock)
-          if [ -z "$ref" ]; then
-            echo "::error::could not derive thermion cache key from pubspec.lock"
-            exit 1
-          fi
-          echo "ref=$ref" >> "$GITHUB_OUTPUT"
-
-      - name: Install Linux build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y clang libc++-dev libc++abi-dev libgl-dev libegl-dev libgles-dev libdrm-dev libgbm-dev zlib1g-dev libudev-dev
-
-      - name: Cache native assets
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .dart_tool/hooks_runner/
-          key: native-assets-${{ runner.os }}-${{ steps.thermion.outputs.ref }}
-          restore-keys: |
-            native-assets-${{ runner.os }}-
-
-      - name: Install dependencies
-        run: flutter pub get
-
-      - name: Cache Filament downloads
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.pub-cache/hosted/pub.dev/thermion_dart-*/.dart_tool/thermion_dart/lib/
-            ~/.pub-cache/git/thermion-*/thermion_dart/.dart_tool/thermion_dart/lib/
-          key: filament-${{ runner.os }}-${{ steps.thermion.outputs.ref }}
-          restore-keys: |
-            filament-${{ runner.os }}-
+      # The app-level tests compose the app, which links thermion.
+      - uses: ./.github/actions/setup-flutter
 
       - name: Live suite against the grblHAL sim
-        run: bash tools/ci/grblhal-sim-app.sh
+        run: bash tools/ci/run.sh grblhal-sim-app
 
   # Mutation gate (SPEC §spec:ci-coverage-gates) on rove_domain's services
   # and on the decisions that stay in rove_application, one gate each.
-  # A run takes about 13 minutes. As the last step of analyze-and-test's full
-  # mode it pushed that job past its timeout on a slow runner, so it runs
-  # here in parallel, and only when the mutated code, its tests, the tool's
+  # A run takes over 30 minutes on a hosted runner, so it runs only when the mutated code, its tests, the tool's
   # config, the baseline or the gate change. Each package has its own
   # filter, mutation_<package>, so a change to one package's decisions does
   # not run the other's gate. The package's mutation_test.xml is the list
   # of record for its paths: tools/lint-mutation-paths.sh fails when a
-  # filter here does not cover them, and tools/ci.sh, which skips the gate
-  # under Actions, selects a quick run's gates from the same list.
+  # filter here does not cover them, and tools/ci.sh selects a local
+  # quick run's gates from the same list.
   # The tests are pure Dart, so the job needs no native toolchain.
   mutation:
     needs: classify
@@ -451,15 +378,10 @@ jobs:
 
       # The pub workspace includes Flutter packages, so resolving it needs
       # the Flutter SDK even though the gate runs plain `dart test`.
-      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+      - id: dependencies
+        uses: ./.github/actions/setup-flutter
         with:
-          channel: stable
-          flutter-version-file: .fvmrc
-          cache: true
-
-      - name: Install dependencies
-        id: dependencies
-        run: flutter pub get
+          native: 'false'
 
       - name: Mutation gate
         if: needs.classify.outputs.mutation_rove_domain == 'true'
@@ -471,21 +393,15 @@ jobs:
         if: needs.classify.outputs.mutation_rove_application == 'true' && steps.dependencies.outcome == 'success' && !cancelled()
         run: bash tools/ci/mutation.sh rove_application
 
-  # Per-platform build and unit test. analyze-and-test runs on Linux only,
-  # so it exercises one toolchain of three: it never touches macOS's Swift
-  # Package Manager linkage or Windows's CMake plugin build, and neither
-  # produces an app bundle. Until this matrix existed the only build of any
-  # platform ran from cd.yml on a release tag, which put every failure after
-  # merge instead of before it — and Windows sat broken there from the
-  # Filament 1.75.0 move until #774, six unpublished releases later.
+  # Per-platform build and unit test. The checks above run on Linux only, so
+  # they never touch macOS's Swift Package Manager linkage or Windows's CMake
+  # plugin build, and they produce no app bundle.
   #
-  # A separate parallel job, path-filtered to the surfaces that can break a
-  # native build, so it never extends analyze-and-test's wall clock or runs for
-  # unrelated PRs. Debug rather than release: it still exercises native-asset
+  # On a pull request it runs when a surface that can break a native build
+  # changes, because the Windows row takes about half an hour. After a merge
+  # it always runs. Debug rather than release: it still exercises native-asset
   # compilation, plugin CMake, SPM resolution and linking, which is what
-  # regresses, without paying for stripping and signing. macOS runners bill
-  # at 10x the Linux rate and Windows at 2x, so the filter is what keeps this
-  # affordable.
+  # regresses, without the time stripping and signing take.
   #
   # This does not run the app. Launching a GUI on a hosted runner needs a
   # headless GL/Vulkan context on Linux and a swapchain on Windows; that is a
@@ -495,7 +411,8 @@ jobs:
     if: >-
       needs.classify.outputs.derived_release_commit != 'true'
       && needs.classify.outputs.promotion_pr != 'true'
-      && needs.classify.outputs.native == 'true'
+      && needs.classify.outputs.code == 'true'
+      && (github.event_name != 'pull_request' || needs.classify.outputs.native == 'true')
     strategy:
       # One platform's failure must not cancel the others — when Windows
       # breaks, the Linux and macOS results are how you tell whether it is
@@ -529,63 +446,9 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+      - uses: ./.github/actions/setup-flutter
         with:
-          channel: stable
-          flutter-version-file: .fvmrc
-          cache: true
-
-      # thermion_dart's native build hook compiles C++ with -stdlib=libc++
-      # and links GL/Vulkan; the same list analyze-and-test installs.
-      - name: Install Linux build dependencies
-        if: matrix.platform == 'linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev libc++-dev libc++abi-dev libgl-dev libegl-dev libgles-dev libdrm-dev libgbm-dev zlib1g-dev libudev-dev
-
-      - name: Extract thermion cache key
-        id: thermion
-        shell: bash
-        run: |
-          # Keys on resolved-ref for a git-sourced thermion and on
-          # version for a hosted one.
-          ref=$(awk '
-            /^  thermion_dart:$/ {f=1; next}
-            f && /^  [^ ]/ {exit}
-            f && /resolved-ref:/ {print $2; exit}
-            f && /^    version:/ {gsub(/"/,"",$2); print $2; exit}
-          ' pubspec.lock)
-          if [ -z "$ref" ]; then
-            echo "::error::could not derive thermion cache key from pubspec.lock"
-            exit 1
-          fi
-          echo "ref=$ref" >> "$GITHUB_OUTPUT"
-
-      - name: Cache native assets
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .dart_tool/hooks_runner/
-          key: native-assets-${{ runner.os }}-${{ steps.thermion.outputs.ref }}
-          restore-keys: |
-            native-assets-${{ runner.os }}-
-
-      - name: Install dependencies
-        run: flutter pub get
-
-      # pub get runs first. A Filament hit restored into an absent
-      # git/thermion-<sha>/ leaves a directory with no .git, and pub then
-      # fails on .git/pub-packages instead of cloning.
-      # Both source layouts, for the reason given on analyze-and-test's
-      # copy of this step.
-      - name: Cache Filament downloads
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.pub-cache/hosted/pub.dev/thermion_dart-*/.dart_tool/thermion_dart/lib/
-            ~/.pub-cache/git/thermion-*/thermion_dart/.dart_tool/thermion_dart/lib/
-          key: filament-${{ runner.os }}-${{ steps.thermion.outputs.ref }}
-          restore-keys: |
-            filament-${{ runner.os }}-
+          linux-packages: cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev
 
       # Run the Dart build hooks before the platform build configures CMake.
       # thermion_dart's hook extracts the Filament artifact that
@@ -601,7 +464,7 @@ jobs:
       - name: Build ${{ matrix.platform }} (debug)
         run: flutter build ${{ matrix.platform }} --debug --no-pub ${{ matrix.build_args }}
 
-      # Unit tests on each platform's own toolchain. analyze-and-test already
+      # Unit tests on each platform's own toolchain. The test check already
       # runs the suite on Linux, so that one overlaps; keeping it uniform is
       # worth more than the saved minutes, since a platform-specific failure
       # is exactly what this matrix exists to surface.
@@ -671,7 +534,7 @@ jobs:
   # the class jobs skip.
   governance:
     name: quality / governance
-    needs: [classify, governance-lint]
+    needs: [classify, governance-lint, spec-coverage]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -685,7 +548,7 @@ jobs:
 
   correctness:
     name: quality / correctness
-    needs: [classify, analyze-and-test, linuxcnc-conformance, linuxcnc-sim-app, grblhal-sim-app, mutation, platform-build, actionlint]
+    needs: [classify, checks, bridge, materials, linuxcnc-conformance, linuxcnc-sim-app, grblhal-sim-app, mutation, platform-build, actionlint]
     if: always()
     runs-on: ubuntu-latest
     steps:
