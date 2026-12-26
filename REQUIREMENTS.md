@@ -211,6 +211,12 @@ follows this document.
   125 ms (bCNC), and 100 ms (ncSender, and the common LinuxCNC
   `[DISPLAY]CYCLE_TIME`). (Verified 2026-12 in each project's source
   or documentation.)
+- **Immediate commands.** Rove sends a held jog on the press and its
+  cancel on the release, with no hold threshold. gSender waits 250 ms by
+  default before a held jog starts, and UGS Platform 500 ms. gSender
+  also publishes controller state on a 250 ms timer ahead of the query
+  that refreshes it, so its interface trails the controller by one to
+  two intervals. (Verified 2026-12 in each project's source.)
 - **Visualization fidelity.** GPU-batched 3D (Filament/Thermion) at
   display rate with machine-aware encoding (feedrate, spindle,
   execution progress) and pre-visualized generated motion (clearance
@@ -313,7 +319,9 @@ follows this document.
   input to machine movement is minimized end to end, on both
   backends. The reference machine was specified at <30ms
   keypress-to-motion for remote operation; Rove jogging is judged
-  against the same bar.
+  against the same bar. Rove's own share of it, from the operator's
+  input event to the command on the socket, shall fit in one display
+  frame: 16 ms at 60 Hz.
 - **Machine safety isolation**: nothing Rove or its machine-side
   components do may disturb realtime motion control. A crash or
   disconnect of the integration leaves the machine running and

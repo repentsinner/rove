@@ -2,10 +2,11 @@
 
 Rove is a control interface for [grblHAL](https://github.com/grblHAL) and
 [LinuxCNC](https://linuxcnc.org) machines, built to respond at the speed
-of the display. It asks the controller for its state 125 times a second
-and is designed to draw 60 to 120 frames a second, so the screen keeps up
-with the machine while it moves. It runs on a desktop computer and
-connects to the controller over the network.
+of the display in both directions. Hold a jog button and the command goes
+to the controller at once. Rove asks for the machine's state 125 times a
+second and is designed to draw 60 to 120 frames a second, so the screen
+keeps up with the machine while it moves. It runs on a desktop computer
+and connects to the controller over the network.
 
 Rove is in early development and isn't ready for production machines.
 
@@ -23,7 +24,12 @@ within reach.
 
 ## Features
 
-- **Display-rate response.** Most control software asks the controller
+- **Jogging without a hold delay.** Some control software waits a quarter
+  of a second or more to tell a held jog button from a tap, and only then
+  starts the machine. Rove sends a continuous jog the moment the button
+  goes down and cancels it the moment the button comes up. It doesn't
+  wait for a timer or for the next frame.
+- **Display-rate feedback.** Most control software asks the controller
   for its position 4 to 10 times a second, so the readout and the tool
   move in visible steps. Rove asks 125 times a second. It aims to hold the
   display's full frame rate while a program runs and the operator orbits
