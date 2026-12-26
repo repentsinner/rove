@@ -243,6 +243,7 @@ void main() {
         link: connection,
       );
       final messageParser = GrblMessageParser(GrblRealtimeReportParser());
+      final monitoring = PerformanceMonitoringBloc(link: connection);
       final distributor = MachineMessageDistributor(
         SessionMessageParser(
           backendSessions(
@@ -256,7 +257,7 @@ void main() {
           ),
         ),
         communication,
-        PerformanceMonitoringBloc(link: connection),
+        monitoring,
       );
       final protocol = _MockProtocolService();
       when(() => protocol.defaultPollingIntervalMs).thenReturn(_pollIntervalMs);
@@ -264,6 +265,7 @@ void main() {
         communicationRepository: communication,
         protocolService: protocol,
         pinnedHalNamesProvider: PinnedHalNamesProvider(),
+        performance: monitoring,
       );
       final tasks = UserTasksRepositoryImpl();
       final initialization =

@@ -1,6 +1,7 @@
 import 'package:injectable/injectable.dart';
 import 'package:rove_domain/rove_domain.dart';
 
+import '../blocs/performance_monitoring/performance_monitoring_bloc.dart';
 import '../services/camera_director_service.dart';
 import '../services/file_service.dart';
 import '../services/gcode_processor.dart';
@@ -191,10 +192,12 @@ abstract class DomainModule {
     CommunicationRepository communicationRepository,
     ProtocolService protocolService,
     PinnedHalNamesProvider pinnedHalNamesProvider,
+    PerformanceMonitoringBloc performanceMonitoringBloc,
   ) => MachineStatusService(
     communicationRepository: communicationRepository,
     protocolService: protocolService,
     pinnedHalNamesProvider: pinnedHalNamesProvider,
+    performance: performanceMonitoringBloc,
   );
 
   @lazySingleton

@@ -304,6 +304,74 @@ void main() {
           lessThan(const CommunicationSource().targetRate),
         );
       });
+
+      /// Plays [span] of 125 Hz polling, one report per request, less the
+      /// reports [lost] drops, recalculating every 250 ms as the timer does.
+      Future<LinkQuality> poll(
+        Duration span, {
+        bool Function(Duration at)? lost,
+      }) async {
+        const interval = Duration(milliseconds: 8);
+        for (var at = interval; at <= span; at += interval) {
+          now = now.add(interval);
+          bloc.recordStatusRequest();
+          if (!(lost?.call(at) ?? false)) {
+            bloc.recordEvent(const CommunicationSource());
+          }
+          if (at.inMilliseconds % 248 == 0) {
+            bloc.add(const PerformanceMonitoringCalculationRequested());
+          }
+          await Future<void>.delayed(Duration.zero);
+        }
+        bloc.add(const PerformanceMonitoringCalculationRequested());
+        await Future<void>.delayed(Duration.zero);
+        return (bloc.state as PerformanceMonitoringLoaded).metrics.link!;
+      }
+
+      /// Two 100 ms stalls a second.
+      bool stalling(Duration at) => at.inMilliseconds % 500 < 100;
+
+      /// @spec §spec:link-quality — a stall the average rate hides is poor
+      test('an even link is healthy and a stalling one is poor within two '
+          'seconds', () async {
+        link.emit(open);
+        await linkRate();
+        expect(
+          (await poll(const Duration(seconds: 3))).level,
+          PerformanceLevel.excellent,
+        );
+        final stalled = await poll(const Duration(seconds: 2), lost: stalling);
+        expect(stalled.level, PerformanceLevel.poor);
+        expect(stalled.fault, isA<LinkStalls>());
+      });
+
+      test('a link that recovers is healthy again ten seconds later', () async {
+        link.emit(open);
+        await linkRate();
+        await poll(const Duration(seconds: 3), lost: stalling);
+        expect(
+          (await poll(const Duration(seconds: 8))).level,
+          PerformanceLevel.poor,
+        );
+        expect(
+          (await poll(const Duration(seconds: 5))).level,
+          PerformanceLevel.excellent,
+        );
+      });
+
+      test('a new link is not held to what the last one measured', () async {
+        link.emit(open);
+        await linkRate();
+        await poll(const Duration(seconds: 3), lost: stalling);
+        link.emit(const CncDisconnected());
+        await linkRate();
+        link.emit(open);
+        await linkRate();
+        expect(
+          (await poll(const Duration(milliseconds: 100))).level,
+          PerformanceLevel.excellent,
+        );
+      });
     });
   });
 }

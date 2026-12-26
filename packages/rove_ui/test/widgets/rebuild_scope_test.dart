@@ -11,10 +11,12 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gcode_core/gcode_core.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:rove_application/rove_application.dart';
@@ -111,6 +113,86 @@ void main() {
             'Connection leaf rebuilt on a performance-only change — '
             'BlocSelector slicing is not effective',
       );
+    });
+  });
+
+  /// @spec §spec:performance-indicator — disclosure by level, and every
+  /// figure on hover
+  group('StatusBar performance indicator', () {
+    Future<StubSource<StatusBarViewState>> pump(
+      WidgetTester tester,
+      StatusBarViewState state,
+    ) async {
+      final userTasks = _MockUserTasksCubit();
+      when(() => userTasks.state).thenReturn(const <UserTask>[]);
+      when(
+        () => userTasks.stream,
+      ).thenAnswer((_) => const Stream<List<UserTask>>.empty());
+      final statusBar = MockStatusBarViewCubit();
+      final source = StubSource(state)..stub(statusBar);
+      addTearDown(source.close);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(
+            extensions: <ThemeExtension>[_theme(), RoveDomainTheme.defaults()],
+          ),
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<UserTasksCubit>.value(value: userTasks),
+              BlocProvider<StatusBarViewCubit>.value(value: statusBar),
+            ],
+            child: const Scaffold(body: StatusBar()),
+          ),
+        ),
+      );
+      return source;
+    }
+
+    testWidgets('a healthy gauge has no text and shows its figures on hover', (
+      tester,
+    ) async {
+      final source = await pump(
+        tester,
+        const StatusBarViewState(performanceDetails: 'Frame rate: 60 FPS'),
+      );
+      final gauge = find.byIcon(Symbols.speed_rounded);
+      expect(gauge, findsOneWidget);
+      expect(find.textContaining('FPS'), findsNothing);
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(gauge));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('60 FPS', findRichText: true), findsOneWidget);
+
+      // The figures keep up while the pointer rests there.
+      source.emit(
+        const StatusBarViewState(performanceDetails: 'Frame rate: 59 FPS'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('59 FPS', findRichText: true), findsOneWidget);
+    });
+
+    testWidgets('a new hover figure does not rebuild the gauge', (
+      tester,
+    ) async {
+      final source = await pump(
+        tester,
+        const StatusBarViewState(performanceDetails: 'Frame rate: 60 FPS'),
+      );
+      Widget item() => tester.widget(
+        find.ancestor(
+          of: find.byIcon(Symbols.speed_rounded),
+          matching: find.byType(WorkbenchStatusBarItem),
+        ),
+      );
+      final before = item();
+      source.emit(
+        const StatusBarViewState(performanceDetails: 'Frame rate: 59 FPS'),
+      );
+      await tester.pump();
+      expect(item(), same(before));
     });
   });
 

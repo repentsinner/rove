@@ -42,18 +42,28 @@ class PerformanceMonitoringBloc
   /// The link the link sources' rates belong to, or null while closed.
   int? _measuredGeneration;
 
-  /// When the link the rates belong to opened.
+  /// When the link being measured opened.
   DateTime _linkOpenedAt = DateTime.fromMillisecondsSinceEpoch(0);
 
-  /// Forgets what the last link measured and gives the link sources the
-  /// benefit of the doubt: each starts at its target rate rather than
-  /// climbing from zero (§spec:performance-indicator).
-  void _startLinkSources() {
+  /// Times of the status requests sent within the window.
+  final List<DateTime> _requestTimestamps = [];
+
+  /// The quality of the open link, or null while it is closed. The next
+  /// quality is a function of this one (§spec:link-quality).
+  LinkQuality? _linkQuality;
+
+  /// Forgets what the last link measured. A link that opened starts at its
+  /// target rate rather than climbing from zero
+  /// (§spec:performance-indicator).
+  void _startLink({required bool isOpen}) {
     for (final source in _registeredSources.where((s) => s.measuresLink)) {
       _sourceEventTimestamps[source]?.clear();
-      _smoothedRates[source] = source.targetRate;
     }
+    _requestTimestamps.clear();
+    _linkQuality = isOpen ? LinkQuality.starting(_linkSource.targetRate) : null;
   }
+
+  static const _linkSource = CommunicationSource();
 
   // Configuration
   static const Duration _windowDuration = Duration(
@@ -115,6 +125,7 @@ class PerformanceMonitoringBloc
     on<PerformanceMonitoringLoadRequested>(_onLoadRequested);
     on<PerformanceMonitoringSourceRegistered>(_onSourceRegistered);
     on<PerformanceMonitoringEventRecorded>(_onEventRecorded);
+    on<PerformanceMonitoringStatusRequested>(_onStatusRequested);
     on<PerformanceMonitoringCalculationRequested>(_onCalculationRequested);
     on<PerformanceMonitoringAnalysisRequested>(_onAnalysisRequested);
 
@@ -181,6 +192,41 @@ class PerformanceMonitoringBloc
     _cleanOldEvents(source, now);
   }
 
+  /// Record a status request sent to the controller
+  void _onStatusRequested(
+    PerformanceMonitoringStatusRequested event,
+    Emitter<PerformanceMonitoringState> emit,
+  ) {
+    final now = _clock();
+    _requestTimestamps.add(now);
+    _dropBeforeWindow(_requestTimestamps, now);
+  }
+
+  /// Measures the open link over the window that ends at [now].
+  ///
+  /// A link open for less than a window keeps its starting quality. A link
+  /// still silent after one window is measured as it is.
+  void _measureLink(DateTime now) {
+    final previous = _linkQuality;
+    if (previous == null || now.difference(_linkOpenedAt) < _windowDuration) {
+      return;
+    }
+    final reports = _sourceEventTimestamps[_linkSource] ?? [];
+    _dropBeforeWindow(reports, now);
+    _dropBeforeWindow(_requestTimestamps, now);
+    _linkQuality = LinkQuality.next(
+      previous: previous,
+      measures: LinkMeasures.over(
+        reports: reports,
+        requestsSent: _requestTimestamps.length,
+        now: now,
+        window: _windowDuration,
+      ),
+      targetRate: _linkSource.targetRate,
+      now: now,
+    );
+  }
+
   /// Perform periodic calculations and emit updated state
   void _onCalculationRequested(
     PerformanceMonitoringCalculationRequested event,
@@ -194,25 +240,20 @@ class PerformanceMonitoringBloc
       if (generation != _measuredGeneration) {
         _measuredGeneration = generation;
         _linkOpenedAt = now;
-        _startLinkSources();
+        _startLink(isOpen: generation != null);
       }
+      _measureLink(now);
 
       // Calculate rates for each registered source
       for (final source in _registeredSources) {
-        // No link, nothing to measure.
-        if (source.measuresLink && generation == null) continue;
-
-        final currentRate = _calculateRate(source, now);
-
-        // A new link reports at its target until its first measurement,
-        // for at most one window: the rate cannot be measured sooner, and
-        // a link that stays silent longer is measured as it is.
-        if (source.measuresLink &&
-            currentRate == 0 &&
-            now.difference(_linkOpenedAt) < _windowDuration) {
-          calculatedRates[source] = _smoothedRates[source] ?? 0.0;
+        // The link's rate is part of its quality.
+        if (source.measuresLink) {
+          final link = _linkQuality;
+          if (link != null) calculatedRates[source] = link.reportRate;
           continue;
         }
+
+        final currentRate = _calculateRate(source, now);
 
         // Apply exponential smoothing
         final previousSmoothed = _smoothedRates[source] ?? 0.0;
@@ -230,7 +271,10 @@ class PerformanceMonitoringBloc
       }
 
       // Create calculated metrics
-      final metrics = CalculatedPerformanceMetrics.create(calculatedRates);
+      final metrics = CalculatedPerformanceMetrics.create(
+        calculatedRates,
+        link: _linkQuality,
+      );
 
       // Emit updated state
       if (state case final PerformanceMonitoringLoaded currentState) {
@@ -298,8 +342,13 @@ class PerformanceMonitoringBloc
     final timestamps = _sourceEventTimestamps[source];
     if (timestamps == null) return;
 
+    _dropBeforeWindow(timestamps, now);
+  }
+
+  /// Drops the times that left the window ending at [now].
+  static void _dropBeforeWindow(List<DateTime> timestamps, DateTime now) {
     final cutoff = now.subtract(_windowDuration);
-    timestamps.removeWhere((timestamp) => timestamp.isBefore(cutoff));
+    timestamps.removeWhere((timestamp) => !timestamp.isAfter(cutoff));
   }
 
   /// Get current calculated metrics (for error states)
@@ -307,12 +356,15 @@ class PerformanceMonitoringBloc
     final rates = <PerformanceSource, double>{};
 
     for (final entry in _smoothedRates.entries) {
-      if (entry.value > 0) {
+      if (entry.value > 0 && !entry.key.measuresLink) {
         rates[entry.key] = entry.value;
       }
     }
 
-    return CalculatedPerformanceMetrics.create(rates);
+    final link = _linkQuality;
+    if (link != null) rates[_linkSource] = link.reportRate;
+
+    return CalculatedPerformanceMetrics.create(rates, link: link);
   }
 
   /// Get performance statistics for debugging
@@ -345,6 +397,12 @@ class PerformanceMonitoringBloc
   /// Convenience method for sources to record events
   void recordEvent(PerformanceSource source) {
     add(PerformanceMonitoringEventRecorded(source: source));
+  }
+
+  /// Records a status request sent to the controller, against which the
+  /// reports received are counted (§spec:link-quality).
+  void recordStatusRequest() {
+    add(const PerformanceMonitoringStatusRequested());
   }
 
   @override

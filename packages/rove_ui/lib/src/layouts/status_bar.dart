@@ -366,11 +366,35 @@ class _BugReportAction extends StatelessWidget {
 
 /// Leaf widget for the performance indicator.
 ///
-/// Subscribes only to `(performanceLevel, performanceDisplayText)`.
-/// A connection-phase or machine-state change no longer rebuilds
-/// this item.
+/// The gauge stands alone while performance is healthy. A degraded or
+/// poor level adds text, so the levels differ without their colors, and
+/// hovering shows every figure (§spec:performance-indicator).
+///
+/// The hover's figures change several times a second, so the tooltip and
+/// the item subscribe apart: the item rebuilds only when what it shows
+/// changes.
 class _PerformanceItem extends StatelessWidget {
   const _PerformanceItem();
+
+  @override
+  Widget build(BuildContext context) =>
+      BlocSelector<StatusBarViewCubit, StatusBarViewState, String>(
+        selector: (state) => state.performanceDetails,
+        builder: (context, details) => Tooltip(
+          richMessage: TextSpan(
+            text: details,
+            style: const TextStyle(fontFeatures: _tabularFigures),
+          ),
+          child: const _PerformanceGauge(),
+        ),
+      );
+}
+
+/// Digits of one width, so a changing figure moves nothing beside it.
+const _tabularFigures = [FontFeature.tabularFigures()];
+
+class _PerformanceGauge extends StatelessWidget {
+  const _PerformanceGauge();
 
   @override
   Widget build(BuildContext context) {
@@ -394,6 +418,9 @@ class _PerformanceItem extends StatelessWidget {
           icon: Symbols.speed_rounded,
           iconColor: iconColor,
           label: slice.text,
+          textStyle: ct.statusBarTextStyle.copyWith(
+            fontFeatures: _tabularFigures,
+          ),
         );
       },
     );

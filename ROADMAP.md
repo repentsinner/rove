@@ -1057,35 +1057,17 @@ digits and its neighbors hold their places.
 
 ## Link quality §road:link-quality
 
-Spec: §spec:link-quality, §spec:performance-indicator.
-
-### Report-gap measures and level §road:link-quality-level
-
-Compute the report rate, the report gap and the answered fraction over
-a sliding window of status-report arrivals, and derive the link level
-from them, worsening at once and improving only after ten seconds at
-the better level (`rove_application`). §spec:link-quality.
+Spec: §spec:link-quality.
 
 ### Poor-link task §road:poor-link-task
 
 Raise one warning task while the link level is poor, stating what was
-measured and a remedy where the cause is established. Depends on
-§road:link-quality-level. §spec:link-quality.
-
-### Performance indicator disclosure §road:performance-indicator-disclosure
-
-Show the status bar's performance indicator alone while healthy, with
-the one measure that set the level when degraded, and with what is
-wrong with that measure when poor, and show every figure on hover.
-Depends on §road:link-quality-level and §road:live-number-component.
-§spec:performance-indicator. Closes section.
+measured and a remedy where the cause is established.
+§spec:link-quality. Closes section.
 
 **Verify:** On a Mac on Wi-Fi, set AirDrop to receive from everyone
-while connected: within a couple of seconds the indicator leaves its
-healthy state and shows the link's stall, and a task reports the poor
-link. Turn AirDrop off: the indicator returns to healthy some seconds
-later and the task clears. Hover the indicator in each state: every
-figure shows.
+while connected: within a couple of seconds a task reports the poor
+link. Turn AirDrop off: the task clears some seconds later.
 
 ## Global stop affordance §road:global-stop-affordance
 

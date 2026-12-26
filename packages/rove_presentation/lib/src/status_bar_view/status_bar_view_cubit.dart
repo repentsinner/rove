@@ -77,7 +77,8 @@ class StatusBarViewCubit extends Cubit<StatusBarViewState> {
         plannerBlocksAvailable: bufferStatus?.plannerBlocksAvailable,
         rxBytesAvailable: bufferStatus?.rxBytesAvailable,
         performanceLevel: metrics.overallPerformanceLevel,
-        performanceDisplayText: metrics.formatDisplayText(),
+        performanceDisplayText: metrics.formatIndicatorText(),
+        performanceDetails: metrics.formatDetails(),
       ),
     );
   }

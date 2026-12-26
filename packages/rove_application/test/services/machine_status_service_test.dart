@@ -1,4 +1,5 @@
 import 'package:mocktail/mocktail.dart';
+import 'package:rove_application/rove_application.dart';
 import 'package:rove_application/src/services/machine_status_service.dart';
 import 'package:rove_domain/rove_domain.dart';
 import 'package:test/test.dart';
@@ -8,17 +9,22 @@ class MockCommunicationRepository extends Mock
 
 class MockProtocolService extends Mock implements ProtocolService {}
 
+class MockPerformanceMonitoringBloc extends Mock
+    implements PerformanceMonitoringBloc {}
+
 void main() {
   group('MachineStatusService', () {
     late MachineStatusService statusService;
     late MockCommunicationRepository mockCommunicationRepository;
     late MockProtocolService mockProtocolService;
+    late MockPerformanceMonitoringBloc performance;
 
     setUpAll(() => registerFallbackValue(const StatusRequestCommand()));
 
     setUp(() {
       mockCommunicationRepository = MockCommunicationRepository();
       mockProtocolService = MockProtocolService();
+      performance = MockPerformanceMonitoringBloc();
 
       // Setup mock behaviors
       when(
@@ -30,6 +36,7 @@ void main() {
         communicationRepository: mockCommunicationRepository,
         protocolService: mockProtocolService,
         pinnedHalNamesProvider: PinnedHalNamesProvider(),
+        performance: performance,
       );
     });
 
@@ -84,6 +91,7 @@ void main() {
         communicationRepository: mockCommunicationRepository,
         protocolService: mockProtocolService,
         pinnedHalNamesProvider: provider,
+        performance: performance,
       );
 
       await service.startStatusUpdates();
@@ -101,6 +109,25 @@ void main() {
           pinnedHalNames: ['joint.0.pos-fb', 'spindle-speed'],
         ),
       );
+    });
+
+    /// @spec §spec:link-quality — the answered fraction counts requests sent
+    test('records each request it sent, and none that failed', () async {
+      when(
+        () => mockCommunicationRepository.isConnected(),
+      ).thenAnswer((_) async => true);
+      var sends = 0;
+      when(
+        () => mockCommunicationRepository.sendCommand(any()),
+      ).thenAnswer((_) async => (sends++).isEven);
+
+      await statusService.startStatusUpdates();
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      statusService.stopStatusUpdates();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(sends, greaterThan(1));
+      verify(performance.recordStatusRequest).called((sends + 1) ~/ 2);
     });
 
     test('should stop polling successfully', () async {

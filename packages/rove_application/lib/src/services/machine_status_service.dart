@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:logging/logging.dart';
 import 'package:rove_domain/rove_domain.dart';
 
+import '../blocs/performance_monitoring/performance_monitoring_bloc.dart';
+
 final _log = Logger('MachineStatusService');
 
 /// Application service that polls the connected controller for status.
@@ -14,6 +16,7 @@ final _log = Logger('MachineStatusService');
 class MachineStatusService implements StatusPoller {
   final CommunicationRepository _communicationRepository;
   final PinnedHalNamesProvider _pinnedHalNames;
+  final PerformanceMonitoringBloc _performance;
 
   // Polling state management
   Timer? _statusPollingTimer;
@@ -26,8 +29,10 @@ class MachineStatusService implements StatusPoller {
     required CommunicationRepository communicationRepository,
     required ProtocolService protocolService,
     required PinnedHalNamesProvider pinnedHalNamesProvider,
+    required PerformanceMonitoringBloc performance,
   }) : _communicationRepository = communicationRepository,
        _pinnedHalNames = pinnedHalNamesProvider,
+       _performance = performance,
        _pollingIntervalMs = protocolService.defaultPollingIntervalMs {
     _log.info(
       'MachineStatusService initialized with ${_pollingIntervalMs}ms interval',
@@ -100,7 +105,9 @@ class MachineStatusService implements StatusPoller {
       );
       if (!sent) {
         _log.severe('Status request was not sent');
+        return;
       }
+      _performance.recordStatusRequest();
     } on Exception catch (error) {
       _log.severe('Error sending status request', error);
       // Don't stop polling on individual send errors - connection might recover
