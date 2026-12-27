@@ -78,8 +78,8 @@ class MockPreRunValidationCubit extends MockCubit<PreRunValidationState>
 class MockDROViewCubit extends MockCubit<DROViewState>
     implements DROViewCubit {}
 
-class MockRunJobPanelCubit extends MockCubit<RunJobViewState>
-    implements RunJobPanelCubit {}
+class MockRunJobViewCubit extends MockCubit<RunJobViewState>
+    implements RunJobViewCubit {}
 
 class MockStatusBarViewCubit extends MockCubit<StatusBarViewState>
     implements StatusBarViewCubit {}

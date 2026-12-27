@@ -96,11 +96,9 @@ void main() {
       expect(droWidget, isNotNull);
     });
 
-    testWidgets('Run Job panel uses RunJobPanelCubit correctly', (
-      tester,
-    ) async {
+    testWidgets('Run Job panel uses RunJobViewCubit correctly', (tester) async {
       // Arrange
-      final runJobCubit = getIt<RunJobPanelCubit>();
+      final runJobCubit = getIt<RunJobViewCubit>();
       final performanceCubit = getIt<MachinePerformanceCubit>();
       final overrideService = getIt<OverrideService>();
 

@@ -174,7 +174,7 @@ class JourneyApp {
   ConnectionBloc get connection => getIt<ConnectionBloc>();
   ProgramRunBloc get execution => getIt<ProgramRunBloc>();
   FileManagementBloc get files => getIt<FileManagementBloc>();
-  RunJobPanelCubit get runJob => getIt<RunJobPanelCubit>();
+  RunJobViewCubit get runJob => getIt<RunJobViewCubit>();
   SceneManager get scene => getIt<SceneManager>();
 
   /// The tasks the Tasks panel shows.

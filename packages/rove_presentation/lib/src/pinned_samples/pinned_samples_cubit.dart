@@ -39,13 +39,16 @@ class PinnedSamplesCubit extends Cubit<PinnedSamplesState>
     with LinkKeyed<PinnedSamplesState> {
   final MessageDistributor _messageDistributor;
 
+  final ConnectionStateProvider _link;
+
   @override
-  final ConnectionStateProvider link;
+  ConnectionStateProvider get link => _link;
 
   StreamSubscription<Map<String, String>>? _subscription;
 
-  PinnedSamplesCubit(this._messageDistributor, this.link)
-    : super(const PinnedSamplesState()) {
+  PinnedSamplesCubit(this._messageDistributor, ConnectionStateProvider link)
+    : _link = link,
+      super(const PinnedSamplesState()) {
     followLink();
     _subscription = _messageDistributor.pinnedSampleUpdates.listen((values) {
       if (!isClosed) emit(PinnedSamplesState(values: values));

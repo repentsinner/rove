@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# CI subscript: restricted imports, domain purity, dependency
+# CI subscript: restricted imports, bloc lint, domain purity, dependency
 # validation, DCL checks, dart fix gate.
 # Can run standalone for debugging: bash tools/ci/lint.sh
 set -euo pipefail
@@ -31,6 +31,14 @@ bash tools/lint-mutation-paths.sh || {
   fail "Mutation gate path filters miss a gated path"
   record_failure "mutation-paths" "tools/lint-mutation-paths.sh" \
     "a mutation_test.xml path is not covered by its workflow path filter"
+}
+
+# ── 4f. Bloc lint (§spec:code-quality-static-analysis) ───────────
+step "Check bloc lint"
+bash tools/lint-bloc.sh || {
+  fail "bloc_lint reported a bloc or a cubit"
+  record_failure "bloc-lint" "tools/lint-bloc.sh" \
+    "a bloc or a cubit breaks a rule of bloc_lint"
 }
 
 # ── 5. Domain purity — no Flutter imports ─────────────────────────

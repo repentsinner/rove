@@ -53,8 +53,10 @@ class FixtureTableCubit extends Cubit<FixtureTableState>
   StreamSubscription<FirmwareWelcomeUpdate>? _restartSubscription;
   StreamSubscription<MachineProfile?>? _profileSubscription;
 
+  final ConnectionStateProvider _link;
+
   @override
-  final ConnectionStateProvider link;
+  ConnectionStateProvider get link => _link;
 
   /// What the controller reported on the open link.
   final LinkFact<_Reported> _reported = LinkFact<_Reported>();
@@ -64,9 +66,10 @@ class FixtureTableCubit extends Cubit<FixtureTableState>
   FixtureTableCubit(
     this._distributor,
     this._communicationRepository, {
-    required this.link,
+    required ConnectionStateProvider link,
     ProfileRepository? profileRepository,
-  }) : _profileRepository = profileRepository,
+  }) : _link = link,
+       _profileRepository = profileRepository,
        super(FixtureTableState()) {
     followLink();
     _subscription = _distributor.fixtureOffsetUpdates.listen(

@@ -103,6 +103,7 @@ class PinnedStatusItemsCubit extends Cubit<PinnedStatusItemsState> {
   }
 
   /// Whether [key] is currently pinned for the active profile.
+  // ignore: prefer_void_public_cubit_methods
   bool isPinned(PinnedItemKey key) => state.pinnedKeys.contains(key);
 
   /// Pin [key] (idempotent) and persist the updated order.

@@ -23,8 +23,10 @@ class MachineStateCubit extends Cubit<MachineStateState>
     with LinkKeyed<MachineStateState> {
   final MachineMessageDistributor _messageDistributor;
 
+  final ConnectionStateProvider _link;
+
   @override
-  final ConnectionStateProvider link;
+  ConnectionStateProvider get link => _link;
 
   final StatusReportWatchdog _watchdog;
 
@@ -38,9 +40,10 @@ class MachineStateCubit extends Cubit<MachineStateState>
   /// makes its own and disposes it on close.
   MachineStateCubit(
     this._messageDistributor, {
-    required this.link,
+    required ConnectionStateProvider link,
     StatusReportWatchdog? watchdog,
-  }) : _watchdog =
+  }) : _link = link,
+       _watchdog =
            watchdog ??
            StatusReportWatchdog(
              readLinkGeneration: () => link.openLinkGeneration,
@@ -55,6 +58,7 @@ class MachineStateCubit extends Cubit<MachineStateState>
   ///
   /// Consumers (e.g. [SystemLifecycleCubit]) subscribe to
   /// [StatusReportWatchdog.signals] to detect transport health degradation.
+  // ignore: prefer_void_public_cubit_methods
   StatusReportWatchdog get watchdog => _watchdog;
 
   /// Update from a domain [StatusUpdate] (pre-mapped from protocol).

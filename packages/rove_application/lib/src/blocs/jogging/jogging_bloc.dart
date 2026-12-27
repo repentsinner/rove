@@ -116,16 +116,19 @@ class JoggingBloc extends Bloc<JoggingEvent, JoggingState> {
 
   /// Emits [jogAvailable] each time it changes, so the jog controls
   /// rebuild on a run's end, a jog's rest, and the machine state alike.
+  // ignore: avoid_public_bloc_methods
   Stream<bool> get jogAvailableChanges => _availabilityChanges.stream;
 
   /// Whether a jog may start now (§spec:jogging): the jog controls are
   /// enabled exactly when this holds, and a request refused by it reports
   /// a task.
+  // ignore: avoid_public_bloc_methods
   bool get jogAvailable => _canJog();
 
   /// Runs [send], a jog the operator typed in the console, under the rule
   /// and the claim the jog controls use (§spec:jogging). Completes false
   /// without sending when the rule refuses a jog.
+  // ignore: avoid_public_bloc_methods
   Future<bool> sendTypedJog(Future<bool> Function() send) async {
     if (!_canJog()) {
       _log.warning('Typed jog refused: the machine or a run excludes it');

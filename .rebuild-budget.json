@@ -64,7 +64,7 @@
     "LinearProgressIndicator": 25,
     "Text": 40,
     "_InheritedProviderScope<MachinePerformanceCubit?>": 125,
-    "_InheritedProviderScope<RunJobPanelCubit?>": 125,
+    "_InheritedProviderScope<RunJobViewCubit?>": 125,
     "_JobFigure<String>": 40,
     "_JobFigure<double>": 25
   },

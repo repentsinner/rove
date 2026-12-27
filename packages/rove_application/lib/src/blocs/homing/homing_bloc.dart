@@ -37,8 +37,11 @@ class HomingBloc extends Bloc<HomingEvent, HomingState> {
   /// command carries a number of its own.
   int _attemptsRequested = 0;
 
+  /// How long a homing cycle may take unless the constructor is told.
+  static const Duration defaultHomingTimeout = Duration(seconds: 120);
+
   /// Timeout duration for homing to complete.
-  final Duration homingTimeout;
+  final Duration _homingTimeout;
 
   /// Whether [next] is a valid transition from [current].
   ///
@@ -91,8 +94,9 @@ class HomingBloc extends Bloc<HomingEvent, HomingState> {
     required UserTasksRepository userTasksRepository,
     required EventJournal eventJournal,
     TimerFactory timerFactory = const DefaultTimerFactory(),
-    this.homingTimeout = const Duration(seconds: 120),
-  }) : _homingUseCase = homingUseCase,
+    Duration homingTimeout = defaultHomingTimeout,
+  }) : _homingTimeout = homingTimeout,
+       _homingUseCase = homingUseCase,
        _systemLifecycleCubit = systemLifecycleCubit,
        _userTasksRepository = userTasksRepository,
        _journal = eventJournal,
@@ -299,7 +303,7 @@ class HomingBloc extends Bloc<HomingEvent, HomingState> {
 
     _log.warning(
       'Homing timeout — machine has not finished homing after '
-      '${homingTimeout.inSeconds}s',
+      '${_homingTimeout.inSeconds}s',
     );
     // The deadline passing is an event. The attempt goes on, and the
     // condition the deadline suggests holds while it does.
@@ -308,7 +312,7 @@ class HomingBloc extends Bloc<HomingEvent, HomingState> {
         subject: const EventSubject(EventKind.homingDeadline),
         source: .homing,
         summary:
-            'Homing ran past its ${homingTimeout.inSeconds}s limit '
+            'Homing ran past its ${_homingTimeout.inSeconds}s limit '
             'without finishing',
       ),
     );
@@ -351,7 +355,7 @@ class HomingBloc extends Bloc<HomingEvent, HomingState> {
 
   void _startHomingTimer() {
     _cancelHomingTimer();
-    _homingTimer = _timerFactory.create(homingTimeout, () {
+    _homingTimer = _timerFactory.create(_homingTimeout, () {
       add(const _HomingTimeoutExpired());
     });
   }

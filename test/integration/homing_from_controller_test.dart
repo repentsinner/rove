@@ -239,7 +239,7 @@ void main() {
       () async {
         await receive(_idleUnhomed);
         await requestHoming();
-        timers.elapse(homing.homingTimeout);
+        timers.elapse(HomingBloc.defaultHomingTimeout);
         await pumpEventQueue();
         expect(
           homing.state,

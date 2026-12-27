@@ -45,17 +45,6 @@ final class PerformanceMonitoringStatusRequested
   const PerformanceMonitoringStatusRequested();
 }
 
-/// Request performance analysis
-final class PerformanceMonitoringAnalysisRequested
-    extends PerformanceMonitoringEvent {
-  final int sampleSize;
-
-  const PerformanceMonitoringAnalysisRequested({this.sampleSize = 60});
-
-  @override
-  List<Object> get props => [sampleSize];
-}
-
 /// Internal event to trigger periodic performance calculations and UI updates
 final class PerformanceMonitoringCalculationRequested
     extends PerformanceMonitoringEvent {

@@ -53,7 +53,7 @@ bool _routeAvailable(ScriptedApp app) {
 /// Whether the operator could start the selected program, read as the
 /// run-job sidebar reads it.
 bool _runAvailable(ScriptedApp app) =>
-    app.getIt<RunJobPanelCubit>().state.canStart;
+    app.getIt<RunJobViewCubit>().state.canStart;
 
 bool _homeAvailable(ScriptedApp app) =>
     HomingBloc.canHome(app.lifecycle.state, app.getIt<HomingBloc>().state);

@@ -19,6 +19,7 @@ import '../inlay_hint_settings/inlay_hint_settings_cubit.dart';
 /// moves, so the cubit emits only when a projected field changes. Lines and
 /// snapshots compare by identity, which stays O(1) however long the program
 /// is.
+// ignore: prefer_file_naming_conventions
 class GCodeOverlayViewCubit extends Cubit<GCodeOverlayViewState> {
   final FileManagementBloc _fileManagementBloc;
   final ProgramRunBloc _programRunBloc;

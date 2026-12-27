@@ -9300,7 +9300,7 @@ CPU everywhere.
 
 - **Derived view-model cubits**: Hot panels consume a single
   read-only projection of their source blocs
-  (`StatusBarViewCubit`, `DROViewCubit`, `RunJobPanelCubit`,
+  (`StatusBarViewCubit`, `DROViewCubit`, `RunJobViewCubit`,
   `MachineStatePanelCubit`) instead of composing multiple
   `BlocBuilder`s. Source blocs are not merged; the view-model
   cubit is a projection.
@@ -11585,6 +11585,13 @@ false-positive churn.
 Every extracted package carries its own analysis configuration. CI
 enforces all checks as blocking — no advisory-only gates that
 accumulate ignored violations.
+
+**Bloc surface**: CI shall run the recommended rules of `bloc_lint` on
+every package that holds a bloc or a cubit. A bloc's public surface is
+its events and its state. A query that another part reads
+synchronously, such as the start refusal, may stay a member of the bloc
+under an `ignore:` comment that names the rule, so each one is a visible
+exception and a further one fails the build.
 
 **Code conventions** (review-enforced where no lint exists):
 

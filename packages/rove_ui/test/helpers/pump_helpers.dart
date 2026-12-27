@@ -177,7 +177,7 @@ Future<WidgetTestHarness> pumpWithProviders(
   MockOverrideService? overrideService,
   MockInlayHintSettingsCubit? inlayHintSettingsCubit,
   MockPreRunValidationCubit? preRunValidationCubit,
-  MockRunJobPanelCubit? runJobPanelCubit,
+  MockRunJobViewCubit? runJobViewCubit,
   MockMachineStatePanelCubit? machineStatePanelCubit,
   MockGCodeOverlayViewCubit? gCodeOverlayViewCubit,
   SlotRegistry? slotRegistry,
@@ -204,7 +204,7 @@ Future<WidgetTestHarness> pumpWithProviders(
   final overrideSvc = overrideService ?? MockOverrideService();
   final inlayHints = inlayHintSettingsCubit ?? MockInlayHintSettingsCubit();
   final validation = preRunValidationCubit ?? MockPreRunValidationCubit();
-  final runJob = runJobPanelCubit ?? MockRunJobPanelCubit();
+  final runJob = runJobViewCubit ?? MockRunJobViewCubit();
   final machineStatePanel =
       machineStatePanelCubit ?? MockMachineStatePanelCubit();
   final gCodeOverlayView = gCodeOverlayViewCubit ?? MockGCodeOverlayViewCubit();
@@ -272,9 +272,9 @@ Future<WidgetTestHarness> pumpWithProviders(
     when(() => validation.state).thenReturn(const PreRunValidationIdle());
     when(() => validation.stream).thenAnswer((_) => const Stream.empty());
   }
-  // Derive RunJobPanelCubit default state from the individual mocks, with
+  // Derive RunJobViewCubit default state from the individual mocks, with
   // the start verdict the execution bloc's policy gives for them.
-  if (runJobPanelCubit == null) {
+  if (runJobViewCubit == null) {
     final lcState = lc.state;
     final lifecycle = lcState.lifecycle;
     when(() => runJob.state).thenReturn(
@@ -369,7 +369,7 @@ Future<WidgetTestHarness> pumpWithProviders(
           BlocProvider<MachinePowerCubit>.value(value: power),
           BlocProvider<InlayHintSettingsCubit>.value(value: inlayHints),
           BlocProvider<PreRunValidationCubit>.value(value: validation),
-          BlocProvider<RunJobPanelCubit>.value(value: runJob),
+          BlocProvider<RunJobViewCubit>.value(value: runJob),
           BlocProvider<MachineStatePanelCubit>.value(value: machineStatePanel),
           BlocProvider<GCodeOverlayViewCubit>.value(value: gCodeOverlayView),
           BlocProvider<MachineSafetyCubit>.value(value: safety),

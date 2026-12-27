@@ -27,8 +27,10 @@ class MachineSafetyCubit extends Cubit<MachineSafetyState>
     with LinkKeyed<MachineSafetyState> {
   final MachineMessageDistributor _messageDistributor;
 
+  final ConnectionStateProvider _link;
+
   @override
-  final ConnectionStateProvider link;
+  ConnectionStateProvider get link => _link;
 
   final MachineConfigurationCubit? _configurationCubit;
   StreamSubscription<SafetyProjectionUpdate>? _safetySubscription;
@@ -37,9 +39,10 @@ class MachineSafetyCubit extends Cubit<MachineSafetyState>
   /// pin a report omits is at rest.
   MachineSafetyCubit(
     this._messageDistributor, {
-    required this.link,
+    required ConnectionStateProvider link,
     MachineConfigurationCubit? configurationCubit,
-  }) : _configurationCubit = configurationCubit,
+  }) : _link = link,
+       _configurationCubit = configurationCubit,
        super(const MachineSafetyInitial()) {
     followLink();
     _safetySubscription = _messageDistributor.safetyProjectionUpdates.listen(

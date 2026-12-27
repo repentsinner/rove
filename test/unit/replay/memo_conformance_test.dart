@@ -587,7 +587,7 @@ Map<String, _Reading? Function(ScriptedApp app)> _memos(
         ? state.programFile
         : app.files.state.selectedFile;
     return (
-      memo: app.getIt<RunJobPanelCubit>().state.estimatedTotalTime,
+      memo: app.getIt<RunJobViewCubit>().state.estimatedTotalTime,
       fresh: program == null
           ? null
           : buildExecutionTimeProfile(
@@ -602,7 +602,7 @@ Map<String, _Reading? Function(ScriptedApp app)> _memos(
   'FileManagementBloc selected program': (app) {
     final held = app.getIt<FileRepository>().selectedFile;
     final shown = app.files.state.selectedFile;
-    final pane = app.getIt<RunJobPanelCubit>().state.selectedFile;
+    final pane = app.getIt<RunJobViewCubit>().state.selectedFile;
     if (held == null && shown == null && pane == null) return null;
     int? instance(GCodeFile? file) =>
         file == null ? null : identityHashCode(file);
