@@ -96,19 +96,6 @@ Each workstream is a defect seen while a journey or a live suite ran
 against a simulator. None has a failing test on `main` yet, so each
 lands with one (§spec:simulator-journeys).
 
-### Sim that stops answering §road:grblhal-sim-stops-answering
-
-Diagnose the grblHAL sim going silent during a dwell with its process
-alive, and fail `tools/ci/grblhal-sim-app.sh` when the sim stops
-answering status requests. §spec:simulator-journeys.
-
-### Alarm test that skips itself §road:alarm-test-self-skip
-
-Make the connect-in-Alarm test fail, not skip, when a reset during a
-move leaves the sim idle, and tag it by the capability it needs if the
-sim cannot hold the alarm (`connection_bloc_hardware_test.dart`).
-§spec:backend-agnostic-journeys.
-
 ### Lost-reply marker with unread bytes §road:lost-reply-marker-unread-bytes
 
 Decide whether a controller that holds unread bytes outside its

@@ -137,10 +137,7 @@ void main() {
       final status = await fixture.requestStatus();
       if (status != .check) {
         await fixture.tearDown();
-        markTestSkipped(
-          'Controller did not enter Check mode (got $status) — skipping',
-        );
-        return;
+        fail('The controller did not enter Check. It reports ${status.name}');
       }
 
       // Disconnect fixture — free the port for ConnectionBloc
@@ -215,10 +212,7 @@ void main() {
           );
         }
         await fixture.tearDown();
-        markTestSkipped(
-          'Controller did not enter Sleep mode (got $status) — skipping',
-        );
-        return;
+        fail('The controller did not enter Sleep. It reports ${status.name}');
       }
 
       // Disconnect fixture — free the port for ConnectionBloc

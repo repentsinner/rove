@@ -14,6 +14,10 @@ One client at a time, as the controller serves one stream. A new client
 replaces the old one, so a reconnect after a dropped link succeeds the way
 it does against a board.
 
+The shim also watches the simulator: a client that goes on asking for status
+and gets no report is logged with SILENT_MARKER, which
+tools/ci/grblhal-sim-app.sh fails the run on.
+
 Standard library only: the runtime image carries no pip packages.
 
 Usage: python3 ws_shim.py <listen_port> <sim_host> <sim_port>
@@ -25,6 +29,7 @@ import codecs
 import hashlib
 import struct
 import sys
+import time
 
 WS_GUID = b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 OP_CONT, OP_TEXT, OP_BINARY, OP_CLOSE, OP_PING, OP_PONG = 0x0, 0x1, 0x2, 0x8, 0x9, 0xA
@@ -34,6 +39,18 @@ LEN_16, LEN_64 = 126, 127
 MAX_HEADER_BYTES = 8192
 SIM_READ_BYTES = 4096
 CLOSE_NORMAL = 1000
+
+# The realtime status requests, and the character every report starts with.
+STATUS_REQUESTS = (b"?", b"\x80", b"\x87")
+REPORT_START = b"<"
+
+# How long, and over how many requests, the simulator may leave a client that
+# asks for status without a report. A request behind a full receive buffer
+# waits for a queued line to finish, which takes seconds. A reset discards a
+# request, so one lost is no silence.
+SILENT_AFTER_S = 10.0
+SILENT_AFTER_REQUESTS = 5
+SILENT_MARKER = "simulator stopped answering"
 
 _active: asyncio.Task | None = None
 
@@ -87,21 +104,51 @@ async def handshake(reader, writer) -> bool:
     return True
 
 
-async def sim_to_client(sim_reader, ws_writer):
+class StatusWatch:
+    """Logs a simulator that leaves a client's status requests unanswered."""
+
+    def __init__(self):
+        self._asked = 0
+        self._since = 0.0
+
+    def requested(self, payload: bytes) -> None:
+        asked = sum(payload.count(request) for request in STATUS_REQUESTS)
+        if not asked:
+            return
+        if not self._asked:
+            self._since = time.monotonic()
+        self._asked += asked
+        silent = time.monotonic() - self._since
+        if silent > SILENT_AFTER_S and self._asked >= SILENT_AFTER_REQUESTS:
+            print(
+                f"[shim] {SILENT_MARKER}: {self._asked} status requests over "
+                f"{silent:.0f} s with no report",
+                flush=True,
+            )
+            self._asked = 0
+
+    def answered(self, data: bytes) -> None:
+        if REPORT_START in data:
+            self._asked = 0
+
+
+async def sim_to_client(sim_reader, ws_writer, watch):
     # Text frames must carry whole UTF-8 sequences; the decoder holds a
     # sequence split across reads until its last byte arrives.
     decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
     while data := await sim_reader.read(SIM_READ_BYTES):
+        watch.answered(data)
         text = decoder.decode(data)
         if text:
             ws_writer.write(encode_frame(OP_TEXT, text.encode()))
             await ws_writer.drain()
 
 
-async def client_to_sim(ws_reader, ws_writer, sim_writer):
+async def client_to_sim(ws_reader, ws_writer, sim_writer, watch):
     while True:
         opcode, payload = await read_frame(ws_reader)
         if opcode in (OP_TEXT, OP_BINARY, OP_CONT):
+            watch.requested(payload)
             sim_writer.write(payload)
             await sim_writer.drain()
         elif opcode == OP_PING:
@@ -115,9 +162,10 @@ async def client_to_sim(ws_reader, ws_writer, sim_writer):
 
 async def session(ws_reader, ws_writer, sim_host, sim_port):
     sim_reader, sim_writer = await asyncio.open_connection(sim_host, sim_port)
+    watch = StatusWatch()
     pumps = [
-        asyncio.create_task(sim_to_client(sim_reader, ws_writer)),
-        asyncio.create_task(client_to_sim(ws_reader, ws_writer, sim_writer)),
+        asyncio.create_task(sim_to_client(sim_reader, ws_writer, watch)),
+        asyncio.create_task(client_to_sim(ws_reader, ws_writer, sim_writer, watch)),
     ]
     try:
         await asyncio.wait(pumps, return_when=asyncio.FIRST_COMPLETED)

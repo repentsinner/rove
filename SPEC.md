@@ -11123,8 +11123,8 @@ reason, and repaired there, so the journey still runs on the sim: the
 sim's manual homing does not survive a reset, so the app homes the sim
 again before a run that follows a restart.
 A tag shall be removed in the change that makes its test pass.
-A simulator that exits during the run, or a test that finds no
-controller, shall fail the run. The job shall gate the build, as the
+A simulator that exits during the run or stops answering status requests,
+or a test that finds no controller, shall fail the run. The job shall gate the build, as the
 LinuxCNC sim's job does.
 
 *Why tags*: the sim has no homing switches and reads a jog line before
