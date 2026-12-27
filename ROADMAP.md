@@ -1,25 +1,5 @@
 # Development Roadmap
 
-## Run state as a function §road:run-state-function
-
-Spec: §spec:layered-design, §spec:seam-correctness-testing.
-
-### Run state transition §road:run-state-transition
-
-Extract from `ProgramExecutionBloc` the choice of the state that follows
-a run status (`_applyRunStatus` and the methods it calls) as a pure
-function of the current state, the status, the run's plan and the time.
-The bloc keeps the subscriptions, the timers and the published tasks, and
-acts on what the function returns. Test the function over every pairing
-of a state and a status.
-§spec:layered-design, §spec:seam-correctness-testing. Closes section.
-
-**Verify:** Run the decision tables: every pairing of a run state and a
-run status yields one result. Run `bash tools/ci/mutation.sh`: the gate
-covers the extracted functions and the survivors are at or below the
-baseline. Run the program execution journeys on both simulators: they
-pass unchanged.
-
 ## Execution control surface §road:execution-control-surface
 
 Spec: §spec:program-execution, §spec:linuxcnc-program-execution.
