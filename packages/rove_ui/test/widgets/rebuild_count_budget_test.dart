@@ -152,7 +152,7 @@ class _EditorArea {
     final hintsCubit = MockInlayHintSettingsCubit();
     final validationCubit = MockPreRunValidationCubit();
     // FeedHoldOverlay reads start availability from the run panel.
-    final runJobCubit = MockRunJobPanelCubit();
+    final runJobCubit = MockRunJobViewCubit();
     StubSource<RunJobViewState>(
       const RunJobViewState(startRefusal: null),
     ).stub(runJobCubit);
@@ -198,7 +198,7 @@ class _EditorArea {
             BlocProvider<FileManagementBloc>.value(value: fileBloc),
             BlocProvider<ProgramRunBloc>.value(value: executionBloc),
             BlocProvider<PreRunValidationCubit>.value(value: validationCubit),
-            BlocProvider<RunJobPanelCubit>.value(value: runJobCubit),
+            BlocProvider<RunJobViewCubit>.value(value: runJobCubit),
             BlocProvider<DROViewCubit>.value(value: droView),
             BlocProvider<GCodeOverlayViewCubit>.value(value: overlayView),
           ],
@@ -378,7 +378,7 @@ class _PanelTelemetry {
     final performanceCubit = MockMachinePerformanceCubit();
     final lifecycleCubit = MockSystemLifecycleCubit();
     final profileBloc = MockProfileManagementBloc();
-    final runJobCubit = MockRunJobPanelCubit();
+    final runJobCubit = MockRunJobViewCubit();
     final machineStateCubit = MockMachineStatePanelCubit();
     coordinates.stub(coordinatesCubit);
     performance.stub(performanceCubit);
@@ -394,7 +394,7 @@ class _PanelTelemetry {
       machinePerformanceCubit: performanceCubit,
       lifecycleCubit: lifecycleCubit,
       profileBloc: profileBloc,
-      runJobPanelCubit: runJobCubit,
+      runJobViewCubit: runJobCubit,
       machineStatePanelCubit: machineStateCubit,
     );
     await tester.pump();

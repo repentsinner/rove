@@ -81,7 +81,7 @@ class FeedHoldOverlay extends StatelessWidget {
                     // verdict, the one every start control shares
                     // (§spec:state-management).
                     final startRefusal = context.select(
-                      (RunJobPanelCubit cubit) => cubit.state.startRefusal,
+                      (RunJobViewCubit cubit) => cubit.state.startRefusal,
                     );
                     final visual = _resolveVisual(
                       context.workbenchTheme,

@@ -40,7 +40,7 @@ void main() {
 
   testWidgets('a run shows no remaining time without an estimate, and takes '
       'one that arrives during the run', (tester) async {
-    final panelCubit = MockRunJobPanelCubit();
+    final panelCubit = MockRunJobViewCubit();
     final source = StubSource(midRun())..stub(panelCubit);
     addTearDown(source.close);
     final fileBloc = MockFileManagementBloc();
@@ -49,7 +49,7 @@ void main() {
     await pumpWithProviders(
       tester,
       const RunJob(),
-      runJobPanelCubit: panelCubit,
+      runJobViewCubit: panelCubit,
       fileManagementBloc: fileBloc,
     );
     expect(find.text('0m 50s'), findsNothing);
@@ -67,7 +67,7 @@ void main() {
   testWidgets('a run the app did not watch whole shows no elapsed time', (
     tester,
   ) async {
-    final panelCubit = MockRunJobPanelCubit();
+    final panelCubit = MockRunJobViewCubit();
     final source = StubSource(
       midRun(
         estimatedTotalTime: const Duration(seconds: 100),
@@ -81,7 +81,7 @@ void main() {
     await pumpWithProviders(
       tester,
       const RunJob(),
-      runJobPanelCubit: panelCubit,
+      runJobViewCubit: panelCubit,
       fileManagementBloc: fileBloc,
     );
 
@@ -93,7 +93,7 @@ void main() {
   // @spec §spec:derived-state — the panel advances with the cursor along
   // the active move, not only at line reports.
   testWidgets('a run shows its progress along the active move', (tester) async {
-    final panelCubit = MockRunJobPanelCubit();
+    final panelCubit = MockRunJobViewCubit();
     final source = StubSource(
       midRun(
         estimatedTotalTime: const Duration(seconds: 100),
@@ -107,7 +107,7 @@ void main() {
     await pumpWithProviders(
       tester,
       const RunJob(),
-      runJobPanelCubit: panelCubit,
+      runJobViewCubit: panelCubit,
       fileManagementBloc: fileBloc,
     );
 

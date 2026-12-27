@@ -16,7 +16,7 @@ import 'run_job_view_state.dart';
 /// The start gate is the execution bloc's, which publishes each change of
 /// its verdict ([ProgramRunBloc.startRefusalChanges]), so this cubit
 /// keeps no list of the facts the gate reads.
-class RunJobPanelCubit extends Cubit<RunJobViewState> {
+class RunJobViewCubit extends Cubit<RunJobViewState> {
   final FileManagementBloc _fileBloc;
   final ProgramRunBloc _executionBloc;
   final SystemLifecycleCubit _lifecycleCubit;
@@ -43,7 +43,7 @@ class RunJobPanelCubit extends Cubit<RunJobViewState> {
   StreamSubscription<MachineConfigurationState>? _configSub;
   StreamSubscription<StartRefusal?>? _startRefusalSub;
 
-  RunJobPanelCubit({
+  RunJobViewCubit({
     required FileManagementBloc fileManagementBloc,
     required ProgramRunBloc programRunBloc,
     required SystemLifecycleCubit systemLifecycleCubit,

@@ -57,13 +57,13 @@ abstract class PresentationModule {
   );
 
   @lazySingleton
-  RunJobPanelCubit runJobPanelCubit(
+  RunJobViewCubit runJobViewCubit(
     FileManagementBloc fileManagementBloc,
     ProgramRunBloc programRunBloc,
     SystemLifecycleCubit systemLifecycleCubit,
     MachineConfigurationCubit machineConfigurationCubit,
     SceneManager sceneManager,
-  ) => RunJobPanelCubit(
+  ) => RunJobViewCubit(
     fileManagementBloc: fileManagementBloc,
     programRunBloc: programRunBloc,
     systemLifecycleCubit: systemLifecycleCubit,

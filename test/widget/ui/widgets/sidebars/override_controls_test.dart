@@ -28,8 +28,8 @@ class MockSystemLifecycleCubit extends MockCubit<SystemLifecycleState>
 class MockPreRunValidationCubit extends MockCubit<PreRunValidationState>
     implements PreRunValidationCubit {}
 
-class MockRunJobPanelCubit extends MockCubit<RunJobViewState>
-    implements RunJobPanelCubit {}
+class MockRunJobViewCubit extends MockCubit<RunJobViewState>
+    implements RunJobViewCubit {}
 
 // ── Fallback values ────────────────────────────────────────────────────
 
@@ -52,7 +52,7 @@ void main() {
   late MockMachinePerformanceCubit mockPerformanceCubit;
   late MockSystemLifecycleCubit mockLifecycleCubit;
   late MockPreRunValidationCubit mockValidationCubit;
-  late MockRunJobPanelCubit mockRunJobCubit;
+  late MockRunJobViewCubit mockRunJobCubit;
 
   setUpAll(() {
     registerFallbackValue(FeedOverrideAction.reset);
@@ -67,7 +67,7 @@ void main() {
     mockPerformanceCubit = MockMachinePerformanceCubit();
     mockLifecycleCubit = MockSystemLifecycleCubit();
     mockValidationCubit = MockPreRunValidationCubit();
-    mockRunJobCubit = MockRunJobPanelCubit();
+    mockRunJobCubit = MockRunJobViewCubit();
 
     // Default states
     when(
@@ -98,7 +98,7 @@ void main() {
       ),
     );
 
-    // RunJobPanelCubit default: idle, no file, every override offered
+    // RunJobViewCubit default: idle, no file, every override offered
     when(() => mockRunJobCubit.state).thenReturn(
       const RunJobViewState(capabilities: _overrides, startRefusal: null),
     );
@@ -136,7 +136,7 @@ void main() {
               BlocProvider<PreRunValidationCubit>.value(
                 value: mockValidationCubit,
               ),
-              BlocProvider<RunJobPanelCubit>.value(value: mockRunJobCubit),
+              BlocProvider<RunJobViewCubit>.value(value: mockRunJobCubit),
             ],
             child: const RunJob(),
           ),

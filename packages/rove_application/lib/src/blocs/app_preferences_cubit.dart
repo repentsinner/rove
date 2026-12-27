@@ -14,7 +14,7 @@ class AppPreferencesCubit extends Cubit<AppPreferences> {
   final AppPreferencesRepository _repository;
 
   AppPreferencesCubit(this._repository) : super(const AppPreferences()) {
-    loaded = _load();
+    _loaded = _load();
   }
 
   /// Completes when the initial load finishes (success or failure). Awaited
@@ -22,7 +22,8 @@ class AppPreferencesCubit extends Cubit<AppPreferences> {
   /// persisted values — `WorkbenchLayout` seeds once and never re-seeds, so a
   /// late-arriving load would be ignored (§spec:ui-layout, Layout geometry
   /// persistence).
-  late final Future<void> loaded;
+  Future<void> get loaded => _loaded;
+  late final Future<void> _loaded;
 
   Future<void> _load() async {
     try {

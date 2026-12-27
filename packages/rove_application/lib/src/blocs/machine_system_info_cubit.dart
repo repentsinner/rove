@@ -22,8 +22,10 @@ class MachineSystemInfoCubit extends Cubit<MachineSystemInfoState>
     with LinkKeyed<MachineSystemInfoState> {
   final MachineMessageDistributor _messageDistributor;
 
+  final ConnectionStateProvider _link;
+
   @override
-  final ConnectionStateProvider link;
+  ConnectionStateProvider get link => _link;
 
   final BuildInfoCacheRepository? _buildInfoCache;
   StreamSubscription<SystemInfoUpdate>? _systemInfoSubscription;
@@ -38,9 +40,10 @@ class MachineSystemInfoCubit extends Cubit<MachineSystemInfoState>
 
   MachineSystemInfoCubit(
     this._messageDistributor, {
-    required this.link,
+    required ConnectionStateProvider link,
     BuildInfoCacheRepository? buildInfoCache,
-  }) : _buildInfoCache = buildInfoCache,
+  }) : _link = link,
+       _buildInfoCache = buildInfoCache,
        super(const MachineSystemInfoInitial()) {
     followLink();
     _initializeSystemInfoStreams();

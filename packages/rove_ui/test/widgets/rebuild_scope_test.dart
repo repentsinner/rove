@@ -570,9 +570,9 @@ void main() {
       'progress tick under the same execution variant does not rebuild Stop',
       (tester) async {
         // Build a RunJob sidebar with the real leaf buttons. Drive
-        // RunJobPanelCubit directly so we can emit progress ticks
+        // RunJobViewCubit directly so we can emit progress ticks
         // that keep the sealed variant stable (Running → Running).
-        final panelCubit = MockRunJobPanelCubit();
+        final panelCubit = MockRunJobViewCubit();
         final file = GCodeFile(filename: 'test.nc', sizeBytes: 100);
         final startTime = DateTime(2025, 6, 15);
         final source = StubSource(
@@ -599,7 +599,7 @@ void main() {
         await pumpWithProviders(
           tester,
           const RunJob(),
-          runJobPanelCubit: panelCubit,
+          runJobViewCubit: panelCubit,
           fileManagementBloc: fileBloc,
         );
 
@@ -637,7 +637,7 @@ void main() {
 
     testWidgets('a progress tick rebuilds only the Current Job progress '
         'figures', (tester) async {
-      final panelCubit = MockRunJobPanelCubit();
+      final panelCubit = MockRunJobViewCubit();
       final file = GCodeFile(filename: 'part.nc', sizeBytes: 100);
       final startTime = DateTime(2025, 6, 15);
       RunJobViewState at(int line) => RunJobViewState(
@@ -659,7 +659,7 @@ void main() {
       await pumpWithProviders(
         tester,
         const RunJob(),
-        runJobPanelCubit: panelCubit,
+        runJobViewCubit: panelCubit,
       );
       expect(find.text('2/10'), findsOneWidget);
 

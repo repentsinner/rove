@@ -79,6 +79,7 @@ class ProgramRunBloc extends Bloc<ProgramRunEvent, ProgramRunState> {
   /// Whether the app has observed the run in progress whole, so its elapsed
   /// time is a value the app measured (§spec:derived-state, evidence an
   /// event states). False with no run in progress.
+  // ignore: avoid_public_bloc_methods
   bool get runObservedWhole => _runObservedWhole && _inProgress(state);
 
   /// Whether [state] is a run in progress, as opposed to one that has
@@ -106,6 +107,7 @@ class ProgramRunBloc extends Bloc<ProgramRunEvent, ProgramRunState> {
   /// the scene and validation place the program from one value. A run
   /// projected from the controller on reconnect began where no one
   /// recorded, so its start is unknown.
+  // ignore: avoid_public_bloc_methods
   Point? get runStartPosition => _runStart;
   final TimerFactory _timerFactory;
 
@@ -150,7 +152,7 @@ class ProgramRunBloc extends Bloc<ProgramRunEvent, ProgramRunState> {
 
   /// Timeout duration after streaming completes before surfacing a UserTask.
   /// Configurable via constructor for testability.
-  final Duration completionTimeout;
+  final Duration _completionTimeout;
 
   ProgramRunBloc({
     required ProgramExecutionUseCase programExecutionUseCase,
@@ -166,8 +168,9 @@ class ProgramRunBloc extends Bloc<ProgramRunEvent, ProgramRunState> {
     StatusReportWatchdog? watchdog,
     Stream<GCodeFile?>? selectionChanges,
     TimerFactory timerFactory = const DefaultTimerFactory(),
-    this.completionTimeout = const Duration(seconds: 30),
-  }) : _programExecutionUseCase = programExecutionUseCase,
+    Duration completionTimeout = const Duration(seconds: 30),
+  }) : _completionTimeout = completionTimeout,
+       _programExecutionUseCase = programExecutionUseCase,
        _userTasksRepository = userTasksRepository,
        _journal = eventJournal,
        _machinePerformanceCubit = machinePerformanceCubit,
@@ -216,6 +219,7 @@ class ProgramRunBloc extends Bloc<ProgramRunEvent, ProgramRunState> {
   /// profile, because a definition that arrives during the run would not
   /// reach a copy. Null when [program] is absent, the rapid rate is
   /// unknown, or the program has no motion.
+  // ignore: avoid_public_bloc_methods
   ExecutionTimeProfile? timeProfileFor(GCodeFile? program) => _timeProfile
       .profileFor(program, switch (_machineConfigurationCubit.state) {
         MachineConfigurationUpdated(:final definition) => definition,
@@ -376,6 +380,7 @@ class ProgramRunBloc extends Bloc<ProgramRunEvent, ProgramRunState> {
   /// Whether the run excludes a jog (§spec:jogging): from the moment a
   /// start passes the gate, when who paces its run is not yet known, and
   /// then as the run's runner says.
+  // ignore: avoid_public_bloc_methods
   bool get runExcludesJog =>
       _startPending || _programExecutionUseCase.runExcludesJog;
 
@@ -399,6 +404,7 @@ class ProgramRunBloc extends Bloc<ProgramRunEvent, ProgramRunState> {
   /// activity, the selection, and the validation gate
   /// (§spec:state-management). The facts are watched while the stream has
   /// a listener.
+  // ignore: avoid_public_bloc_methods
   Stream<StartRefusal?> get startRefusalChanges => _startRefusalChanges.stream;
 
   void _watchStartFacts() {
@@ -438,6 +444,7 @@ class ProgramRunBloc extends Bloc<ProgramRunEvent, ProgramRunState> {
   /// a control is enabled exactly when its request would start
   /// (§spec:state-management). The validation override is a decision
   /// [PreRunValidationCubit] owns and publishes to the gate.
+  // ignore: avoid_public_bloc_methods
   StartRefusal? get startRefusal => ProgramExecutionPolicy.refuseStart(
     // The phase includes a start already past the gate, so a second
     // request while the first awaits its program is refused.
@@ -1441,7 +1448,7 @@ class ProgramRunBloc extends Bloc<ProgramRunEvent, ProgramRunState> {
   /// Handle completion timeout expiry (§spec:operation-timeout).
   ///
   /// Handles the completion window running out: the machine did not return
-  /// to Idle within [completionTimeout] after streaming completed. The task
+  /// to Idle within [_completionTimeout] after streaming completed. The task
   /// follows from the spent timer and the run state in
   /// [_syncConditionTasks].
   void _onCompletionTimeoutExpired(
@@ -1451,7 +1458,7 @@ class ProgramRunBloc extends Bloc<ProgramRunEvent, ProgramRunState> {
     if (_completionOverdue(state)) {
       _log.warning(
         'Completion timeout — machine has not returned to Idle after '
-        '${completionTimeout.inSeconds}s',
+        '${_completionTimeout.inSeconds}s',
       );
     }
     _syncConditionTasks(state);
@@ -1459,7 +1466,7 @@ class ProgramRunBloc extends Bloc<ProgramRunEvent, ProgramRunState> {
 
   void _startCompletionTimer() {
     _cancelCompletionTimer();
-    _completionTimer = _timerFactory.create(completionTimeout, () {
+    _completionTimer = _timerFactory.create(_completionTimeout, () {
       add(const _CompletionTimeoutExpired());
     });
   }

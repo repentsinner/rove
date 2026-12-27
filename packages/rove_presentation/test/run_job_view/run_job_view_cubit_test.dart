@@ -233,11 +233,11 @@ void main() {
     return bloc;
   }
 
-  RunJobPanelCubit createCubit({
+  RunJobViewCubit createCubit({
     ProgramRunBloc? executionBloc,
     SceneManager? scene,
     Stream<void> Function()? progressTicks,
-  }) => RunJobPanelCubit(
+  }) => RunJobViewCubit(
     fileManagementBloc: fileBloc,
     programRunBloc: executionBloc ?? execBloc,
     systemLifecycleCubit: lifecycle,
@@ -246,7 +246,7 @@ void main() {
     progressTicks: progressTicks,
   );
 
-  group('RunJobPanelCubit', () {
+  group('RunJobViewCubit', () {
     // @spec §spec:derived-state — the run's progress follows the cursor
     // along the move it executes, as the scene reads it from the machine
     // position, so the panel advances through a long move between line

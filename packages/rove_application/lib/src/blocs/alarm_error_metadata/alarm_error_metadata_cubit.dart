@@ -34,8 +34,10 @@ class AlarmErrorMetadataCubit extends Cubit<AlarmErrorMetadataState>
   final ManageAlarmErrorMetadataUseCase _useCase;
   final EventJournal _journal;
 
+  final ConnectionStateProvider _link;
+
   @override
-  final ConnectionStateProvider link;
+  ConnectionStateProvider get link => _link;
 
   // Stream subscriptions for reactive updates
   StreamSubscription<dynamic>? _alarmMetadataSubscription;
@@ -43,9 +45,10 @@ class AlarmErrorMetadataCubit extends Cubit<AlarmErrorMetadataState>
 
   AlarmErrorMetadataCubit(
     this._useCase, {
-    required this.link,
+    required ConnectionStateProvider link,
     required EventJournal eventJournal,
-  }) : _journal = eventJournal,
+  }) : _link = link,
+       _journal = eventJournal,
        super(const AlarmErrorMetadataInitial()) {
     followLink();
     _setupStreamSubscriptions();

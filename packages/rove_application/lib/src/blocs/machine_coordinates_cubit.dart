@@ -22,13 +22,18 @@ class MachineCoordinatesCubit extends Cubit<MachineCoordinatesState>
     with LinkKeyed<MachineCoordinatesState> {
   final MachineMessageDistributor _messageDistributor;
 
+  final ConnectionStateProvider _link;
+
   @override
-  final ConnectionStateProvider link;
+  ConnectionStateProvider get link => _link;
 
   StreamSubscription<CoordinateUpdate>? _coordinateSubscription;
 
-  MachineCoordinatesCubit(this._messageDistributor, {required this.link})
-    : super(const MachineCoordinatesInitial()) {
+  MachineCoordinatesCubit(
+    this._messageDistributor, {
+    required ConnectionStateProvider link,
+  }) : _link = link,
+       super(const MachineCoordinatesInitial()) {
     followLink();
     _subscribeToCoordinateUpdates();
   }

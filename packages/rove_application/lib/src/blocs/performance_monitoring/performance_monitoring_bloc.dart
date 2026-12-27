@@ -127,7 +127,6 @@ class PerformanceMonitoringBloc
     on<PerformanceMonitoringEventRecorded>(_onEventRecorded);
     on<PerformanceMonitoringStatusRequested>(_onStatusRequested);
     on<PerformanceMonitoringCalculationRequested>(_onCalculationRequested);
-    on<PerformanceMonitoringAnalysisRequested>(_onAnalysisRequested);
 
     // Start periodic calculations
     _startPeriodicCalculations();
@@ -296,14 +295,6 @@ class PerformanceMonitoringBloc
     }
   }
 
-  /// Handle analysis request (for debugging/diagnostics)
-  void _onAnalysisRequested(
-    PerformanceMonitoringAnalysisRequested event,
-    Emitter<PerformanceMonitoringState> emit,
-  ) {
-    getPerformanceStats();
-  }
-
   /// Calculate rate for a specific source from events in sliding window
   double _calculateRate(PerformanceSource source, DateTime now) {
     final timestamps = _sourceEventTimestamps[source];
@@ -367,40 +358,21 @@ class PerformanceMonitoringBloc
     return CalculatedPerformanceMetrics.create(rates, link: link);
   }
 
-  /// Get performance statistics for debugging
-  Map<String, dynamic> getPerformanceStats() {
-    final stats = <String, dynamic>{
-      'registeredSources': _registeredSources.length,
-      'windowDuration': _windowDuration.inSeconds,
-      'updateInterval': _updateInterval.inMilliseconds,
-      'sources': <String, dynamic>{},
-    };
-
-    for (final source in _registeredSources) {
-      final timestamps = _sourceEventTimestamps[source];
-      (stats['sources'] as Map<String, dynamic>)[source.name] = {
-        'eventCount': timestamps?.length ?? 0,
-        'smoothedRate': (_smoothedRates[source] ?? 0.0).toStringAsFixed(2),
-        'targetRate': source.targetRate,
-        'units': source.units,
-      };
-    }
-
-    return stats;
-  }
-
   /// Convenience method for sources to register themselves
+  // ignore: avoid_public_bloc_methods
   void registerSource(PerformanceSource source) {
     add(PerformanceMonitoringSourceRegistered(source: source));
   }
 
   /// Convenience method for sources to record events
+  // ignore: avoid_public_bloc_methods
   void recordEvent(PerformanceSource source) {
     add(PerformanceMonitoringEventRecorded(source: source));
   }
 
   /// Records a status request sent to the controller, against which the
   /// reports received are counted (§spec:link-quality).
+  // ignore: avoid_public_bloc_methods
   void recordStatusRequest() {
     add(const PerformanceMonitoringStatusRequested());
   }

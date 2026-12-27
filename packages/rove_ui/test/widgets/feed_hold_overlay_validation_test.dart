@@ -16,7 +16,7 @@ void main() {
     late MockFileManagementBloc fileBloc;
     late MockProgramRunBloc executionBloc;
     late MockPreRunValidationCubit validationCubit;
-    late MockRunJobPanelCubit runJob;
+    late MockRunJobViewCubit runJob;
 
     /// The run panel's start availability: the machine can run a program
     /// and no jog is active, unless [available] says otherwise.
@@ -45,7 +45,7 @@ void main() {
       fileBloc = MockFileManagementBloc();
       executionBloc = MockProgramRunBloc();
       validationCubit = MockPreRunValidationCubit();
-      runJob = MockRunJobPanelCubit();
+      runJob = MockRunJobViewCubit();
       when(() => runJob.stream).thenAnswer((_) => const Stream.empty());
       startAvailable();
 
@@ -81,7 +81,7 @@ void main() {
         fileManagementBloc: fileBloc,
         programRunBloc: executionBloc,
         preRunValidationCubit: validationCubit,
-        runJobPanelCubit: runJob,
+        runJobViewCubit: runJob,
       );
 
       final button = tester.widget<IconButton>(find.byType(IconButton));
@@ -108,7 +108,7 @@ void main() {
         fileManagementBloc: fileBloc,
         programRunBloc: executionBloc,
         preRunValidationCubit: validationCubit,
-        runJobPanelCubit: runJob,
+        runJobViewCubit: runJob,
       );
 
       final button = tester.widget<IconButton>(find.byType(IconButton));
@@ -135,7 +135,7 @@ void main() {
         fileManagementBloc: fileBloc,
         programRunBloc: executionBloc,
         preRunValidationCubit: validationCubit,
-        runJobPanelCubit: runJob,
+        runJobViewCubit: runJob,
       );
 
       final button = tester.widget<IconButton>(find.byType(IconButton));
@@ -171,7 +171,7 @@ void main() {
             fileManagementBloc: fileBloc,
             programRunBloc: executionBloc,
             preRunValidationCubit: validationCubit,
-            runJobPanelCubit: runJob,
+            runJobViewCubit: runJob,
           );
 
           final button = tester.widget<IconButton>(find.byType(IconButton));
@@ -197,7 +197,7 @@ void main() {
         fileManagementBloc: fileBloc,
         programRunBloc: executionBloc,
         preRunValidationCubit: validationCubit,
-        runJobPanelCubit: runJob,
+        runJobViewCubit: runJob,
       );
 
       final button = tester.widget<IconButton>(find.byType(IconButton));
@@ -224,7 +224,7 @@ void main() {
         fileManagementBloc: fileBloc,
         programRunBloc: executionBloc,
         preRunValidationCubit: validationCubit,
-        runJobPanelCubit: runJob,
+        runJobViewCubit: runJob,
       );
 
       final button = tester.widget<IconButton>(find.byType(IconButton));

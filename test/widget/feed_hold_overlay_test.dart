@@ -22,8 +22,8 @@ class MockSystemLifecycleCubit extends MockCubit<SystemLifecycleState>
 class MockPreRunValidationCubit extends MockCubit<PreRunValidationState>
     implements PreRunValidationCubit {}
 
-class MockRunJobPanelCubit extends MockCubit<RunJobViewState>
-    implements RunJobPanelCubit {}
+class MockRunJobViewCubit extends MockCubit<RunJobViewState>
+    implements RunJobViewCubit {}
 
 final _wbTheme = WorkbenchTheme.fromVscodeColorMap(
   const VscodeColorMap(name: 'Test', baseType: 'vs-dark', colors: {}),
@@ -37,7 +37,7 @@ void main() {
     late MockFileManagementBloc mockFileBloc;
     late MockSystemLifecycleCubit mockLifecycleCubit;
     late MockPreRunValidationCubit mockValidationCubit;
-    late MockRunJobPanelCubit mockRunJobCubit;
+    late MockRunJobViewCubit mockRunJobCubit;
 
     final testFile = GCodeFile(filename: 'test.nc', content: 'G0 X0\n');
 
@@ -46,7 +46,7 @@ void main() {
       mockFileBloc = MockFileManagementBloc();
       mockLifecycleCubit = MockSystemLifecycleCubit();
       mockValidationCubit = MockPreRunValidationCubit();
-      mockRunJobCubit = MockRunJobPanelCubit();
+      mockRunJobCubit = MockRunJobViewCubit();
       // A start is available: the machine can run a program, no jog moves.
       whenListen(
         mockRunJobCubit,
@@ -75,7 +75,7 @@ void main() {
             BlocProvider<PreRunValidationCubit>.value(
               value: mockValidationCubit,
             ),
-            BlocProvider<RunJobPanelCubit>.value(value: mockRunJobCubit),
+            BlocProvider<RunJobViewCubit>.value(value: mockRunJobCubit),
           ],
           child: const Scaffold(body: FeedHoldOverlay()),
         ),

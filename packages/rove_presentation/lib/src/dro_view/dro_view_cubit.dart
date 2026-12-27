@@ -14,6 +14,7 @@ import 'dro_view_state.dart';
 /// Fixes the reactivity bug where fixture-label changes did not
 /// rebuild the WCS label — the old widget read FixtureTableCubit
 /// imperatively via `context.read` instead of reactively.
+// ignore: prefer_file_naming_conventions
 class DROViewCubit extends Cubit<DROViewState> {
   final MachineCoordinatesCubit _coordinatesCubit;
   final MachinePerformanceCubit _performanceCubit;

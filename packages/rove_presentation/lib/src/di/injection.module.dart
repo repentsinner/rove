@@ -65,8 +65,8 @@ class RovePresentationPackageModule extends _i526.MicroPackageModule {
         gh<_i727.FixtureTableCubit>(),
       ),
     );
-    gh.lazySingleton<_i232.RunJobPanelCubit>(
-      () => presentationModule.runJobPanelCubit(
+    gh.lazySingleton<_i232.RunJobViewCubit>(
+      () => presentationModule.runJobViewCubit(
         gh<_i727.FileManagementBloc>(),
         gh<_i727.ProgramRunBloc>(),
         gh<_i727.SystemLifecycleCubit>(),

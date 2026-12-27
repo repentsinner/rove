@@ -20,8 +20,10 @@ class MachinePerformanceCubit extends Cubit<MachinePerformanceState>
     with LinkKeyed<MachinePerformanceState> {
   final MachineMessageDistributor _messageDistributor;
 
+  final ConnectionStateProvider _link;
+
   @override
-  final ConnectionStateProvider link;
+  ConnectionStateProvider get link => _link;
 
   StreamSubscription<SpindleUpdate>? _spindleSubscription;
   StreamSubscription<FeedUpdate>? _feedSubscription;
@@ -31,8 +33,11 @@ class MachinePerformanceCubit extends Cubit<MachinePerformanceState>
   StreamSubscription<int?>? _interpreterReadLineSubscription;
   StreamSubscription<FirmwareWelcomeUpdate>? _restartSubscription;
 
-  MachinePerformanceCubit(this._messageDistributor, {required this.link})
-    : super(const MachinePerformanceInitial()) {
+  MachinePerformanceCubit(
+    this._messageDistributor, {
+    required ConnectionStateProvider link,
+  }) : _link = link,
+       super(const MachinePerformanceInitial()) {
     followLink();
     _initializePerformanceStreams();
   }

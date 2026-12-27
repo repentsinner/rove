@@ -23,15 +23,20 @@ class MachineConfigurationCubit extends Cubit<MachineConfigurationState>
     with LinkKeyed<MachineConfigurationState> {
   final MachineMessageDistributor _messageDistributor;
 
+  final ConnectionStateProvider _link;
+
   @override
-  final ConnectionStateProvider link;
+  ConnectionStateProvider get link => _link;
 
   StreamSubscription<ConfigurationUpdate>? _configurationSubscription;
   StreamSubscription<ConfigurationSettingUpdate>?
   _configurationSettingSubscription;
 
-  MachineConfigurationCubit(this._messageDistributor, {required this.link})
-    : super(const MachineConfigurationInitial()) {
+  MachineConfigurationCubit(
+    this._messageDistributor, {
+    required ConnectionStateProvider link,
+  }) : _link = link,
+       super(const MachineConfigurationInitial()) {
     followLink();
     _initializeConfigurationStreams();
   }
@@ -174,6 +179,7 @@ class MachineConfigurationCubit extends Cubit<MachineConfigurationState>
   }
 
   /// Get current configuration or null if not available
+  // ignore: prefer_void_public_cubit_methods
   MachineConfiguration? get currentConfiguration {
     final currentState = state;
     return switch (currentState) {

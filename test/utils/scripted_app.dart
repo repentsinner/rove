@@ -498,7 +498,7 @@ void startAsTheShellDoes(GetIt getIt) {
     () => getIt<SettingsManagementCubit>(),
     () => getIt<GuidanceCubit>(),
     () => getIt<PreRunValidationCubit>(),
-    () => getIt<RunJobPanelCubit>(),
+    () => getIt<RunJobViewCubit>(),
     () => getIt<StatusBarViewCubit>(),
     () => getIt<DROViewCubit>(),
     () => getIt<HomingBloc>(),
