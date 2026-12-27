@@ -186,6 +186,7 @@ dev_dependencies:
   dart_code_linter: ^4.4.1
   dependency_validator: ^5.1.1
   material_symbols_icons: ^4.2960.0
+  bloc_tools: 0.1.0-dev.28
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

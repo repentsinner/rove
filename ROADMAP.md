@@ -103,20 +103,6 @@ over budget while it loads. Select a program that assumes inches on a
 controller in G20: the toolpath and the run time estimate update without
 a stall.
 
-## Bloc lint §road:bloc-lint-gate
-
-Spec: §spec:code-quality-static-analysis.
-
-### Bloc lint in CI §road:bloc-lint
-
-Run `bloc_lint` with its recommended rules in `tools/ci/lint.sh`.
-Confirm first that the pinned release supports the repository's SDK,
-and how it runs: its documentation runs it as `bloc lint .`, apart
-from `dart analyze`. §spec:code-quality-static-analysis. Closes section.
-
-**Verify:** Run `tools/ci/lint.sh`: it passes. Add a public method to a
-bloc on a scratch branch: `bloc_lint` fails.
-
 ## Validation report as functions §road:validation-report-functions
 
 Spec: §spec:layered-design, §spec:pre-run-validation.
