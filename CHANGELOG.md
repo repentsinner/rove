@@ -1,3 +1,10 @@
+## [0.32.3](https://github.com/repentsinner/rove/compare/v0.32.2...v0.32.3) (2026-12-27)
+
+
+### Bug Fixes
+
+* **domain:** check an arc that ends at its start's angle as a full circle ([a290fd0](https://github.com/repentsinner/rove/commit/a290fd078d425064dfd4ad6ab324b2d184f1e1f5))
+
 ## [0.32.2](https://github.com/repentsinner/rove/compare/v0.32.1...v0.32.2) (2026-12-27)
 
 
