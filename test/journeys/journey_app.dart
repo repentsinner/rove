@@ -313,12 +313,15 @@ class JourneyApp {
     'the Run Job panel to offer Start',
   );
 
-  /// The operator starts the selected program, and the step waits until
-  /// the controller runs it. A machine a restart left unhomed where a
-  /// machine would not be ([JourneyTarget.homingLostToRestart]) is homed
-  /// again first, where it stood.
+  /// The operator starts the selected program once the panel offers Start,
+  /// and the step waits until the controller runs it. A program shows as
+  /// selected while it is still being parsed, and Start is refused until
+  /// then. A machine a restart left unhomed where a machine would not be
+  /// ([JourneyTarget.homingLostToRestart]) is homed again first, where it
+  /// stood.
   Future<void> startProgram() async {
     if (target.homingLostToRestart) await _homeWhereItStood();
+    await awaitStartOffered();
     execution.add(const ProgramRunStartRequested());
     await waitFor(
       (app) => app.execution.state is ProgramRunning,

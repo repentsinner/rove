@@ -58,6 +58,7 @@ void main() {
     app.scene.registerBackend(backend);
     await app.connect();
     await app.selectProgram(SimPrograms.stackedPauses);
+    await app.awaitStartOffered();
     // The first pause comes before any motion, so the run may pause
     // before it reads as running.
     app.execution.add(const ProgramRunStartRequested());
