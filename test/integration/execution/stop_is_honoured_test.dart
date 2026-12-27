@@ -32,9 +32,9 @@ void main() {
       ) {
         run
           ..connect()
-          ..request(const ProgramExecutionStartRequested())
+          ..request(const ProgramRunStartRequested())
           ..report(_executing);
-        expect(run.state, isA<ProgramExecutionRunning>());
+        expect(run.state, isA<ProgramRunning>());
         run.sent.clear();
         body(run);
       });
@@ -44,44 +44,44 @@ void main() {
   testRun('a second Stop while the first is in flight sends nothing', (run) {
     // Both arrive before the first stop settles.
     run.stack.bloc
-      ..add(const ProgramExecutionStopRequested())
-      ..add(const ProgramExecutionStopRequested());
+      ..add(const ProgramRunStopRequested())
+      ..add(const ProgramRunStopRequested());
     run.elapse(Duration.zero);
 
     expect(run.sent.whereType<SoftResetCommand>(), hasLength(1));
-    expect(run.state, isA<ProgramExecutionStopping>());
+    expect(run.state, isA<ProgramRunStopping>());
     expect(run.hasTask(UserTaskIds.programExecutionInvalidState), isFalse);
 
     run.report(const ActivityIdle());
 
-    expect(run.ended, isA<ProgramExecutionStopped>());
+    expect(run.ended, isA<ProgramRunStopped>());
   });
 
   testRun('a Resume while a stop is in flight sends no cycle start', (run) {
     run
-      ..request(const ProgramExecutionPauseRequested())
+      ..request(const ProgramRunPauseRequested())
       ..report(_holding);
-    expect(run.state, isA<ProgramExecutionPaused>());
+    expect(run.state, isA<ProgramRunPaused>());
     run.sent.clear();
 
     run.stack.bloc
-      ..add(const ProgramExecutionStopRequested())
-      ..add(const ProgramExecutionResumeRequested());
+      ..add(const ProgramRunStopRequested())
+      ..add(const ProgramRunResumeRequested());
     run.elapse(Duration.zero);
 
     expect(run.sent, isNot(contains(const CycleStartCommand())));
     expect(run.sent, contains(const SoftResetCommand()));
-    expect(run.state, isA<ProgramExecutionStopping>());
+    expect(run.state, isA<ProgramRunStopping>());
   });
 
   testRun('the controller showing rest settles the stop', (run) {
     run
-      ..request(const ProgramExecutionStopRequested())
+      ..request(const ProgramRunStopRequested())
       ..report(const ActivityIdle())
       ..report(_executing);
     run.sent.clear();
 
-    run.request(const ProgramExecutionStopRequested());
+    run.request(const ProgramRunStopRequested());
 
     expect(run.sent, contains(const SoftResetCommand()));
   });
@@ -89,45 +89,37 @@ void main() {
   testRun('a stop the controller never shows lapses, and Stop goes again', (
     run,
   ) {
-    run.request(const ProgramExecutionStopRequested());
+    run.request(const ProgramRunStopRequested());
     run.sent.clear();
 
     run.elapse(_pastTheStopWindow);
-    run.request(const ProgramExecutionStopRequested());
+    run.request(const ProgramRunStopRequested());
 
     expect(run.sent, contains(const SoftResetCommand()));
   });
 
   testRun('a lapsed stop refuses Resume and says it is not confirmed', (run) {
     run
-      ..request(const ProgramExecutionPauseRequested())
+      ..request(const ProgramRunPauseRequested())
       ..report(_holding)
-      ..request(const ProgramExecutionStopRequested())
+      ..request(const ProgramRunStopRequested())
       ..elapse(_pastTheStopWindow);
     expect(
       run.ended,
-      isA<ProgramExecutionStopped>().having(
-        (s) => s.confirmed,
-        'confirmed',
-        isFalse,
-      ),
+      isA<ProgramRunStopped>().having((s) => s.confirmed, 'confirmed', isFalse),
     );
     expect(run.hasTask(UserTaskIds.programExecutionStopUnconfirmed), isTrue);
     run.sent.clear();
 
     // A completed hold now may be the stop the controller missed.
-    run.request(const ProgramExecutionResumeRequested());
+    run.request(const ProgramRunResumeRequested());
     expect(run.sent, isNot(contains(const CycleStartCommand())));
 
     run.report(const ActivityIdle());
 
     expect(
       run.ended,
-      isA<ProgramExecutionStopped>().having(
-        (s) => s.confirmed,
-        'confirmed',
-        isTrue,
-      ),
+      isA<ProgramRunStopped>().having((s) => s.confirmed, 'confirmed', isTrue),
     );
     expect(run.hasTask(UserTaskIds.programExecutionStopUnconfirmed), isFalse);
   });

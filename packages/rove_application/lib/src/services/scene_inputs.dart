@@ -2,7 +2,7 @@ import 'package:gcode_core/gcode_core.dart';
 import 'package:rove_domain/rove_domain.dart';
 import 'package:vector_math/vector_math_64.dart' as vm;
 
-import '../blocs/program_execution/execution_cursor.dart';
+import '../blocs/program_run/execution_cursor.dart';
 import 'spindle_arc_motion.dart';
 
 /// A typed change to what the scene shows, produced by one input source.

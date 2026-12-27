@@ -25,9 +25,8 @@ class MockMessageDistributor extends Mock implements MessageDistributor {}
 class MockCommunicationRepository extends Mock
     implements CommunicationRepository {}
 
-class MockProgramExecutionBloc
-    extends MockBloc<ProgramExecutionEvent, ProgramExecutionState>
-    implements ProgramExecutionBloc {}
+class MockProgramRunBloc extends MockBloc<ProgramRunEvent, ProgramRunState>
+    implements ProgramRunBloc {}
 
 const _entry = ProgramDirectoryEntry(path: 'rove/job.ngc', size: 12);
 
@@ -62,7 +61,7 @@ FileManagementBloc _buildBloc({
   MessageDistributor? messageDistributor,
   ConnectionStateProvider? link,
   CommunicationRepository? communicationRepository,
-  ProgramExecutionBloc? programExecution,
+  ProgramRunBloc? programExecution,
 }) {
   return FileManagementBloc(
     programDirectorySource: source,
@@ -1229,24 +1228,24 @@ void main() {
         });
 
         group('while a run holds its program', () {
-          late MockProgramExecutionBloc execution;
-          late StreamController<ProgramExecutionState> runs;
-          final paused = ProgramExecutionPaused(
+          late MockProgramRunBloc execution;
+          late StreamController<ProgramRunState> runs;
+          final paused = ProgramRunPaused(
             programFile: otherFile,
             totalCommands: 1,
             commandsSent: 0,
             commandsAcknowledged: 0,
             startTime: DateTime(2026),
           );
-          final stopped = ProgramExecutionStopped(
+          final stopped = ProgramRunStopped(
             programFile: otherFile,
             elapsedTime: const Duration(seconds: 3),
             lineReached: 1,
           );
 
           setUp(() {
-            execution = MockProgramExecutionBloc();
-            runs = StreamController<ProgramExecutionState>.broadcast();
+            execution = MockProgramRunBloc();
+            runs = StreamController<ProgramRunState>.broadcast();
             when(() => execution.state).thenReturn(paused);
             when(() => execution.stream).thenAnswer((_) => runs.stream);
           });

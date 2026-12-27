@@ -9,24 +9,19 @@ import 'package:grblhal_protocol/grblhal_protocol.dart'
     show GrblMessageParser, GrblRealtimeReportParser;
 import 'package:mocktail/mocktail.dart';
 import 'package:rove_application/rove_application.dart';
+import 'package:rove_backend_grblhal/src/grblhal_backend_parser.dart';
 import 'package:rove_domain/rove_domain.dart';
 import 'package:rove_infrastructure/rove_infrastructure.dart';
 import 'package:rove_infrastructure/src/backends/session_message_plane.dart';
 import 'package:rove_infrastructure/src/backends/session_optional_members.dart';
 import 'package:rove_infrastructure/src/backends/session_protocol_service.dart';
-import 'package:rove_infrastructure/testing.dart';
-import 'package:rove_backend_grblhal/src/character_counting_streaming_service.dart';
-import 'package:rove_backend_grblhal/src/grbl_message_plane.dart';
-import 'package:rove_backend_grblhal/src/grbl_origin_router.dart';
-import 'package:rove_backend_grblhal/src/grbl_protocol_service.dart';
-import 'package:rove_backend_grblhal/src/grblhal_backend_parser.dart';
 import 'package:rove_infrastructure/src/services/websocket_transport_service.dart';
+import 'package:rove_infrastructure/testing.dart';
 import 'package:test/test.dart';
 
 import '../utils/empty_alarm_error_metadata.dart';
 import '../utils/session_trace.dart';
 import 'controller_test_fixture.dart';
-import '../utils/test_backends.dart';
 
 /// Records the planner size the runner gave the feed, then delegates.
 class _RecordingStreamingFactory implements CommandStreamingServiceFactory {

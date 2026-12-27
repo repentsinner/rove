@@ -14,7 +14,7 @@ import '../helpers/pump_helpers.dart';
 void main() {
   group('FeedHoldOverlay validation gate (§spec:program-execution)', () {
     late MockFileManagementBloc fileBloc;
-    late MockProgramExecutionBloc executionBloc;
+    late MockProgramRunBloc executionBloc;
     late MockPreRunValidationCubit validationCubit;
     late MockRunJobPanelCubit runJob;
 
@@ -43,7 +43,7 @@ void main() {
 
     setUp(() {
       fileBloc = MockFileManagementBloc();
-      executionBloc = MockProgramExecutionBloc();
+      executionBloc = MockProgramRunBloc();
       validationCubit = MockPreRunValidationCubit();
       runJob = MockRunJobPanelCubit();
       when(() => runJob.stream).thenAnswer((_) => const Stream.empty());
@@ -55,7 +55,7 @@ void main() {
         ),
       );
       when(() => fileBloc.stream).thenAnswer((_) => const Stream.empty());
-      when(() => executionBloc.state).thenReturn(const ProgramExecutionIdle());
+      when(() => executionBloc.state).thenReturn(const ProgramRunIdle());
       when(() => executionBloc.stream).thenAnswer((_) => const Stream.empty());
       when(
         () => validationCubit.stream,
@@ -79,7 +79,7 @@ void main() {
         tester,
         const FeedHoldOverlay(),
         fileManagementBloc: fileBloc,
-        programExecutionBloc: executionBloc,
+        programRunBloc: executionBloc,
         preRunValidationCubit: validationCubit,
         runJobPanelCubit: runJob,
       );
@@ -106,7 +106,7 @@ void main() {
         tester,
         const FeedHoldOverlay(),
         fileManagementBloc: fileBloc,
-        programExecutionBloc: executionBloc,
+        programRunBloc: executionBloc,
         preRunValidationCubit: validationCubit,
         runJobPanelCubit: runJob,
       );
@@ -133,7 +133,7 @@ void main() {
         tester,
         const FeedHoldOverlay(),
         fileManagementBloc: fileBloc,
-        programExecutionBloc: executionBloc,
+        programRunBloc: executionBloc,
         preRunValidationCubit: validationCubit,
         runJobPanelCubit: runJob,
       );
@@ -169,7 +169,7 @@ void main() {
             tester,
             const FeedHoldOverlay(),
             fileManagementBloc: fileBloc,
-            programExecutionBloc: executionBloc,
+            programRunBloc: executionBloc,
             preRunValidationCubit: validationCubit,
             runJobPanelCubit: runJob,
           );
@@ -195,7 +195,7 @@ void main() {
         tester,
         const FeedHoldOverlay(),
         fileManagementBloc: fileBloc,
-        programExecutionBloc: executionBloc,
+        programRunBloc: executionBloc,
         preRunValidationCubit: validationCubit,
         runJobPanelCubit: runJob,
       );
@@ -222,7 +222,7 @@ void main() {
         tester,
         const FeedHoldOverlay(),
         fileManagementBloc: fileBloc,
-        programExecutionBloc: executionBloc,
+        programRunBloc: executionBloc,
         preRunValidationCubit: validationCubit,
         runJobPanelCubit: runJob,
       );
@@ -245,7 +245,7 @@ void main() {
       when(() => fileBloc.stream).thenAnswer((_) => const Stream.empty());
 
       final startTime = DateTime(2026);
-      final running = ProgramExecutionRunning(
+      final running = ProgramRunning(
         programFile: file,
         totalCommands: 10,
         commandsSent: 1,
@@ -253,7 +253,7 @@ void main() {
         startTime: startTime,
         lastUpdate: startTime,
       );
-      final executionBloc = MockProgramExecutionBloc();
+      final executionBloc = MockProgramRunBloc();
       when(() => executionBloc.state).thenReturn(running);
       when(() => executionBloc.stream).thenAnswer((_) => const Stream.empty());
 
@@ -270,7 +270,7 @@ void main() {
         const FeedHoldOverlay(),
         lifecycleCubit: lifecycle,
         fileManagementBloc: fileBloc,
-        programExecutionBloc: executionBloc,
+        programRunBloc: executionBloc,
       );
       expect(
         tester.widget<IconButton>(find.byType(IconButton)).tooltip,

@@ -1,21 +1,5 @@
 # Development Roadmap
 
-## Execution control surface §road:execution-control-surface
-
-Spec: §spec:program-execution, §spec:linuxcnc-program-execution.
-
-### Rename ProgramExecutionState → interpreter state §road:rename-program-execution-state
-
-`ProgramExecutionState`/`ProgramExecutionBloc` names read like "the
-machine is executing/moving," but they are the program-streaming and
-interpreter lifecycle — the conflation that caused motion controls to be
-wrongly bound to them. Rename the type/bloc (and the residual
-`executionState` field on `GCodeOverlayViewState`) to an
-interpreter/program-state vocabulary distinct from the motion executor
-(`ActivityState`). Mechanical, cross-cutting rename across
-`rove_application`, `rove_ui`, and tests — no behavior change.
-§spec:program-execution.
-
 ## Defects the simulators exposed §road:simulator-exposed-defects
 
 Spec: §spec:simulator-journeys, §spec:grblhal-message-routing,
@@ -157,12 +141,12 @@ Spec: §spec:program-execution, §spec:controller-interpreter-validation.
 "Override — run despite errors" lets an operator start a job past blocking
 pre-run validation findings, but it clears only the validation term of the
 start gate (`PreRunValidationGate.startBlocked` in
-`ProgramExecutionBloc._onStartRequested`). When validation fails because the
+`ProgramRunBloc._onStartRequested`). When validation fails because the
 controller interpreter aborts on a fault — a tool absent from the tool table,
 a move outside the work envelope — the program-execution FSM latches in a
 terminal non-Idle state (the LinuxCNC interpreter-abort-reported-as-complete
-behavior), so the earlier guard `state is! ProgramExecutionIdle && state is!
-ProgramExecutionInitial` rejects cycle-start with "Cannot perform start
+behavior), so the earlier guard `state is! ProgramRunIdle && state is!
+ProgramRunInitial` rejects cycle-start with "Cannot perform start
 program in current execution state." The operator checks the override,
 presses Start, and gets an opaque invalid-state error instead of a running
 job — the affordance fails exactly when it is offered.
@@ -437,7 +421,7 @@ Spec: §spec:single-block-step.
 Add the StepHold state and its transitions to the execution state
 machine, and a step mode to the sender-paced runner that withholds each
 next line until the one it dispatched has executed and the machine is
-idle (`program_execution_state.dart`, `program_execution_bloc.dart`,
+idle (`program_run_state.dart`, `program_run_bloc.dart`,
 `sender_paced_program_runner.dart`). StepHold is exempt from the rule
 that ends a run on an idle report. §spec:single-block-step.
 
@@ -780,7 +764,7 @@ the orchestrator advances. `rove_application`. Depends on
 `ToolChangeOrchestrator` use case that streams motion phases through
 the existing command streaming service, emits/clears per-phase
 UserTasks, advances `currentPhaseIndex`, and reports completion back
-to `ProgramExecutionBloc` which issues `CycleStartCommand` to resume
+to `ProgramRunBloc` which issues `CycleStartCommand` to resume
 program streaming. `rove_application`. Depends on
 §road:program-execution-workflow-state.
 

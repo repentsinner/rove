@@ -31,9 +31,8 @@ class MockFileManagementBloc
     extends MockBloc<FileManagementEvent, FileManagementState>
     implements FileManagementBloc {}
 
-class MockProgramExecutionBloc
-    extends MockBloc<ProgramExecutionEvent, ProgramExecutionState>
-    implements ProgramExecutionBloc {}
+class MockProgramRunBloc extends MockBloc<ProgramRunEvent, ProgramRunState>
+    implements ProgramRunBloc {}
 
 class MockMachineCoordinatesCubit extends MockCubit<MachineCoordinatesState>
     implements MachineCoordinatesCubit {}

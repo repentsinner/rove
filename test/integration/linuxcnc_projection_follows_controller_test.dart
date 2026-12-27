@@ -9,12 +9,11 @@ import 'package:linuxcnc_protocol/testing.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:rove_application/rove_application.dart';
 import 'package:rove_application/testing.dart';
-import 'package:rove_domain/rove_domain.dart';
-import 'package:rove_infrastructure/src/backends/session_message_plane.dart';
-import 'package:rove_backend_grblhal/src/grbl_message_plane.dart';
 import 'package:rove_backend_grblhal/src/character_counting_streaming_service.dart';
 import 'package:rove_backend_grblhal/src/grbl_origin_router.dart';
 import 'package:rove_backend_linuxcnc/src/linuxcnc_backend_parser.dart';
+import 'package:rove_domain/rove_domain.dart';
+import 'package:rove_infrastructure/src/backends/session_message_plane.dart';
 
 import '../utils/real_run_stack.dart';
 import '../utils/test_backends.dart';
@@ -226,8 +225,8 @@ void main() {
       );
 
       final state = stack.bloc.state;
-      expect(state, isA<ProgramExecutionRunning>());
-      final running = state as ProgramExecutionRunning;
+      expect(state, isA<ProgramRunning>());
+      final running = state as ProgramRunning;
       expect(running.programFile.filename, 'other.ngc');
       expect(running.programFile.content, isEmpty);
       // The cursor is the controller's line, not a line of panel.ngc.
@@ -240,13 +239,13 @@ void main() {
         LinuxCncScenarios.running()..stat.file = '/home/cnc/nc_files/other.ngc',
       );
 
-      expect(stack.bloc.state, isA<ProgramExecutionRunning>());
+      expect(stack.bloc.state, isA<ProgramRunning>());
 
       await report(
         LinuxCncScenarios.idle()..stat.file = '/home/cnc/nc_files/other.ngc',
       );
 
-      expect(stack.bloc.state, isA<ProgramExecutionIdle>());
+      expect(stack.bloc.state, isA<ProgramRunIdle>());
       expect(_outcome(stack).summary, startsWith('Completed'));
     });
 
@@ -271,14 +270,14 @@ void main() {
       // program is fetched.
       await connect();
       await report(LinuxCncScenarios.running()..stat.file = openPath);
-      final shownFirst = stack.bloc.state as ProgramExecutionRunning;
+      final shownFirst = stack.bloc.state as ProgramRunning;
       expect(shownFirst.programLines, isEmpty);
 
       final program = fetched();
       stack.selection = program;
       await report(LinuxCncScenarios.running()..stat.file = openPath);
 
-      final running = stack.bloc.state as ProgramExecutionRunning;
+      final running = stack.bloc.state as ProgramRunning;
       expect(running.programFile, same(program));
       expect(running.programLines, _program.split('\n'));
       expect(running.totalCommands, greaterThan(0));
@@ -289,13 +288,13 @@ void main() {
     test('takes the program while the run is held', () async {
       await connect();
       await report(held());
-      expect(stack.bloc.state, isA<ProgramExecutionPaused>());
+      expect(stack.bloc.state, isA<ProgramRunPaused>());
 
       final program = fetched();
       stack.selection = program;
       await report(held());
 
-      final paused = stack.bloc.state as ProgramExecutionPaused;
+      final paused = stack.bloc.state as ProgramRunPaused;
       expect(paused.programFile, same(program));
       expect(paused.programLines, _program.split('\n'));
     });
@@ -317,7 +316,7 @@ void main() {
       stack.selection = fetched();
       await report(LinuxCncScenarios.idle()..stat.file = openPath);
 
-      expect(stack.bloc.state, isA<ProgramExecutionIdle>());
+      expect(stack.bloc.state, isA<ProgramRunIdle>());
       expect(_outcome(stack).summary, startsWith('Failed'));
     });
 
@@ -325,16 +324,13 @@ void main() {
       await connect();
       stack.selection = fetched();
       await report(LinuxCncScenarios.running()..stat.file = openPath);
-      expect(
-        (stack.bloc.state as ProgramExecutionRunning).programLines,
-        isNotEmpty,
-      );
+      expect((stack.bloc.state as ProgramRunning).programLines, isNotEmpty);
 
       // The operator picks another program while this one runs.
       stack.selection = stack.file;
       await report(LinuxCncScenarios.running()..stat.file = openPath);
 
-      final running = stack.bloc.state as ProgramExecutionRunning;
+      final running = stack.bloc.state as ProgramRunning;
       expect(running.programFile.filename, 'other.ngc');
       expect(running.programLines, isEmpty);
     });
@@ -346,11 +342,11 @@ void main() {
     test('ends the run it paced, and stands behind no MDI motion', () async {
       await connect();
       await report(LinuxCncScenarios.running());
-      expect(stack.bloc.state, isA<ProgramExecutionRunning>());
+      expect(stack.bloc.state, isA<ProgramRunning>());
 
       await report(_mdiDwellWithNoProgram());
 
-      expect(stack.bloc.state, isNot(isA<ProgramExecutionRunning>()));
+      expect(stack.bloc.state, isNot(isA<ProgramRunning>()));
       expect(_outcome(stack).summary, startsWith('Stopped'));
     });
   });
@@ -396,7 +392,7 @@ void main() {
           ..stat.motionLine = lastLine
           ..stat.readLine = lastLine,
       );
-      expect(stack.bloc.state, isA<ProgramExecutionRunning>());
+      expect(stack.bloc.state, isA<ProgramRunning>());
 
       // At Idle LinuxCNC reports motion_line and read_line 0, and keeps the
       // program open.
@@ -405,7 +401,7 @@ void main() {
           ..stat.file = LinuxCncScenarios.running().stat.file,
       );
 
-      expect(stack.bloc.state, isA<ProgramExecutionIdle>());
+      expect(stack.bloc.state, isA<ProgramRunIdle>());
       expect(_outcome(stack).summary, startsWith('Completed'));
     });
 
@@ -454,7 +450,7 @@ void main() {
         systemLifecycleCubit: stack.lifecycle,
         machineConfigCubit: configuration,
         machineCoordinatesCubit: stack.coordinates,
-        programExecutionBloc: stack.bloc,
+        programRunBloc: stack.bloc,
         envelopeChecker: EnvelopeViolationChecker(),
         userTasksRepository: stack.tasks,
         factCache: factCache,

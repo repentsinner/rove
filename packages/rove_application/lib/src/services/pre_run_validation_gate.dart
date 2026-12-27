@@ -45,7 +45,7 @@ bool _startsMatch(StartPosition? computed, StartPosition? current) =>
 /// Neutral publication point for the latest pre-run validation verdict.
 ///
 /// [PreRunValidationCubit] owns the verdict and publishes each state here;
-/// [ProgramExecutionBloc] reads it at cycle-start to enforce the start gate
+/// [ProgramRunBloc] reads it at cycle-start to enforce the start gate
 /// (§spec:program-execution). This breaks the construction cycle — the
 /// cubit depends on the bloc, so the bloc cannot depend on the cubit —
 /// without the bloc re-deriving the predicate (§spec:system-lifecycle

@@ -20,7 +20,7 @@ class _MockMachineConfigurationCubit extends Mock
 class _MockMachineCoordinatesCubit extends Mock
     implements MachineCoordinatesCubit {}
 
-class _MockProgramExecutionBloc extends Mock implements ProgramExecutionBloc {}
+class _MockProgramRunBloc extends Mock implements ProgramRunBloc {}
 
 class _MockRouteManagementCubit extends Mock implements RouteManagementCubit {}
 
@@ -207,7 +207,7 @@ final class _Consumers {
       () => _coordinates.state,
     ).thenReturn(const MachineCoordinatesInitial());
     when(() => _execution.stream).thenAnswer((_) => const Stream.empty());
-    when(() => _execution.state).thenReturn(const ProgramExecutionInitial());
+    when(() => _execution.state).thenReturn(const ProgramRunInitial());
     when(() => _routes.stream).thenAnswer((_) => const Stream.empty());
     when(() => _routes.state).thenReturn(const RouteManagementInitial());
     when(() => _routes.currentRoutes).thenReturn(const {});
@@ -220,7 +220,7 @@ final class _Consumers {
       systemLifecycleCubit: _lifecycle,
       machineConfigCubit: _config,
       machineCoordinatesCubit: _coordinates,
-      programExecutionBloc: _execution,
+      programRunBloc: _execution,
       envelopeChecker: EnvelopeViolationChecker(),
       factCache: _factCache,
     );
@@ -244,7 +244,7 @@ final class _Consumers {
   final _lifecycle = _MockSystemLifecycleCubit();
   final _config = _MockMachineConfigurationCubit();
   final _coordinates = _MockMachineCoordinatesCubit();
-  final _execution = _MockProgramExecutionBloc();
+  final _execution = _MockProgramRunBloc();
   final _routes = _MockRouteManagementCubit();
   final _factCache = _MockControllerFactCache();
   final _factChanges = StreamController<void>.broadcast(sync: true);

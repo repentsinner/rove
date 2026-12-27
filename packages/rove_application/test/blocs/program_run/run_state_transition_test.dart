@@ -28,23 +28,22 @@ ProgramRunPlan _plan(GCodeFile program) => ProgramRunPlan(
   reportedLines: const ReportedLines.ofFile(),
 );
 
-ProgramExecutionRunning _running({bool streamingComplete = false}) =>
-    ProgramExecutionRunning(
-      programFile: _shown,
-      totalCommands: 3,
-      commandsSent: 2,
-      commandsAcknowledged: 1,
-      startTime: _began,
-      lastUpdate: _began,
-      streamingErrors: const [_error],
-      currentLineIndex: 1,
-      programLines: _lines,
-      streamingComplete: streamingComplete,
-      commandToMotionIndex: _motions,
-      totalMotionCommands: 2,
-    );
+ProgramRunning _running({bool streamingComplete = false}) => ProgramRunning(
+  programFile: _shown,
+  totalCommands: 3,
+  commandsSent: 2,
+  commandsAcknowledged: 1,
+  startTime: _began,
+  lastUpdate: _began,
+  streamingErrors: const [_error],
+  currentLineIndex: 1,
+  programLines: _lines,
+  streamingComplete: streamingComplete,
+  commandToMotionIndex: _motions,
+  totalMotionCommands: 2,
+);
 
-final _paused = ProgramExecutionPaused(
+final _paused = ProgramRunPaused(
   programFile: _shown,
   totalCommands: 3,
   commandsSent: 2,
@@ -57,7 +56,7 @@ final _paused = ProgramExecutionPaused(
   totalMotionCommands: 2,
 );
 
-final _toolChange = ProgramExecutionToolChange(
+final _toolChange = ProgramRunToolChange(
   programFile: _shown,
   totalCommands: 3,
   commandsSent: 2,
@@ -70,7 +69,7 @@ final _toolChange = ProgramExecutionToolChange(
   totalMotionCommands: 2,
 );
 
-final _aborting = ProgramExecutionAborting(
+final _aborting = ProgramRunAborting(
   programFile: _shown,
   startTime: _began,
   currentLineIndex: 1,
@@ -83,28 +82,25 @@ final _aborting = ProgramExecutionAborting(
 );
 
 /// One state of each shape.
-final Map<String, ProgramExecutionState> _states = {
-  'initial': const ProgramExecutionInitial(),
-  'idle': const ProgramExecutionIdle(),
-  'starting': ProgramExecutionStarting(programFile: _shown, startTime: _began),
+final Map<String, ProgramRunState> _states = {
+  'initial': const ProgramRunInitial(),
+  'idle': const ProgramRunIdle(),
+  'starting': ProgramRunStarting(programFile: _shown, startTime: _began),
   'running': _running(),
   'paused': _paused,
   'toolChange': _toolChange,
   'aborting': _aborting,
-  'stopping': ProgramExecutionStopping(programFile: _shown, stopTime: _began),
-  'stopped': ProgramExecutionStopped(
-    programFile: _shown,
-    elapsedTime: _elapsed,
-  ),
-  'completed': ProgramExecutionCompleted(
+  'stopping': ProgramRunStopping(programFile: _shown, stopTime: _began),
+  'stopped': ProgramRunStopped(programFile: _shown, elapsedTime: _elapsed),
+  'completed': ProgramRunCompleted(
     programFile: _shown,
     totalCommands: 3,
     startTime: _began,
     completionTime: _now,
     executionDuration: _elapsed,
   ),
-  'error': ProgramExecutionError(programFile: _shown, startTime: _began),
-  'interrupted': ProgramExecutionInterrupted(
+  'error': ProgramRunError(programFile: _shown, startTime: _began),
+  'interrupted': ProgramRunInterrupted(
     programFile: _shown,
     elapsedTime: _elapsed,
   ),
@@ -128,20 +124,20 @@ const Map<String, RunStatus> _statuses = {
   'startRefused': RunStartRefused('refused'),
 };
 
-String _nameOf(ProgramExecutionState state) => switch (state) {
-  ProgramExecutionInitial() => 'initial',
-  ProgramExecutionIdle() => 'idle',
-  ProgramExecutionStarting() => 'starting',
-  ProgramExecutionRunning(:final streamingComplete) =>
+String _nameOf(ProgramRunState state) => switch (state) {
+  ProgramRunInitial() => 'initial',
+  ProgramRunIdle() => 'idle',
+  ProgramRunStarting() => 'starting',
+  ProgramRunning(:final streamingComplete) =>
     streamingComplete ? 'finishing' : 'running',
-  ProgramExecutionPaused() => 'paused',
-  ProgramExecutionToolChange() => 'toolChange',
-  ProgramExecutionAborting() => 'aborting',
-  ProgramExecutionStopping() => 'stopping',
-  ProgramExecutionStopped() => 'stopped',
-  ProgramExecutionCompleted() => 'completed',
-  ProgramExecutionError() => 'error',
-  ProgramExecutionInterrupted() => 'interrupted',
+  ProgramRunPaused() => 'paused',
+  ProgramRunToolChange() => 'toolChange',
+  ProgramRunAborting() => 'aborting',
+  ProgramRunStopping() => 'stopping',
+  ProgramRunStopped() => 'stopped',
+  ProgramRunCompleted() => 'completed',
+  ProgramRunError() => 'error',
+  ProgramRunInterrupted() => 'interrupted',
 };
 
 /// A status that ends a run no state shows any more.
@@ -233,7 +229,7 @@ const Map<String, String> _noRun = {
 };
 
 RunStateTransition _follow(
-  ProgramExecutionState state,
+  ProgramRunState state,
   RunStatus status, {
   GCodeFile? started,
   GCodeFile? runner,
@@ -282,7 +278,7 @@ void main() {
             runner: _shown,
           ).states) {
             expect(
-              ProgramExecutionBloc.isValidTransition(current, next),
+              ProgramRunBloc.isValidTransition(current, next),
               isTrue,
               reason: '${_nameOf(current)} to ${_nameOf(next)}',
             );
@@ -303,7 +299,7 @@ void main() {
       );
 
       expect(transition.states, [
-        ProgramExecutionRunning(
+        ProgramRunning(
           programFile: _shown,
           totalCommands: 3,
           commandsSent: 0,
@@ -312,7 +308,7 @@ void main() {
           lastUpdate: _began,
         ),
       ]);
-      final shown = transition.states.single as ProgramExecutionRunning;
+      final shown = transition.states.single as ProgramRunning;
       expect(shown.programLines, _lines);
       expect(shown.commandToMotionIndex, _motions);
       expect(shown.totalMotionCommands, 2);
@@ -334,17 +330,14 @@ void main() {
 
     test('takes the runner plan with no start, and none without one', () {
       final taken = _follow(
-        const ProgramExecutionIdle(),
+        const ProgramRunIdle(),
         const RunRunning(),
         runner: _shown,
       );
 
+      expect((taken.states.single as ProgramRunning).programFile, same(_shown));
       expect(
-        (taken.states.single as ProgramExecutionRunning).programFile,
-        same(_shown),
-      );
-      expect(
-        _follow(const ProgramExecutionIdle(), const RunRunning()).states,
+        _follow(const ProgramRunIdle(), const RunRunning()).states,
         isEmpty,
       );
     });
@@ -352,7 +345,7 @@ void main() {
     test('waits for a start past the gate to show its own run', () {
       expect(
         _follow(
-          const ProgramExecutionIdle(),
+          const ProgramRunIdle(),
           const RunRunning(),
           runner: _shown,
           startPending: true,
@@ -364,13 +357,13 @@ void main() {
     test('starts on the reported line when it was already going', () {
       int? cursor(LineNumberUpdate line, {DateTime? at}) =>
           (_follow(
-                    const ProgramExecutionIdle(),
+                    const ProgramRunIdle(),
                     const RunRunning(),
                     runner: _shown,
                     reportedLine: line,
                     at: at,
                   ).states.single
-                  as ProgramExecutionRunning)
+                  as ProgramRunning)
               .currentLineIndex;
 
       expect(cursor(const LineNumberUpdate(lineNumber: 3)), 2);
@@ -384,11 +377,11 @@ void main() {
     test('began now when no one knows when', () {
       final run =
           _follow(
-                const ProgramExecutionIdle(),
+                const ProgramRunIdle(),
                 const RunRunning(),
                 runner: _shown,
               ).states.single
-              as ProgramExecutionRunning;
+              as ProgramRunning;
 
       expect(run.startTime, _now);
       expect(run.lastUpdate, _now);
@@ -399,7 +392,7 @@ void main() {
     test('keeps its progress through a pause and a resume', () {
       final paused =
           _follow(_running(), const RunPaused()).states.single
-              as ProgramExecutionPaused;
+              as ProgramRunPaused;
 
       expect(paused, _paused);
       expect(
@@ -408,7 +401,7 @@ void main() {
           _follow(
             paused,
             const RunRunning(),
-          ).states.cast<ProgramExecutionRunning>().single.streamingErrors,
+          ).states.cast<ProgramRunning>().single.streamingErrors,
         ),
       );
       expect(
@@ -424,10 +417,10 @@ void main() {
     test('takes the program its runner now holds, and keeps its place', () {
       final running =
           _follow(_running(), const RunRunning(), runner: _other).states.single
-              as ProgramExecutionRunning;
+              as ProgramRunning;
       final paused =
           _follow(_paused, const RunPaused(), runner: _other).states.single
-              as ProgramExecutionPaused;
+              as ProgramRunPaused;
 
       expect(running.programFile, same(_other));
       expect(running.startTime, _began);
@@ -464,7 +457,7 @@ void main() {
     test('completes over the time since it began', () {
       expect(
         _follow(_running(), const RunCompleted()).states.single,
-        ProgramExecutionCompleted(
+        ProgramRunCompleted(
           programFile: _shown,
           totalCommands: 3,
           streamingErrors: const [_error],
@@ -477,8 +470,8 @@ void main() {
 
     test('stops from outside where it had reached', () {
       expect(_follow(_running(), const RunStopped()).states, [
-        ProgramExecutionStopping(programFile: _shown, stopTime: _now),
-        ProgramExecutionStopped(
+        ProgramRunStopping(programFile: _shown, stopTime: _now),
+        ProgramRunStopped(
           programFile: _shown,
           elapsedTime: _elapsed,
           lineReached: 1,
@@ -496,7 +489,7 @@ void main() {
                   controllerMessage: 'fault',
                 ),
               ).states.single
-              as ProgramExecutionAborting;
+              as ProgramRunAborting;
 
       expect(aborting, _aborting);
       expect(aborting.programLines, _lines);
@@ -505,7 +498,7 @@ void main() {
     });
 
     test('counts an abort among its errors, at rest or after the drain', () {
-      final ended = ProgramExecutionError(
+      final ended = ProgramRunError(
         programFile: _shown,
         lineReached: 1,
         errorCount: 2,
@@ -517,12 +510,12 @@ void main() {
     });
 
     test('names the halt that aborted it', () {
-      ProgramExecutionState abortedBy(MachineHalt halt) =>
+      ProgramRunState abortedBy(MachineHalt halt) =>
           _follow(_running(), RunAborted(haltedBy: halt)).states.single;
 
       expect(
         abortedBy(MachineHalt.eStop),
-        ProgramExecutionError(
+        ProgramRunError(
           programFile: _shown,
           eStopped: true,
           lineReached: 1,
@@ -532,7 +525,7 @@ void main() {
       );
       expect(
         abortedBy(MachineHalt.machineOff),
-        ProgramExecutionError(
+        ProgramRunError(
           programFile: _shown,
           machineOff: true,
           lineReached: 1,
@@ -543,16 +536,16 @@ void main() {
     });
 
     test('names the halt that failed it', () {
-      ProgramExecutionError failedBy(MachineHalt halt, {int? alarmCode}) =>
+      ProgramRunError failedBy(MachineHalt halt, {int? alarmCode}) =>
           _follow(
                 _running(),
                 RunFailed(halt, alarmCode: alarmCode),
               ).states.single
-              as ProgramExecutionError;
+              as ProgramRunError;
 
       expect(
         failedBy(MachineHalt.alarm, alarmCode: 9),
-        ProgramExecutionError(
+        ProgramRunError(
           programFile: _shown,
           alarmCode: 9,
           lineReached: 1,

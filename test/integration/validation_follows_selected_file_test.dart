@@ -6,8 +6,8 @@ import 'package:gcode_core/gcode_core.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:rove_application/rove_application.dart';
 import 'package:rove_application/testing.dart';
-import 'package:rove_domain/rove_domain.dart';
 import 'package:rove_backend_grblhal/src/grbl_origin_router.dart';
+import 'package:rove_domain/rove_domain.dart';
 import 'package:rove_infrastructure/src/repositories/file_repository_impl.dart';
 import 'package:rove_infrastructure/src/repositories/gcode_processor_repository_impl.dart';
 import 'package:rove_infrastructure/src/repositories/user_tasks_repository_impl.dart';
@@ -123,7 +123,7 @@ void main() {
   late UserTasksRepositoryImpl tasks;
   late MachineConfigurationCubit configuration;
   late PreRunValidationGate gate;
-  late ProgramExecutionBloc bloc;
+  late ProgramRunBloc bloc;
   late PreRunValidationCubit validation;
   late _RecordingRunner runner;
   late MockMachineCoordinatesCubit coordinates;
@@ -204,7 +204,7 @@ void main() {
     when(() => coordinates.stream).thenAnswer((_) => const Stream.empty());
 
     gate = PreRunValidationGate();
-    bloc = ProgramExecutionBloc(
+    bloc = ProgramRunBloc(
       programExecutionUseCase: ProgramExecutionUseCase(
         communicationRepository: communication,
         fileRepository: files,
@@ -230,7 +230,7 @@ void main() {
       systemLifecycleCubit: lifecycle,
       machineConfigCubit: configuration,
       machineCoordinatesCubit: coordinates,
-      programExecutionBloc: bloc,
+      programRunBloc: bloc,
       envelopeChecker: EnvelopeViolationChecker(),
       userTasksRepository: tasks,
       preRunValidationGate: gate,
@@ -261,7 +261,7 @@ void main() {
   /// null when the start was refused.
   Future<GCodeFile?> start() async {
     final before = runner.started.length;
-    bloc.add(const ProgramExecutionStartRequested());
+    bloc.add(const ProgramRunStartRequested());
     await pumpEventQueue();
     return runner.started.length > before ? runner.started.last : null;
   }
@@ -408,7 +408,7 @@ void main() {
     addTearDown(hints.close);
     final overlay = GCodeOverlayViewCubit(
       fileManagementBloc: fileBloc,
-      programExecutionBloc: bloc,
+      programRunBloc: bloc,
       inlayHintSettingsCubit: hints,
     );
     addTearDown(overlay.close);
@@ -421,11 +421,11 @@ void main() {
     validation.setOverride(true);
     await pumpEventQueue();
     runner.accepts = true;
-    bloc.add(const ProgramExecutionStartRequested());
+    bloc.add(const ProgramRunStartRequested());
     await pumpEventQueue();
 
     final verdict = validation.state as PreRunValidationCompleted;
-    expect(bloc.state, isA<ProgramExecutionRunning>());
+    expect(bloc.state, isA<ProgramRunning>());
     expect(verdict.report.hasBlockingErrors, isTrue);
     // Identity, because the overlay keys its error index by identity: a
     // start path that copied the program would leave the run unmarked.

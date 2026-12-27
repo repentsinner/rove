@@ -13,11 +13,6 @@ import 'package:rove_domain/rove_domain.dart';
 import 'package:rove_rendering/rove_rendering.dart';
 import 'package:rove_rendering/src/thermion/cnc_scene_drawing.dart';
 import 'package:rove_rendering/src/thermion/tool_indicator_material_service.dart';
-import 'package:tech_vis_renderer/tech_vis_renderer.dart';
-import 'package:thermion_flutter/thermion_flutter.dart'
-    show FilamentApp, Geometry, Matrix4, ThermionAsset, ThermionViewer;
-import 'package:tech_vis_thermion/tech_vis_thermion.dart'
-    show GeometryWorker, GroundFillMaterialService;
 import 'package:tech_lines/tech_lines.dart'
     show
         ConsumerStyle,
@@ -26,6 +21,11 @@ import 'package:tech_lines/tech_lines.dart'
         LineStyle,
         PackedLines,
         ScreenLineRenderer;
+import 'package:tech_vis_renderer/tech_vis_renderer.dart';
+import 'package:tech_vis_thermion/tech_vis_thermion.dart'
+    show GeometryWorker, GroundFillMaterialService;
+import 'package:thermion_flutter/thermion_flutter.dart'
+    show FilamentApp, Geometry, Matrix4, ThermionAsset, ThermionViewer;
 import 'package:vector_math/vector_math_64.dart' as vm;
 
 import '../../tools/generate_reference_program.dart' as reference;

@@ -41,7 +41,7 @@ void main() {
   void start(ScriptedRun run) => run
     ..connect()
     ..controllerSends(_idle)
-    ..request(const ProgramExecutionStartRequested());
+    ..request(const ProgramRunStartRequested());
 
   group('a run completes', () {
     test('when its last reply follows the machine coming to rest, on the '
@@ -62,14 +62,14 @@ void main() {
           ..controllerSends(_idle)
           ..controllerSends(_programEnd)
           ..acknowledge();
-        expect(run.state, isA<ProgramExecutionRunning>());
+        expect(run.state, isA<ProgramRunning>());
 
         // The same rest again: no change of activity.
         run.controllerSends(_idle);
-        expect(run.state, isA<ProgramExecutionRunning>());
+        expect(run.state, isA<ProgramRunning>());
 
         run.controllerSends(_idle);
-        expect(run.ended, isA<ProgramExecutionCompleted>());
+        expect(run.ended, isA<ProgramRunCompleted>());
 
         run.elapse(RealRunStack.completionTimeout);
 
@@ -88,11 +88,11 @@ void main() {
           ..acknowledge()
           ..acknowledge()
           ..controllerSends(_idle);
-        expect(run.state, isA<ProgramExecutionRunning>());
+        expect(run.state, isA<ProgramRunning>());
 
         run.controllerSends(_idle);
 
-        expect(run.ended, isA<ProgramExecutionCompleted>());
+        expect(run.ended, isA<ProgramRunCompleted>());
       });
     });
 
@@ -107,7 +107,7 @@ void main() {
           ..acknowledge()
           ..controllerSendsTogether([_ok, _idle, _idle]);
 
-        expect(run.ended, isA<ProgramExecutionCompleted>());
+        expect(run.ended, isA<ProgramRunCompleted>());
       });
     });
 
@@ -118,16 +118,16 @@ void main() {
       ) {
         run
           ..connect()
-          ..request(const ProgramExecutionStartRequested())
+          ..request(const ProgramRunStartRequested())
           ..acknowledge()
           ..acknowledge()
           ..acknowledge()
           ..controllerSends(_idleNoBuffers);
-        expect(run.state, isA<ProgramExecutionRunning>());
+        expect(run.state, isA<ProgramRunning>());
 
         run.controllerSends(_idleNoBuffers);
 
-        expect(run.ended, isA<ProgramExecutionCompleted>());
+        expect(run.ended, isA<ProgramRunCompleted>());
       });
     });
   });
@@ -146,16 +146,16 @@ void main() {
           ..controllerSends(_idle)
           ..controllerSends(_idle)
           ..acknowledge();
-        expect(run.state, isA<ProgramExecutionRunning>());
+        expect(run.state, isA<ProgramRunning>());
 
         run.controllerSends(_moving);
-        expect(run.state, isA<ProgramExecutionRunning>());
+        expect(run.state, isA<ProgramRunning>());
 
         run
           ..controllerSends(_idle)
           ..controllerSends(_idle);
 
-        expect(run.ended, isA<ProgramExecutionCompleted>());
+        expect(run.ended, isA<ProgramRunCompleted>());
       });
     });
 
@@ -172,16 +172,16 @@ void main() {
           ..acknowledge()
           ..acknowledge()
           ..controllerSends(_idleWithMotionPlanned);
-        expect(run.state, isA<ProgramExecutionRunning>());
+        expect(run.state, isA<ProgramRunning>());
 
         run.controllerSends(_moving);
-        expect(run.state, isA<ProgramExecutionRunning>());
+        expect(run.state, isA<ProgramRunning>());
 
         run
           ..controllerSends(_idle)
           ..controllerSends(_idle);
 
-        expect(run.ended, isA<ProgramExecutionCompleted>());
+        expect(run.ended, isA<ProgramRunCompleted>());
       });
     });
 
@@ -191,15 +191,15 @@ void main() {
       ) {
         run
           ..connect()
-          ..request(const ProgramExecutionStartRequested())
+          ..request(const ProgramRunStartRequested())
           ..acknowledge()
           ..acknowledge()
           ..controllerSends(_idleNoBuffers);
-        expect(run.state, isA<ProgramExecutionRunning>());
+        expect(run.state, isA<ProgramRunning>());
 
         run.controllerSends(_moving);
 
-        expect(run.state, isA<ProgramExecutionRunning>());
+        expect(run.state, isA<ProgramRunning>());
       });
     });
 
@@ -212,11 +212,11 @@ void main() {
         run
           ..acknowledge()
           ..controllerSendsTogether([_ok, _idleWithMotionPlanned]);
-        expect(run.state, isA<ProgramExecutionRunning>());
+        expect(run.state, isA<ProgramRunning>());
 
         run.controllerSends(_moving);
 
-        expect(run.state, isA<ProgramExecutionRunning>());
+        expect(run.state, isA<ProgramRunning>());
       });
     });
 
@@ -232,7 +232,7 @@ void main() {
           ..controllerSends(_idleWithMotionPlanned)
           ..controllerSends(_idleWithMotionPlanned);
 
-        expect(run.state, isA<ProgramExecutionRunning>());
+        expect(run.state, isA<ProgramRunning>());
       });
     });
 
@@ -246,11 +246,11 @@ void main() {
           ..acknowledge()
           ..controllerSendsTogether(['error:20'])
           ..controllerSends(_idleWithMotionPlanned);
-        expect(run.ended, isNot(isA<ProgramExecutionCompleted>()));
+        expect(run.ended, isNot(isA<ProgramRunCompleted>()));
 
         run.controllerSends(_moving);
 
-        expect(run.ended, isNot(isA<ProgramExecutionCompleted>()));
+        expect(run.ended, isNot(isA<ProgramRunCompleted>()));
       });
     });
 
@@ -268,7 +268,7 @@ void main() {
           ..controllerSends(_idle)
           ..controllerSends(_idle);
 
-        expect(run.state, isA<ProgramExecutionRunning>());
+        expect(run.state, isA<ProgramRunning>());
       });
     });
 
@@ -289,7 +289,7 @@ void main() {
             ..controllerSends(report)
             ..controllerSends(report);
 
-          expect(run.ended, isNot(isA<ProgramExecutionCompleted>()));
+          expect(run.ended, isNot(isA<ProgramRunCompleted>()));
         });
       });
     }
@@ -307,7 +307,7 @@ void main() {
           ..controllerSends(_alarm)
           ..controllerSends(_alarm);
 
-        expect(run.ended, isA<ProgramExecutionError>());
+        expect(run.ended, isA<ProgramRunError>());
       });
     });
   });
@@ -321,10 +321,10 @@ void main() {
       run
         ..acknowledge()
         ..acknowledge()
-        ..request(const ProgramExecutionPauseRequested())
+        ..request(const ProgramRunPauseRequested())
         ..controllerSends(_idleWithMotionPlanned);
 
-      expect(run.state, isA<ProgramExecutionPaused>());
+      expect(run.state, isA<ProgramRunPaused>());
     });
   });
 }

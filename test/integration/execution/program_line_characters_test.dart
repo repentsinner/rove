@@ -39,9 +39,9 @@ void main() {
       (run) {
         run
           ..connect()
-          ..request(const ProgramExecutionStartRequested())
+          ..request(const ProgramRunStartRequested())
           ..report(_executing);
-        expect(run.state, isA<ProgramExecutionRunning>());
+        expect(run.state, isA<ProgramRunning>());
 
         for (var i = 0; i < 3; i++) {
           run.acknowledge();
@@ -56,7 +56,7 @@ void main() {
           );
           expect(line, isNot(matches(RegExp(r'[!?~]'))));
         }
-        expect(run.ended, isA<ProgramExecutionCompleted>());
+        expect(run.ended, isA<ProgramRunCompleted>());
         expect(run.hasTask(UserTaskIds.programExecutionAborted), isFalse);
       },
     );
@@ -70,16 +70,11 @@ void main() {
       (run) {
         run
           ..connect()
-          ..request(const ProgramExecutionStartRequested());
+          ..request(const ProgramRunStartRequested());
 
         expect(
           run.state,
-          isNot(
-            anyOf(
-              isA<ProgramExecutionStarting>(),
-              isA<ProgramExecutionRunning>(),
-            ),
-          ),
+          isNot(anyOf(isA<ProgramRunStarting>(), isA<ProgramRunning>())),
         );
         expect(run.hasTask(UserTaskIds.programExecutionStartFailed), isTrue);
         expect(run.fedLines, isEmpty);

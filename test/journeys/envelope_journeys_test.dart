@@ -245,9 +245,9 @@ void main() {
 
     expect(app.execution.startRefusal, StartRefusal.validationBlocked);
     final wireMark = app.written.length;
-    final refused = <ProgramExecutionState>[];
+    final refused = <ProgramRunState>[];
     final sub = app.execution.stream.listen(refused.add);
-    app.execution.add(const ProgramExecutionStartRequested());
+    app.execution.add(const ProgramRunStartRequested());
     for (var read = 0; read < _reportsAtRest; read++) {
       final report = await target.oracle.report();
       expect(report.idle, isTrue, reason: 'the start is refused: $report');
@@ -260,14 +260,7 @@ void main() {
     await sub.cancel();
     expect(
       refused,
-      isNot(
-        contains(
-          anyOf(
-            isA<ProgramExecutionStarting>(),
-            isA<ProgramExecutionRunning>(),
-          ),
-        ),
-      ),
+      isNot(contains(anyOf(isA<ProgramRunStarting>(), isA<ProgramRunning>()))),
       reason: 'the start is refused',
     );
     expect(
@@ -298,7 +291,7 @@ void main() {
     expect(verdict, isA<PreRunValidationCompleted>());
     expect(_envelopeLines(app), isEmpty, reason: 'the square fits');
     final deadline = DateTime.now().add(_runTimeout);
-    while (app.runEnd is! ProgramExecutionCompleted) {
+    while (app.runEnd is! ProgramRunCompleted) {
       if (DateTime.now().isAfter(deadline)) {
         fail('The run did not complete. It ended as ${app.runEnd}');
       }

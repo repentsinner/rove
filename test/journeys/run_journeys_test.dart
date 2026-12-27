@@ -129,11 +129,11 @@ void _expectAt(ControllerReport report, ControllerReport expected, String why) {
 }
 
 /// The app's run states from now until the step [during] returns.
-Future<List<ProgramExecutionState>> _runStatesDuring(
+Future<List<ProgramRunState>> _runStatesDuring(
   JourneyApp app,
   Future<void> Function() during,
 ) async {
-  final states = <ProgramExecutionState>[];
+  final states = <ProgramRunState>[];
   final sub = app.execution.stream.listen(states.add);
   try {
     await during();
@@ -178,7 +178,7 @@ void main() {
       case ProgramPacing.sender:
         expect(
           app.runEnd,
-          isA<ProgramExecutionInterrupted>(),
+          isA<ProgramRunInterrupted>(),
           reason: 'the sender that owned the run has no controller to feed',
         );
       case ProgramPacing.controller:
@@ -233,7 +233,7 @@ void main() {
 
     final states = await _runStatesDuring(app, () async {
       // The Resume control dispatches this event (feed_hold_overlay.dart).
-      app.execution.add(const ProgramExecutionResumeRequested());
+      app.execution.add(const ProgramRunResumeRequested());
       await app.waitFor(
         (app) =>
             _activityShown(app) is ActivityIdle &&
@@ -253,11 +253,11 @@ void main() {
       case ProgramPacing.sender:
         expect(
           states,
-          isNot(contains(isA<ProgramExecutionRunning>())),
+          isNot(contains(isA<ProgramRunning>())),
           reason: 'the app claims no run on a link that did not start it',
         );
       case ProgramPacing.controller:
-        expect(app.runEnd, isA<ProgramExecutionCompleted>());
+        expect(app.runEnd, isA<ProgramRunCompleted>());
         _expectAt(rest, start, 'start: $start; at rest: $rest');
     }
   });
@@ -276,7 +276,7 @@ void main() {
 
     final states = await _runStatesDuring(app, () async {
       // The Stop control dispatches this event (run_job.dart).
-      app.execution.add(const ProgramExecutionStopRequested());
+      app.execution.add(const ProgramRunStopRequested());
       await app.waitFor(
         (app) =>
             _activityShown(app) is ActivityIdle &&
@@ -301,11 +301,11 @@ void main() {
       case ProgramPacing.sender:
         expect(
           states,
-          isNot(contains(isA<ProgramExecutionRunning>())),
+          isNot(contains(isA<ProgramRunning>())),
           reason: 'the app claims no run on a link that did not start it',
         );
       case ProgramPacing.controller:
-        expect(app.runEnd, isA<ProgramExecutionStopped>());
+        expect(app.runEnd, isA<ProgramRunStopped>());
     }
   });
 
@@ -346,7 +346,7 @@ void main() {
 
       await app.stopProgram();
 
-      expect(app.runEnd, isA<ProgramExecutionStopped>());
+      expect(app.runEnd, isA<ProgramRunStopped>());
       // grblHAL reports Idle through a dwell, so the machine at rest is no
       // evidence that the stop reached it. The controller shows it took
       // the stop, and only then is its rest read.
@@ -418,7 +418,7 @@ void main() {
       timeout: _runTimeout,
     );
 
-    expect(app.runEnd, isA<ProgramExecutionError>());
+    expect(app.runEnd, isA<ProgramRunError>());
     final rest = await _expectHeldAtRest(target);
     expect(
       rest.machinePosition.first,
@@ -440,13 +440,13 @@ void main() {
         final raised = target.oracle.errors.skip(errorMark);
         expect(
           app.runEnd,
-          isA<ProgramExecutionError>().having(
+          isA<ProgramRunError>().having(
             (ended) => ended.alarmCode,
             'alarmCode',
             isNotNull,
           ),
         );
-        final code = (app.runEnd! as ProgramExecutionError).alarmCode;
+        final code = (app.runEnd! as ProgramRunError).alarmCode;
         expect(raised, contains(startsWith('ALARM:$code')));
         expect(
           app.programLinesAfter(alarmAt!, _probeFault),
@@ -473,7 +473,7 @@ void main() {
       (app) =>
           _activityShown(app) is ActivityIdle &&
           _safetyShown(app) is SafetyOk &&
-          app.execution.state is ProgramExecutionIdle,
+          app.execution.state is ProgramRunIdle,
       'the machine to be idle and unlocked, and the run to settle',
     );
     final cleared = await target.oracle.report();

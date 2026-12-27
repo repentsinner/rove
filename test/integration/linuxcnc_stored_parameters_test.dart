@@ -8,8 +8,8 @@ import 'package:linuxcnc_protocol/testing.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:rove_application/rove_application.dart';
 import 'package:rove_application/src/services/machine_message_distributor.dart';
-import 'package:rove_domain/rove_domain.dart';
 import 'package:rove_backend_linuxcnc/src/linuxcnc_backend_parser.dart';
+import 'package:rove_domain/rove_domain.dart';
 
 import '../utils/scripted_link.dart';
 import '../utils/test_mocks.dart';

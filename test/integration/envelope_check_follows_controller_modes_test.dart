@@ -87,7 +87,7 @@ void main() {
   late GCodeProcessor processor;
   late MockSystemLifecycleCubit lifecycle;
   late MockMachineCoordinatesCubit coordinates;
-  late MockProgramExecutionBloc execution;
+  late MockProgramRunBloc execution;
   late MockMessageDistributor distributor;
   late ControllerFactCache factCache;
   late MachineConfigurationCubit configuration;
@@ -100,10 +100,10 @@ void main() {
   /// The parse of each completed processing, which the scene draws.
   late List<GCodePath> drawn;
 
-  late StreamController<ProgramExecutionState> executionStates;
-  late ProgramExecutionState executionState;
+  late StreamController<ProgramRunState> executionStates;
+  late ProgramRunState executionState;
 
-  Future<void> setExecution(ProgramExecutionState state) async {
+  Future<void> setExecution(ProgramRunState state) async {
     executionState = state;
     executionStates.add(state);
     await pumpEventQueue();
@@ -133,7 +133,7 @@ void main() {
     });
     lifecycle = MockSystemLifecycleCubit();
     coordinates = MockMachineCoordinatesCubit();
-    execution = MockProgramExecutionBloc();
+    execution = MockProgramRunBloc();
     distributor = MockMessageDistributor();
     tasks = UserTasksRepositoryImpl();
     codes = StreamController.broadcast(sync: true);
@@ -152,7 +152,7 @@ void main() {
     );
 
     executionStates = StreamController.broadcast(sync: true);
-    executionState = const ProgramExecutionInitial();
+    executionState = const ProgramRunInitial();
     when(() => execution.stream).thenAnswer((_) => executionStates.stream);
     when(() => execution.state).thenAnswer((_) => executionState);
 
@@ -199,7 +199,7 @@ void main() {
       systemLifecycleCubit: lifecycle,
       machineConfigCubit: configuration,
       machineCoordinatesCubit: coordinates,
-      programExecutionBloc: execution,
+      programRunBloc: execution,
       envelopeChecker: EnvelopeViolationChecker(),
       userTasksRepository: tasks,
       factCache: factCache,
@@ -322,7 +322,7 @@ void main() {
     const words = [-20.0, -20.0];
 
     Future<void> startRun() => setExecution(
-      ProgramExecutionStarting(
+      ProgramRunStarting(
         programFile: processor.currentFile!,
         startTime: DateTime(2026),
       ),
@@ -358,7 +358,7 @@ void main() {
       staleFacts.add(const FactsStaleUpdate(parserState: true));
       await pumpEventQueue();
 
-      await setExecution(const ProgramExecutionIdle());
+      await setExecution(const ProgramRunIdle());
 
       expectResolvedIn(words, .absolute, .millimeters);
       final verdict = cubit.state as PreRunValidationCompleted;

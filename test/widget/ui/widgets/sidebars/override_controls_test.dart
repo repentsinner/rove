@@ -16,9 +16,8 @@ class MockFileManagementBloc
     extends MockBloc<FileManagementEvent, FileManagementState>
     implements FileManagementBloc {}
 
-class MockProgramExecutionBloc
-    extends MockBloc<ProgramExecutionEvent, ProgramExecutionState>
-    implements ProgramExecutionBloc {}
+class MockProgramRunBloc extends MockBloc<ProgramRunEvent, ProgramRunState>
+    implements ProgramRunBloc {}
 
 class MockMachinePerformanceCubit extends MockCubit<MachinePerformanceState>
     implements MachinePerformanceCubit {}
@@ -49,7 +48,7 @@ const _overrides = {
 void main() {
   late MockOverrideService mockOverrideService;
   late MockFileManagementBloc mockFileManagementBloc;
-  late MockProgramExecutionBloc mockProgramExecutionBloc;
+  late MockProgramRunBloc mockProgramRunBloc;
   late MockMachinePerformanceCubit mockPerformanceCubit;
   late MockSystemLifecycleCubit mockLifecycleCubit;
   late MockPreRunValidationCubit mockValidationCubit;
@@ -64,7 +63,7 @@ void main() {
   setUp(() {
     mockOverrideService = MockOverrideService();
     mockFileManagementBloc = MockFileManagementBloc();
-    mockProgramExecutionBloc = MockProgramExecutionBloc();
+    mockProgramRunBloc = MockProgramRunBloc();
     mockPerformanceCubit = MockMachinePerformanceCubit();
     mockLifecycleCubit = MockSystemLifecycleCubit();
     mockValidationCubit = MockPreRunValidationCubit();
@@ -78,9 +77,7 @@ void main() {
       () => mockValidationCubit.stream,
     ).thenAnswer((_) => const Stream.empty());
     when(() => mockFileManagementBloc.state).thenReturn(FileManagementState());
-    when(
-      () => mockProgramExecutionBloc.state,
-    ).thenReturn(const ProgramExecutionInitial());
+    when(() => mockProgramRunBloc.state).thenReturn(const ProgramRunInitial());
     when(
       () => mockPerformanceCubit.state,
     ).thenReturn(const MachinePerformanceInitial());
@@ -129,9 +126,7 @@ void main() {
               BlocProvider<FileManagementBloc>.value(
                 value: mockFileManagementBloc,
               ),
-              BlocProvider<ProgramExecutionBloc>.value(
-                value: mockProgramExecutionBloc,
-              ),
+              BlocProvider<ProgramRunBloc>.value(value: mockProgramRunBloc),
               BlocProvider<MachinePerformanceCubit>.value(
                 value: mockPerformanceCubit,
               ),

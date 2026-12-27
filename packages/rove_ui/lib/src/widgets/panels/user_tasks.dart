@@ -210,15 +210,13 @@ class UserTasks extends StatelessWidget {
     // Constructor assertion guarantees non-null for applicationAction type.
     switch (action.applicationActionId!) {
       case ApplicationActionId.resumeToolChange:
-        context.read<ProgramExecutionBloc>().add(
-          const ProgramExecutionToolChangeConfirmed(),
+        context.read<ProgramRunBloc>().add(
+          const ProgramRunToolChangeConfirmed(),
         );
       case ApplicationActionId.connect:
         _connectToActiveProfile(context);
       case ApplicationActionId.startJob:
-        context.read<ProgramExecutionBloc>().add(
-          const ProgramExecutionStartRequested(),
-        );
+        context.read<ProgramRunBloc>().add(const ProgramRunStartRequested());
       case ApplicationActionId.clearG92Offset:
         _clearG92Offset(context);
       // The power control owns the e-stop reset and power-on sequence, and

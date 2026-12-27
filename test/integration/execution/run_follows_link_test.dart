@@ -28,9 +28,9 @@ void main() {
         ) {
           run
             ..connect()
-            ..request(const ProgramExecutionStartRequested())
+            ..request(const ProgramRunStartRequested())
             ..report(_executing);
-          expect(run.state, isA<ProgramExecutionRunning>());
+          expect(run.state, isA<ProgramRunning>());
           body(run);
         });
       });
@@ -45,7 +45,7 @@ void main() {
       );
       expect(
         run.ended,
-        isA<ProgramExecutionInterrupted>().having(
+        isA<ProgramRunInterrupted>().having(
           (s) => s.programFile,
           'programFile',
           run.stack.file,
@@ -56,27 +56,27 @@ void main() {
     testRun('ends as interrupted on a requested disconnect', (run) {
       run.disconnect();
 
-      expect(run.ended, isA<ProgramExecutionInterrupted>());
+      expect(run.ended, isA<ProgramRunInterrupted>());
     });
 
     testRun('ends as interrupted from a pause', (run) {
       run
-        ..request(const ProgramExecutionPauseRequested())
+        ..request(const ProgramRunPauseRequested())
         ..report(_holding);
-      expect(run.state, isA<ProgramExecutionPaused>());
+      expect(run.state, isA<ProgramRunPaused>());
 
       run.loseLink();
 
-      expect(run.ended, isA<ProgramExecutionInterrupted>());
+      expect(run.ended, isA<ProgramRunInterrupted>());
     });
 
     testRun('ends as interrupted from a tool change', (run) {
       run.report(const ActivityToolChanging());
-      expect(run.state, isA<ProgramExecutionToolChange>());
+      expect(run.state, isA<ProgramRunToolChange>());
 
       run.loseLink();
 
-      expect(run.ended, isA<ProgramExecutionInterrupted>());
+      expect(run.ended, isA<ProgramRunInterrupted>());
     });
 
     testRun('feeds nothing once interrupted', (run) {
@@ -96,7 +96,7 @@ void main() {
 
       run.loseLink();
 
-      expect(run.ended, isA<ProgramExecutionInterrupted>());
+      expect(run.ended, isA<ProgramRunInterrupted>());
       expect(run.hasTask(UserTaskIds.transportStale), isFalse);
     });
 
@@ -105,7 +105,7 @@ void main() {
         ..loseLink()
         ..beginConnecting();
 
-      expect(run.ended, isA<ProgramExecutionInterrupted>());
+      expect(run.ended, isA<ProgramRunInterrupted>());
     });
 
     testRun('a later connection shows what a first connection shows', (run) {
@@ -113,16 +113,16 @@ void main() {
         ..loseLink()
         ..connect();
 
-      expect(run.state, isA<ProgramExecutionInitial>());
+      expect(run.state, isA<ProgramRunInitial>());
     });
 
     testRun('a later connection can start a run', (run) {
       run
         ..loseLink()
         ..connect()
-        ..request(const ProgramExecutionStartRequested());
+        ..request(const ProgramRunStartRequested());
 
-      expect(run.state, isA<ProgramExecutionRunning>());
+      expect(run.state, isA<ProgramRunning>());
     });
 
     // @spec §spec:derived-state — the interrupted outcome is an event the
@@ -131,19 +131,19 @@ void main() {
     testRun('the interrupted outcome goes to the journal, not the run', (run) {
       run.loseLink();
 
-      expect(run.state, isA<ProgramExecutionInitial>());
+      expect(run.state, isA<ProgramRunInitial>());
       expect(run.hasTask(runOutcomeTaskId), isTrue);
     });
 
     testRun('a stopped run clears when the link closes', (run) {
       run
-        ..request(const ProgramExecutionStopRequested())
+        ..request(const ProgramRunStopRequested())
         ..report(const ActivityIdle());
-      expect(run.ended, isA<ProgramExecutionStopped>());
+      expect(run.ended, isA<ProgramRunStopped>());
 
       run.loseLink();
 
-      expect(run.state, isA<ProgramExecutionInitial>());
+      expect(run.state, isA<ProgramRunInitial>());
     });
   });
 
@@ -159,7 +159,7 @@ void main() {
               ..connect()
               ..reportLoadedProgram()
               ..report(_executing);
-            expect(run.state, isA<ProgramExecutionRunning>());
+            expect(run.state, isA<ProgramRunning>());
             body(run);
           },
         );
@@ -169,19 +169,19 @@ void main() {
     testRun('clears when the link drops', (run) {
       run.loseLink();
 
-      expect(run.state, isA<ProgramExecutionInitial>());
+      expect(run.state, isA<ProgramRunInitial>());
     });
 
     testRun('is derived again from the controller on connect', (run) {
       run
         ..loseLink()
         ..connect();
-      expect(run.state, isA<ProgramExecutionInitial>());
+      expect(run.state, isA<ProgramRunInitial>());
 
       run
         ..reportLoadedProgram()
         ..report(_holding);
-      expect(run.state, isA<ProgramExecutionPaused>());
+      expect(run.state, isA<ProgramRunPaused>());
     });
   });
 }

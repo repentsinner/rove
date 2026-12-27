@@ -28,10 +28,10 @@ void main() {
     ) {
       run
         ..connect()
-        ..request(const ProgramExecutionStartRequested())
+        ..request(const ProgramRunStartRequested())
         ..report(_executing);
       final firstBurst = run.fedLines.length;
-      expect(run.state, isA<ProgramExecutionRunning>());
+      expect(run.state, isA<ProgramRunning>());
 
       // The reply frees room for the next line, and the link refuses it.
       run
@@ -40,7 +40,7 @@ void main() {
 
       expect(
         run.ended,
-        isA<ProgramExecutionError>().having(
+        isA<ProgramRunError>().having(
           (error) => error.lineReached,
           'lineReached',
           firstBurst,
@@ -60,7 +60,7 @@ void main() {
       // idle machine does not turn it into an ordinary stop.
       run.report(const ActivityIdle());
 
-      expect(run.ended, isA<ProgramExecutionError>());
+      expect(run.ended, isA<ProgramRunError>());
       expect(run.hasTask(UserTaskIds.programExecutionAborted), isTrue);
     });
   });
@@ -72,7 +72,7 @@ void main() {
     ) {
       run
         ..connect()
-        ..request(const ProgramExecutionStartRequested())
+        ..request(const ProgramRunStartRequested())
         ..report(_executing);
       final firstBurst = run.fedLines.length;
       expect(firstBurst, greaterThan(1));
@@ -85,7 +85,7 @@ void main() {
       expect(run.sent.whereType<SoftResetCommand>(), hasLength(1));
       expect(
         run.ended,
-        isA<ProgramExecutionError>()
+        isA<ProgramRunError>()
             .having((error) => error.lineReached, 'lineReached', 0)
             .having((error) => error.errorCount, 'errorCount', 1),
       );
@@ -100,7 +100,7 @@ void main() {
 
       expect(run.fedLines, hasLength(firstBurst));
       expect(run.sent.whereType<SoftResetCommand>(), hasLength(1));
-      expect(run.ended, isA<ProgramExecutionError>());
+      expect(run.ended, isA<ProgramRunError>());
     });
   });
 }

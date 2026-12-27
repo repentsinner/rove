@@ -29,8 +29,8 @@ void main() {
       ) {
         run
           ..connect()
-          ..request(const ProgramExecutionStartRequested());
-        expect(run.state, isA<ProgramExecutionRunning>());
+          ..request(const ProgramRunStartRequested());
+        expect(run.state, isA<ProgramRunning>());
         body(run);
       });
     });
@@ -85,23 +85,23 @@ void main() {
   ) {
     run
       ..goStale()
-      ..request(const ProgramExecutionPauseRequested());
-    expect(run.state, isA<ProgramExecutionPaused>());
+      ..request(const ProgramRunPauseRequested());
+    expect(run.state, isA<ProgramRunPaused>());
 
     run
       ..report(_holding)
-      ..request(const ProgramExecutionResumeRequested());
-    expect(run.state, isA<ProgramExecutionRunning>());
+      ..request(const ProgramRunResumeRequested());
+    expect(run.state, isA<ProgramRunning>());
 
     expect(feedsOnAcknowledgment(run), isTrue);
   });
 
   testRun('a run that goes stale while paused resumes held', (run) {
     run
-      ..request(const ProgramExecutionPauseRequested())
+      ..request(const ProgramRunPauseRequested())
       ..goStale()
-      ..request(const ProgramExecutionResumeRequested());
-    expect(run.state, isA<ProgramExecutionRunning>());
+      ..request(const ProgramRunResumeRequested());
+    expect(run.state, isA<ProgramRunning>());
 
     expect(feedsOnAcknowledgment(run), isFalse);
 

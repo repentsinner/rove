@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rove_application/rove_application.dart';
-import 'package:rove_domain/rove_domain.dart';
 import 'package:rove_backend_grblhal/src/grbl_protocol_service.dart';
+import 'package:rove_domain/rove_domain.dart';
 
 import '../../utils/real_run_stack.dart';
 
@@ -33,8 +33,7 @@ void main() {
   setUpAll(ScriptedRun.registerFallbacks);
 
   int acknowledged(ScriptedRun run) => switch (run.state) {
-    ProgramExecutionRunning(:final commandsAcknowledged) =>
-      commandsAcknowledged,
+    ProgramRunning(:final commandsAcknowledged) => commandsAcknowledged,
     final other => fail('the run is ${other.runtimeType}'),
   };
 
@@ -56,7 +55,7 @@ void main() {
     expect(queries, greaterThan(0), reason: 'connect-time queries in flight');
 
     run
-      ..request(const ProgramExecutionStartRequested())
+      ..request(const ProgramRunStartRequested())
       ..report(_executing);
     final firstBurst = run.fedLines.length;
     expect(firstBurst, lessThan(_longProgram.split('\n').length));
@@ -85,7 +84,7 @@ void main() {
       'run', (run) {
     run
       ..connect()
-      ..request(const ProgramExecutionStartRequested())
+      ..request(const ProgramRunStartRequested())
       ..report(_executing);
     final firstBurst = run.fedLines.length;
 
@@ -114,7 +113,7 @@ void main() {
     run
       ..connect()
       ..reportBuffer(rxBytesAvailable: _rxCapacity)
-      ..request(const ProgramExecutionStartRequested())
+      ..request(const ProgramRunStartRequested())
       ..report(_executing);
     final firstBurst = run.fedLines.length;
     expect(
@@ -170,7 +169,7 @@ void main() {
       run
         ..connect()
         ..reportBuffer(rxBytesAvailable: _rxCapacity)
-        ..request(const ProgramExecutionStartRequested())
+        ..request(const ProgramRunStartRequested())
         ..report(_executing);
       expect(run.fedLines, hasLength(1));
 

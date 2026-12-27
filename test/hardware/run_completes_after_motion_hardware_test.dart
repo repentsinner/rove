@@ -161,7 +161,7 @@ void main() {
       if (retry != null && message.content.startsWith('<')) requestStatus();
     });
     final states = live.stack.bloc.stream.listen((state) {
-      if (state is ProgramExecutionCompleted) observation.showComplete();
+      if (state is ProgramRunCompleted) observation.showComplete();
     });
     await live.connect();
     requestStatus();
@@ -172,13 +172,9 @@ void main() {
       for (var run = 1; run <= _runs; run++) {
         await live.awaitReady();
         final thisRun = observation = _RunObservation();
-        live.stack.bloc.add(const ProgramExecutionStartRequested());
+        live.stack.bloc.add(const ProgramRunStartRequested());
         await until(() => live.runEnd != null, _runTimeout, 'run $run to end');
-        expect(
-          live.runEnd,
-          isA<ProgramExecutionCompleted>(),
-          reason: 'run $run',
-        );
+        expect(live.runEnd, isA<ProgramRunCompleted>(), reason: 'run $run');
         await Future<void>.delayed(_afterCompletion);
 
         expect(

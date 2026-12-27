@@ -13,9 +13,8 @@ class MockFileManagementBloc
     extends MockBloc<FileManagementEvent, FileManagementState>
     implements FileManagementBloc {}
 
-class MockProgramExecutionBloc
-    extends MockBloc<ProgramExecutionEvent, ProgramExecutionState>
-    implements ProgramExecutionBloc {}
+class MockProgramRunBloc extends MockBloc<ProgramRunEvent, ProgramRunState>
+    implements ProgramRunBloc {}
 
 class MockInlayHintSettingsCubit extends MockCubit<InlayHintSettings>
     implements InlayHintSettingsCubit {}
@@ -35,17 +34,16 @@ FileManagementState _fileState(GCodeFile file) {
   );
 }
 
-ProgramExecutionRunning _running(GCodeFile file, {int? line}) =>
-    ProgramExecutionRunning(
-      programFile: file,
-      totalCommands: 2,
-      commandsSent: 1,
-      commandsAcknowledged: 0,
-      startTime: DateTime(2026),
-      lastUpdate: DateTime(2026),
-      currentLineIndex: line,
-      programLines: file.content.split('\n'),
-    );
+ProgramRunning _running(GCodeFile file, {int? line}) => ProgramRunning(
+  programFile: file,
+  totalCommands: 2,
+  commandsSent: 1,
+  commandsAcknowledged: 0,
+  startTime: DateTime(2026),
+  lastUpdate: DateTime(2026),
+  currentLineIndex: line,
+  programLines: file.content.split('\n'),
+);
 
 /// A mock source the test drives: `state` follows the last emit.
 class _Source<S> {
@@ -67,18 +65,18 @@ class _Source<S> {
 
 void main() {
   late MockFileManagementBloc fileBloc;
-  late MockProgramExecutionBloc executionBloc;
+  late MockProgramRunBloc executionBloc;
   late MockInlayHintSettingsCubit hintsCubit;
   late _Source<FileManagementState> files;
-  late _Source<ProgramExecutionState> execution;
+  late _Source<ProgramRunState> execution;
   late _Source<InlayHintSettings> hints;
 
   setUp(() {
     fileBloc = MockFileManagementBloc();
-    executionBloc = MockProgramExecutionBloc();
+    executionBloc = MockProgramRunBloc();
     hintsCubit = MockInlayHintSettingsCubit();
     files = _Source(FileManagementState())..stub(fileBloc);
-    execution = _Source<ProgramExecutionState>(const ProgramExecutionIdle())
+    execution = _Source<ProgramRunState>(const ProgramRunIdle())
       ..stub(executionBloc);
     hints = _Source(InlayHintSettings.defaults)..stub(hintsCubit);
   });
@@ -91,7 +89,7 @@ void main() {
 
   GCodeOverlayViewCubit buildCubit() => GCodeOverlayViewCubit(
     fileManagementBloc: fileBloc,
-    programExecutionBloc: executionBloc,
+    programRunBloc: executionBloc,
     inlayHintSettingsCubit: hintsCubit,
   );
 
@@ -210,7 +208,7 @@ void main() {
     test('shows no line once a run has ended', () async {
       final file = _testFile();
       files.current = _fileState(file);
-      execution.current = ProgramExecutionError(
+      execution.current = ProgramRunError(
         programFile: file,
         lineReached: 1,
         startTime: DateTime(2026),

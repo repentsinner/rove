@@ -97,7 +97,7 @@ final _componentName = RegExp(
   caseSensitive: false,
 );
 
-/// A request word as a whole camel-case word: `ProgramExecutionReset`,
+/// A request word as a whole camel-case word: `ProgramRunReset`,
 /// `FileManagementClearSelection`, not `Clearance` or `Cleared`.
 final _requestWord = RegExp(r'(^|[a-z])(Reset|Clear|Acknowledge)(?=[A-Z]|$)');
 

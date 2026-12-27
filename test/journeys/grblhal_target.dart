@@ -5,10 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:grblhal_protocol/grblhal_protocol.dart';
 import 'package:rove_application/rove_application.dart'
     show
-        ProgramExecutionError,
-        ProgramExecutionInterrupted,
-        ProgramExecutionState,
-        ProgramExecutionStopped,
+        ProgramRunError,
+        ProgramRunInterrupted,
+        ProgramRunState,
+        ProgramRunStopped,
         runOutcomeTaskId;
 import 'package:rove_domain/rove_domain.dart'
     show
@@ -208,10 +208,8 @@ class GrblHalTarget implements JourneyTarget, JourneyOperator, JourneyOracle {
   /// controller raises an alarm for the position it lost. A board whose
   /// reset closes the link ends it as interrupted.
   @override
-  bool endedByStopUnderRun(ProgramExecutionState ended) => switch (ended) {
-    ProgramExecutionStopped() ||
-    ProgramExecutionError() ||
-    ProgramExecutionInterrupted() => true,
+  bool endedByStopUnderRun(ProgramRunState ended) => switch (ended) {
+    ProgramRunStopped() || ProgramRunError() || ProgramRunInterrupted() => true,
     _ => false,
   };
 

@@ -439,10 +439,10 @@ void main() {
         // controller's end state, not the state the run started from.
         final live = await connectApp(program: _stateChangingProgram);
         await live.awaitReady();
-        live.stack.bloc.add(const ProgramExecutionStartRequested());
+        live.stack.bloc.add(const ProgramRunStartRequested());
         await until(
           () => switch (live.execution) {
-            ProgramExecutionRunning(:final currentLineIndex?) =>
+            ProgramRunning(:final currentLineIndex?) =>
               currentLineIndex >= _stateChangingDwellLine,
             _ => false,
           },
@@ -457,7 +457,7 @@ void main() {
           await live.repository.sendCommand(command);
         }
         await until(
-          () => live.runEnd is ProgramExecutionCompleted,
+          () => live.runEnd is ProgramRunCompleted,
           _runTimeout,
           'the run to complete; it ended ${live.runEnd.runtimeType}',
         );
@@ -486,7 +486,7 @@ void main() {
           sent[query] = await live.console.sendCommand(query);
         }
         await until(
-          () => live.runEnd is ProgramExecutionCompleted,
+          () => live.runEnd is ProgramRunCompleted,
           _runTimeout,
           'the run to complete; it ended ${live.runEnd.runtimeType}',
         );
@@ -505,7 +505,7 @@ void main() {
           reason: 'console replies: $replies',
         );
         expect(
-          (live.runEnd! as ProgramExecutionCompleted).streamingErrors,
+          (live.runEnd! as ProgramRunCompleted).streamingErrors,
           isEmpty,
           reason: 'the refusal is the console\'s, not the run\'s',
         );
@@ -548,9 +548,9 @@ void main() {
       final before = _Shown.of(live).workPosition;
       final startMark = live.written.length;
       final restartMark = live.restarts;
-      live.stack.bloc.add(const ProgramExecutionStartRequested());
+      live.stack.bloc.add(const ProgramRunStartRequested());
       await until(
-        () => live.runEnd is ProgramExecutionError,
+        () => live.runEnd is ProgramRunError,
         _stateTimeout,
         'the run to end in error; it ended ${live.runEnd.runtimeType}',
       );
@@ -571,10 +571,7 @@ void main() {
         '${live.written.skip(startMark).toList()}, status '
         '${live.lastStatusReport}',
       );
-      expect(
-        (live.runEnd! as ProgramExecutionError).lineReached,
-        _refusedLineIndex,
-      );
+      expect((live.runEnd! as ProgramRunError).lineReached, _refusedLineIndex);
       expect(
         live.written.skip(startMark).where((f) => f == _softResetFrame),
         hasLength(1),

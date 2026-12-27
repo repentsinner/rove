@@ -188,7 +188,7 @@ class RealConnectionStack {
 class MockGCodeProcessingService extends Mock
     implements GCodeProcessingService {}
 
-class MockProgramExecutionBloc extends Mock implements ProgramExecutionBloc {}
+class MockProgramRunBloc extends Mock implements ProgramRunBloc {}
 
 class MockMessageDistributor extends Mock implements MessageDistributor {}
 

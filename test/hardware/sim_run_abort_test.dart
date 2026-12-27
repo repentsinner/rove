@@ -43,13 +43,13 @@ void main() {
     final states = app.recordRun(
       until: (app) =>
           _restLine(abortTask(app)) != null &&
-          app.execution.state is ProgramExecutionIdle,
+          app.execution.state is ProgramRunIdle,
     );
     await app.startProgram();
 
     final seen = await states;
-    expect(seen, contains(isA<ProgramExecutionError>()));
-    expect(seen, isNot(contains(isA<ProgramExecutionCompleted>())));
+    expect(seen, contains(isA<ProgramRunError>()));
+    expect(seen, isNot(contains(isA<ProgramRunCompleted>())));
     final task = abortTask(app)!;
     expect(task.title, 'Program Aborted');
     expect(
@@ -62,6 +62,6 @@ void main() {
     // The run is over, and stays over while the controller goes on
     // reporting the program it has open.
     await Future<void>.delayed(_afterTheRun);
-    expect(app.execution.state, isA<ProgramExecutionIdle>());
+    expect(app.execution.state, isA<ProgramRunIdle>());
   });
 }

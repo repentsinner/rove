@@ -3,12 +3,12 @@ import 'dart:async';
 import 'package:grblhal_protocol/grblhal_protocol.dart' as grbl;
 import 'package:mocktail/mocktail.dart';
 import 'package:rove_application/testing.dart';
-import 'package:rove_domain/rove_domain.dart';
-import 'package:test/test.dart';
 import 'package:rove_backend_grblhal/src/grblhal_initialization.dart';
+import 'package:rove_backend_grblhal/src/grblhal_initialization_tasks.dart';
 import 'package:rove_backend_grblhal/src/grblhal_initializer.dart';
 import 'package:rove_backend_linuxcnc/src/linuxcnc_initializer.dart';
-import 'package:rove_backend_grblhal/src/grblhal_initialization_tasks.dart';
+import 'package:rove_domain/rove_domain.dart';
+import 'package:test/test.dart';
 
 class MockCommunicationRepository extends Mock
     implements CommunicationRepository {}

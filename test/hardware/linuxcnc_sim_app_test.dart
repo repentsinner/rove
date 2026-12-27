@@ -71,7 +71,7 @@ void main() {
 
     final cursor = await app.sample(
       (app) => app.scene.toolpathProgress.cursor,
-      until: (app) => app.execution.state is! ProgramExecutionRunning,
+      until: (app) => app.execution.state is! ProgramRunning,
     );
     final along = {
       for (final c in cursor.nonNulls)
@@ -96,7 +96,7 @@ void main() {
 
     final cursor = await app.sample(
       (app) => app.scene.toolpathProgress.cursor,
-      until: (app) => app.execution.state is! ProgramExecutionRunning,
+      until: (app) => app.execution.state is! ProgramRunning,
     );
     final along = {
       for (final c in cursor.nonNulls)
@@ -150,15 +150,15 @@ void main() {
     await Future<void>.delayed(_intoTheRun);
 
     final states = app.recordRun(
-      until: (app) => app.execution.state is! ProgramExecutionRunning,
+      until: (app) => app.execution.state is! ProgramRunning,
     );
     await target.session.sendCommand('machine_off');
 
-    expect(await states, isNot(contains(isA<ProgramExecutionCompleted>())));
+    expect(await states, isNot(contains(isA<ProgramRunCompleted>())));
     expect(
       await states,
       contains(
-        isA<ProgramExecutionError>()
+        isA<ProgramRunError>()
             .having((s) => s.machineOff, 'machineOff', isTrue)
             .having((s) => s.eStopped, 'eStopped', isFalse),
       ),

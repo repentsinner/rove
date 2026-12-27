@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:cnc_machine_domain/backend_seam.dart';
 import 'package:cnc_machine_domain/cnc_machine_domain.dart' hide Result;
+import 'package:cnc_machine_domain/cnc_machine_domain.dart';
 import 'package:cnc_machine_domain/testing.dart';
 import 'package:gcode_core/gcode_core.dart' show Axis, FeedRate;
 import 'package:grblhal_protocol/grblhal_protocol.dart'
@@ -17,7 +18,6 @@ import 'package:grblhal_protocol/grblhal_protocol.dart'
         GrblRealtimeReportParser,
         ParsedPosition,
         StatusUpdateResult;
-import 'package:cnc_machine_domain/cnc_machine_domain.dart';
 import 'package:rove_backend_grblhal/src/grblhal_backend_parser.dart';
 import 'package:rove_backend_grblhal/src/grblhal_command_translator.dart';
 import 'package:test/test.dart';

@@ -48,24 +48,24 @@ abstract class PresentationModule {
   @lazySingleton
   GCodeOverlayViewCubit gCodeOverlayViewCubit(
     FileManagementBloc fileManagementBloc,
-    ProgramExecutionBloc programExecutionBloc,
+    ProgramRunBloc programRunBloc,
     InlayHintSettingsCubit inlayHintSettingsCubit,
   ) => GCodeOverlayViewCubit(
     fileManagementBloc: fileManagementBloc,
-    programExecutionBloc: programExecutionBloc,
+    programRunBloc: programRunBloc,
     inlayHintSettingsCubit: inlayHintSettingsCubit,
   );
 
   @lazySingleton
   RunJobPanelCubit runJobPanelCubit(
     FileManagementBloc fileManagementBloc,
-    ProgramExecutionBloc programExecutionBloc,
+    ProgramRunBloc programRunBloc,
     SystemLifecycleCubit systemLifecycleCubit,
     MachineConfigurationCubit machineConfigurationCubit,
     SceneManager sceneManager,
   ) => RunJobPanelCubit(
     fileManagementBloc: fileManagementBloc,
-    programExecutionBloc: programExecutionBloc,
+    programRunBloc: programRunBloc,
     systemLifecycleCubit: systemLifecycleCubit,
     machineConfigurationCubit: machineConfigurationCubit,
     sceneManager: sceneManager,

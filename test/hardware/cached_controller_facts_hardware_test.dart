@@ -6,7 +6,6 @@ library;
 import 'dart:async';
 import 'dart:io';
 
-import 'package:gcode_core/gcode_core.dart' show Point;
 import 'package:grblhal_protocol/grblhal_protocol.dart'
     as grbl
     show MachineStatus;
@@ -19,24 +18,18 @@ import 'package:grblhal_protocol/grblhal_protocol.dart'
 import 'package:logging/logging.dart';
 import 'package:rove_application/rove_application.dart';
 import 'package:rove_application/testing.dart';
+import 'package:rove_backend_grblhal/src/grblhal_initialization.dart';
+import 'package:rove_backend_grblhal/src/grblhal_initializer.dart';
 import 'package:rove_domain/rove_domain.dart';
 import 'package:rove_infrastructure/rove_infrastructure.dart';
 import 'package:rove_infrastructure/src/backends/session_message_parser.dart';
 import 'package:rove_infrastructure/src/backends/session_message_plane.dart';
 import 'package:rove_infrastructure/src/backends/session_optional_members.dart';
-import 'package:rove_backend_grblhal/src/grbl_message_plane.dart';
-import 'package:rove_backend_grblhal/src/grbl_origin_router.dart';
-import 'package:rove_backend_grblhal/src/grblhal_alarm_error_metadata_repository.dart';
-import 'package:rove_backend_grblhal/src/grblhal_backend_parser.dart';
-import 'package:rove_backend_grblhal/src/grblhal_initializer.dart';
-import 'package:rove_backend_linuxcnc/src/linuxcnc_backend_parser.dart';
 import 'package:rove_infrastructure/src/repositories/settings_repository_impl.dart';
 import 'package:rove_infrastructure/src/repositories/user_tasks_repository_impl.dart';
 import 'package:test/test.dart';
-import 'package:rove_backend_grblhal/src/grblhal_initialization.dart';
 
 import '../utils/real_run_stack.dart';
-import '../utils/test_backends.dart';
 import '../utils/test_mocks.dart';
 import 'controller_test_fixture.dart';
 
@@ -215,7 +208,7 @@ class _LiveRun {
 
   SystemLifecycle get lifecycle => stack.lifecycle.state.lifecycle;
 
-  ProgramExecutionState get execution => stack.bloc.state;
+  ProgramRunState get execution => stack.bloc.state;
 
   bool get reportedConnectionLost => connectionTasks.any(
     (task) => task.id == UserTaskIds.communicationDisconnected,
@@ -243,13 +236,10 @@ class _LiveRun {
       _operationalTimeout,
       'the machine to be ready to run a program',
     );
-    stack.bloc.add(const ProgramExecutionStartRequested());
+    stack.bloc.add(const ProgramRunStartRequested());
     await _until(
       () => switch (execution) {
-        ProgramExecutionRunning(
-          :final commandsAcknowledged,
-          :final currentLineIndex?,
-        ) =>
+        ProgramRunning(:final commandsAcknowledged, :final currentLineIndex?) =>
           commandsAcknowledged >= lines &&
               currentLineIndex >= _firstMoveLineIndex,
         _ => false,

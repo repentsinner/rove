@@ -10,14 +10,12 @@ import 'package:mocktail/mocktail.dart';
 import 'package:rove_application/rove_application.dart';
 import 'package:rove_application/src/services/status_report_watchdog.dart';
 import 'package:rove_application/testing.dart';
-import 'package:rove_domain/rove_domain.dart';
-import 'package:rove_infrastructure/src/backends/session_message_plane.dart';
 import 'package:rove_backend_grblhal/src/character_counting_streaming_service.dart';
-import 'package:rove_backend_grblhal/src/grbl_message_plane.dart';
 import 'package:rove_backend_grblhal/src/grbl_origin_router.dart';
 import 'package:rove_backend_grblhal/src/grbl_protocol_service.dart';
 import 'package:rove_backend_grblhal/src/grblhal_backend_parser.dart';
-import 'package:rove_backend_grblhal/src/outbound_line_record.dart';
+import 'package:rove_domain/rove_domain.dart';
+import 'package:rove_infrastructure/src/backends/session_message_plane.dart';
 import 'package:rove_infrastructure/src/repositories/user_tasks_repository_impl.dart';
 
 import 'test_backends.dart';
@@ -127,7 +125,7 @@ class RealRunStack {
       schedule: (delay, callback) => Timer(delay, callback).cancel,
     );
     coordinates = MachineCoordinatesCubit(distributor, link: connection);
-    bloc = ProgramExecutionBloc(
+    bloc = ProgramRunBloc(
       programExecutionUseCase: ProgramExecutionUseCase(
         communicationRepository: communication,
         fileRepository: files,
@@ -184,7 +182,7 @@ class RealRunStack {
 
   /// The machine position the stack's runs start from.
   late final MachineCoordinatesCubit coordinates;
-  late final ProgramExecutionBloc bloc;
+  late final ProgramRunBloc bloc;
   late final SenderPacedProgramRunner _senderRunner;
   late final _FeedRecorder _feeds;
 
@@ -480,21 +478,21 @@ class ScriptedRun {
     }
   }
 
-  ProgramExecutionState get state => stack.bloc.state;
+  ProgramRunState get state => stack.bloc.state;
 
-  StreamSubscription<ProgramExecutionState>? _endings;
-  ProgramExecutionState? _lastEnded;
+  StreamSubscription<ProgramRunState>? _endings;
+  ProgramRunState? _lastEnded;
 
   /// How the run ended: the state it settled to idle from, or the state
   /// itself while it still holds the run, as an unconfirmed stop does.
-  ProgramExecutionState get ended =>
-      state is ProgramExecutionStopped ? state : _lastEnded ?? state;
+  ProgramRunState get ended =>
+      state is ProgramRunStopped ? state : _lastEnded ?? state;
 
-  static bool _endsRun(ProgramExecutionState state) => switch (state) {
-    ProgramExecutionCompleted() ||
-    ProgramExecutionError() ||
-    ProgramExecutionInterrupted() ||
-    ProgramExecutionStopped(confirmed: true) => true,
+  static bool _endsRun(ProgramRunState state) => switch (state) {
+    ProgramRunCompleted() ||
+    ProgramRunError() ||
+    ProgramRunInterrupted() ||
+    ProgramRunStopped(confirmed: true) => true,
     _ => false,
   };
 
@@ -682,7 +680,7 @@ class ScriptedRun {
   }
 
   /// Sends [event] to the execution bloc and lets it settle.
-  void request(ProgramExecutionEvent event) {
+  void request(ProgramRunEvent event) {
     stack.bloc.add(event);
     _async.flushMicrotasks();
   }

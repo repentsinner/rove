@@ -6,28 +6,20 @@ import 'package:grblhal_protocol/grblhal_protocol.dart'
         GrblRealtimeReportParser,
         GrblStringMessage,
         GrblStringMessageType;
-import 'package:mocktail/mocktail.dart';
 import 'package:rove_application/rove_application.dart';
 import 'package:rove_application/testing.dart';
+import 'package:rove_backend_grblhal/src/grblhal_initializer.dart';
 import 'package:rove_domain/rove_domain.dart';
 import 'package:rove_infrastructure/rove_infrastructure.dart';
 import 'package:rove_infrastructure/src/backends/session_message_parser.dart';
 import 'package:rove_infrastructure/src/backends/session_message_plane.dart';
 import 'package:rove_infrastructure/src/backends/session_optional_members.dart';
-import 'package:rove_backend_grblhal/src/grbl_message_plane.dart';
-import 'package:rove_backend_grblhal/src/grbl_origin_router.dart';
-import 'package:rove_backend_grblhal/src/grblhal_alarm_error_metadata_repository.dart';
-import 'package:rove_backend_grblhal/src/grblhal_backend_parser.dart';
-import 'package:rove_backend_grblhal/src/grblhal_initializer.dart';
-import 'package:rove_backend_linuxcnc/src/linuxcnc_backend_parser.dart';
 import 'package:rove_infrastructure/src/repositories/settings_repository_impl.dart';
 import 'package:rove_infrastructure/src/repositories/user_tasks_repository_impl.dart';
-import 'package:rove_infrastructure/src/services/websocket_transport_service.dart';
 import 'package:test/test.dart';
 
 import '../utils/real_run_stack.dart';
 import '../utils/recording_transport.dart';
-import '../utils/test_backends.dart';
 import '../utils/test_mocks.dart';
 import 'controller_test_fixture.dart';
 
@@ -140,8 +132,8 @@ class LiveApp {
     stack.lifecycle.startInitServiceLifecycle();
   }
 
-  void _recordRunEnd(ProgramExecutionState state) {
-    if (state is ProgramExecutionStarting) runEnd = null;
+  void _recordRunEnd(ProgramRunState state) {
+    if (state is ProgramRunStarting) runEnd = null;
     if (runPhaseOf(state) case RunPhase.ended || RunPhase.interrupted) {
       runEnd = state;
     }
@@ -207,13 +199,13 @@ class LiveApp {
 
   SystemLifecycle get lifecycle => stack.lifecycle.state.lifecycle;
 
-  ProgramExecutionState get execution => stack.bloc.state;
+  ProgramRunState get execution => stack.bloc.state;
 
   /// How the newest run ended, or null while none has. The bloc settles a
   /// run's end state to Idle, or to Initial when the link closed, in the
   /// handler that emits it (§spec:derived-state), so [execution] never
   /// holds it long enough for a test to read.
-  ProgramExecutionState? runEnd;
+  ProgramRunState? runEnd;
 
   bool get reportedConnectionLost => connectionTasks.any(
     (task) => task.id == UserTaskIds.communicationDisconnected,
@@ -278,13 +270,10 @@ class LiveApp {
     Duration timeout = _runningTimeout,
   }) async {
     await awaitReady();
-    stack.bloc.add(const ProgramExecutionStartRequested());
+    stack.bloc.add(const ProgramRunStartRequested());
     await until(
       () => switch (execution) {
-        ProgramExecutionRunning(
-          :final commandsAcknowledged,
-          :final currentLineIndex?,
-        ) =>
+        ProgramRunning(:final commandsAcknowledged, :final currentLineIndex?) =>
           commandsAcknowledged >= lines && currentLineIndex >= firstMoveLine,
         _ => false,
       },

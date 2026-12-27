@@ -34,7 +34,7 @@ abstract interface class JourneyTarget {
 
   /// Whether [ended], how the app ended a run, is this backend's way of
   /// ending a run [JourneyOperator.stopUnderRun] stopped.
-  bool endedByStopUnderRun(ProgramExecutionState ended);
+  bool endedByStopUnderRun(ProgramRunState ended);
 
   /// Whether [frame], one the app wrote on the controller's link, is a
   /// jog: a `$J=` line on grblHAL, the bridge's jog command on LinuxCNC.

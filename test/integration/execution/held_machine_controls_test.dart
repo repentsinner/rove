@@ -27,14 +27,14 @@ void main() {
       ) {
         run
           ..connect()
-          ..request(const ProgramExecutionStartRequested())
+          ..request(const ProgramRunStartRequested())
           ..report(_executing)
-          ..request(const ProgramExecutionPauseRequested())
+          ..request(const ProgramRunPauseRequested())
           ..report(_holding)
           ..disconnect()
           ..connect()
           ..report(_holding);
-        expect(run.state, isA<ProgramExecutionInitial>());
+        expect(run.state, isA<ProgramRunInitial>());
         run.sent.clear();
         body(run);
       });
@@ -42,7 +42,7 @@ void main() {
   }
 
   testHeld('Resume releases the hold', (run) {
-    run.request(const ProgramExecutionResumeRequested());
+    run.request(const ProgramRunResumeRequested());
 
     expect(run.sent, contains(const CycleStartCommand()));
     expect(run.hasTask(UserTaskIds.programExecutionInvalidState), isFalse);
@@ -51,13 +51,13 @@ void main() {
   testHeld('Resume waits while the hold decelerates', (run) {
     run
       ..report(const ActivityHolding(phase: HoldPhase.decelerating))
-      ..request(const ProgramExecutionResumeRequested());
+      ..request(const ProgramRunResumeRequested());
 
     expect(run.sent, isNot(contains(const CycleStartCommand())));
   });
 
   testHeld('Stop resets the controller', (run) {
-    run.request(const ProgramExecutionStopRequested());
+    run.request(const ProgramRunStopRequested());
 
     expect(run.sent, contains(const SoftResetCommand()));
     expect(run.hasTask(UserTaskIds.programExecutionInvalidState), isFalse);
@@ -65,12 +65,12 @@ void main() {
 
   testHeld('neither control feeds a line of the run', (run) {
     run
-      ..request(const ProgramExecutionResumeRequested())
+      ..request(const ProgramRunResumeRequested())
       ..report(_executing)
       ..report(const ActivityIdle());
 
     expect(run.fedLines, isEmpty);
-    expect(run.state, isA<ProgramExecutionInitial>());
+    expect(run.state, isA<ProgramRunInitial>());
   });
 
   test('Resume on an idle machine with no run is refused', () {
@@ -79,7 +79,7 @@ void main() {
     ) {
       run
         ..connect()
-        ..request(const ProgramExecutionResumeRequested());
+        ..request(const ProgramRunResumeRequested());
 
       expect(run.sent, isNot(contains(const CycleStartCommand())));
       expect(run.hasTask(UserTaskIds.programExecutionInvalidState), isTrue);
@@ -92,7 +92,7 @@ void main() {
     ) {
       run
         ..connect()
-        ..request(const ProgramExecutionStopRequested());
+        ..request(const ProgramRunStopRequested());
 
       expect(run.sent, isNot(contains(const SoftResetCommand())));
       expect(run.hasTask(UserTaskIds.programExecutionInvalidState), isTrue);
