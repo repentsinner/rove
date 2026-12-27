@@ -1,11 +1,12 @@
 # Rove
 
-Rove is an operator interface for CNC machines: the screen an operator
-uses to load a program, set up the machine, and run the job. It runs on a
-desktop computer and connects over the network to the machine's
-controller, the computer or board that drives the motors. Rove works with
-two controllers, [grblHAL](https://github.com/grblHAL) and
-[LinuxCNC](https://linuxcnc.org), and shows the same interface for both.
+Rove is a control interface for [grblHAL](https://github.com/grblHAL) and
+[LinuxCNC](https://linuxcnc.org) machines, built to respond at the speed
+of the display in both directions. Hold a jog button and the command goes
+to the controller at once. Rove asks for the machine's state 125 times a
+second and is designed to draw 60 to 120 frames a second, so the screen
+keeps up with the machine while it moves. It runs on a desktop computer
+and connects to the controller over the network.
 
 Rove is in early development and isn't ready for production machines.
 
@@ -23,25 +24,31 @@ within reach.
 
 ## Features
 
-- **3D view.** Rove draws the program's toolpath, the machine's work
-  envelope, and the tool at its reported position.
-- **Manual control.** The operator homes the machine, jogs it by fixed
-  steps or continuously, switches the spindle and coolant, and sets work
-  zero.
-- **Program runs.** The operator starts, pauses, resumes, and stops a
-  program, and adjusts feed, rapid, and spindle rates while it runs. Rove
-  highlights the line the controller reports.
-- **Tool changes.** A program that pauses for a manual tool change shows
-  a task that the operator completes to continue.
-- **Checks before a run.** Rove compares the program with the work
-  envelope and marks the moves that leave it.
-- **Alarms.** Rove shows the errors the controller reports, and guides
-  the operator through clearing a grblHAL alarm.
-- **Console.** The operator sends G-code by hand and reads the
-  controller's replies.
+- **Jogging without a hold delay.** Some control software waits a quarter
+  of a second or more to tell a held jog button from a tap, and only then
+  starts the machine. Rove sends a continuous jog the moment the button
+  goes down and cancels it the moment the button comes up. It doesn't
+  wait for a timer or for the next frame.
+- **Display-rate feedback.** Most control software asks the controller
+  for its position 4 to 10 times a second, so the readout and the tool
+  move in visible steps. Rove asks 125 times a second. It aims to hold the
+  display's full frame rate while a program runs and the operator orbits
+  a toolpath of 120,000 segments.
+- **An interface that stays when the controller changes.** Moving a
+  machine from grblHAL to LinuxCNC usually means learning a new interface
+  as well as a new controller. Rove detects which one it's connected to
+  and shows the same screens and controls for both, so what an operator
+  learned on grblHAL carries over.
+- **A toolpath that shows what the machine will do.** Color shows the
+  feed rate, and opacity shows the spindle speed. During a run, finished
+  moves dim and the moves coming up in the next moments glow.
 
-[ROADMAP.md](ROADMAP.md) lists the work ahead, including tool-length
-probing and support for handheld pendants.
+Rove also covers much of what any sender does: homing, jogging, work
+offsets, a G-code console, starting and pausing programs, feed and spindle
+overrides, manual tool changes, travel-limit checks, and alarm recovery.
+It doesn't yet have probing, tool-length measurement, single-block
+stepping, resuming from a line, macros, or handheld pendant support.
+[ROADMAP.md](ROADMAP.md) lists the work ahead.
 
 ## Controllers
 
