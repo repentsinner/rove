@@ -154,25 +154,28 @@ class MachineCoordinatesSceneContributor
     Point? machinePosition;
     vm.Vector3? workCoordinateOffset;
 
-    if (state case final MachineCoordinatesUpdated coordsUpdated) {
-      final mPos = coordsUpdated.machinePosition;
-      final wPos = coordsUpdated.workPosition;
+    switch (state) {
+      case final MachineCoordinatesUpdated coordsUpdated:
+        final mPos = coordsUpdated.machinePosition;
+        final wPos = coordsUpdated.workPosition;
 
-      if (mPos != null) {
-        machinePosition = Point.xyz(mPos.x, mPos.y, mPos.z);
-      }
+        if (mPos != null) {
+          machinePosition = Point.xyz(mPos.x, mPos.y, mPos.z);
+        }
 
-      // Derive WCO from explicit offsets or by computing MPos - WPos
-      final wco = coordsUpdated.workCoordinateOffsets;
-      if (wco != null) {
-        workCoordinateOffset = vm.Vector3(wco.x, wco.y, wco.z);
-      } else if (mPos != null && wPos != null) {
-        workCoordinateOffset = vm.Vector3(
-          mPos.x - wPos.x,
-          mPos.y - wPos.y,
-          mPos.z - wPos.z,
-        );
-      }
+        // Derive WCO from explicit offsets or by computing MPos - WPos
+        final wco = coordsUpdated.workCoordinateOffsets;
+        if (wco != null) {
+          workCoordinateOffset = vm.Vector3(wco.x, wco.y, wco.z);
+        } else if (mPos != null && wPos != null) {
+          workCoordinateOffset = vm.Vector3(
+            mPos.x - wPos.x,
+            mPos.y - wPos.y,
+            mPos.z - wPos.z,
+          );
+        }
+      case MachineCoordinatesInitial():
+        break;
     }
 
     return MachineCoordinatesPatch(
@@ -372,7 +375,7 @@ class SpindleActivitySceneContributor implements SceneInputContributor {
   SpindleActivity _activity() {
     final projection = switch (_safety.state) {
       MachineSafetyUpdated(:final projection) => projection,
-      _ => null,
+      MachineSafetyInitial() => null,
     };
     if (projection == null) return SpindleActivity.unknown;
     return SpindleActivity(
@@ -387,7 +390,7 @@ class SpindleActivitySceneContributor implements SceneInputContributor {
         )
             when programmedSpindleRpm > 0 =>
           actual / programmedSpindleRpm,
-        _ => 1,
+        MachinePerformanceUpdated() || MachinePerformanceInitial() => 1,
       },
     );
   }
@@ -428,13 +431,15 @@ class CubitSceneSnapshots implements SceneSnapshots {
   @override
   int get feedOverridePercent => switch (_performance.state) {
     MachinePerformanceUpdated(:final overrides?) => overrides.feedOverride,
-    _ => fullOverridePercent,
+    MachinePerformanceUpdated() ||
+    MachinePerformanceInitial() => fullOverridePercent,
   };
 
   @override
   int get rapidOverridePercent => switch (_performance.state) {
     MachinePerformanceUpdated(:final overrides?) => overrides.rapidsOverride,
-    _ => fullOverridePercent,
+    MachinePerformanceUpdated() ||
+    MachinePerformanceInitial() => fullOverridePercent,
   };
 
   @override
@@ -444,7 +449,7 @@ class CubitSceneSnapshots implements SceneSnapshots {
   String? get wcsLabel => switch (_coordinates.state) {
     MachineCoordinatesUpdated(:final workCoordinateSystem) =>
       workCoordinateSystem?.gCodeName,
-    _ => null,
+    MachineCoordinatesInitial() => null,
   };
 
   @override

@@ -1,22 +1,5 @@
 # Development Roadmap
 
-## Sealed fact states §road:sealed-fact-states
-
-Spec: §spec:fsm-type-safety.
-
-### Sealed machine fact states §road:seal-machine-fact-states
-
-Seal `MachineConfigurationState`, `MachineCoordinatesState`,
-`MachinePerformanceState`, `MachineSafetyState` and
-`MachineSystemInfoState`, each `abstract` today, where it has more
-than one shape, and consume each with an exhaustive `switch`
-(`packages/rove_application/lib/src/blocs/`). §spec:fsm-type-safety.
-Closes section.
-
-**Verify:** Run `tools/ci/analyze.sh`: it passes. Add a subclass to one
-of the sealed states on a scratch branch: every `switch` over it fails to
-compile until it handles the new shape.
-
 ## Run state as a function §road:run-state-function
 
 Spec: §spec:layered-design, §spec:seam-correctness-testing.

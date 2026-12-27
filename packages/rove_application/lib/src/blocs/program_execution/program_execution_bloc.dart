@@ -140,21 +140,21 @@ class ProgramExecutionBloc
   /// the controller reports none, and while the link is closed.
   int? get _reportedLine => switch (_machinePerformanceCubit.state) {
     MachinePerformanceUpdated(:final lineNumber) => lineNumber,
-    _ => null,
+    MachinePerformanceInitial() => null,
   };
 
   /// Whether the controller reports execution held with motion drained at
   /// [_reportedLine], read from its owner as [_reportedLine] is.
   bool get _reportedLineHeld => switch (_machinePerformanceCubit.state) {
     MachinePerformanceUpdated(:final lineHeld) => lineHeld,
-    _ => false,
+    MachinePerformanceInitial() => false,
   };
 
   /// Whether the controller reported its optional-stop switch on with the
   /// last executing line.
   bool get _reportedOptionalStop => switch (_machinePerformanceCubit.state) {
     MachinePerformanceUpdated(:final optionalStop) => optionalStop,
-    _ => false,
+    MachinePerformanceInitial() => false,
   };
 
   /// Line indices of streaming errors already reported as UserTasks.
@@ -233,7 +233,7 @@ class ProgramExecutionBloc
   ExecutionTimeProfile? timeProfileFor(GCodeFile? program) => _timeProfile
       .profileFor(program, switch (_machineConfigurationCubit.state) {
         MachineConfigurationUpdated(:final definition) => definition,
-        _ => null,
+        MachineConfigurationInitial() => null,
       });
 
   /// Whether [next] is a valid transition from [current].

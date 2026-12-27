@@ -59,7 +59,7 @@ class MachineSafetyCubit extends Cubit<MachineSafetyState>
   SafetyProjectionUpdate _merged(SafetyProjectionUpdate projection) {
     final last = switch (state) {
       MachineSafetyUpdated(:final projection) => projection,
-      _ => const SafetyProjectionUpdate(),
+      MachineSafetyInitial() => const SafetyProjectionUpdate(),
     };
     final omittedPin =
         (_configurationCubit?.currentConfiguration?.statusReportsPins ?? false)
@@ -86,18 +86,18 @@ class MachineSafetyCubit extends Cubit<MachineSafetyState>
 
 /// States for machine safety system monitoring.
 @immutable
-abstract class MachineSafetyState extends Equatable {
+sealed class MachineSafetyState extends Equatable {
   const MachineSafetyState();
 
   @override
   List<Object?> get props => [];
 }
 
-class MachineSafetyInitial extends MachineSafetyState {
+final class MachineSafetyInitial extends MachineSafetyState {
   const MachineSafetyInitial();
 }
 
-class MachineSafetyUpdated extends MachineSafetyState {
+final class MachineSafetyUpdated extends MachineSafetyState {
   final SafetyProjectionUpdate projection;
 
   const MachineSafetyUpdated(this.projection);

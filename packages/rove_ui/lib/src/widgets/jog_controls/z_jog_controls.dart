@@ -65,10 +65,11 @@ class ZDistanceSelector extends StatelessWidget {
   }
 
   double? _zMaxOf(MachineConfigurationState state) {
-    if (state case MachineConfigurationUpdated(:final configuration)) {
-      return configuration.zMaxRate;
-    }
-    return null;
+    return switch (state) {
+      MachineConfigurationUpdated(:final configuration) =>
+        configuration.zMaxRate,
+      MachineConfigurationInitial() => null,
+    };
   }
 
   /// One Z ladder rung. Disabled — with a cap-explaining tooltip —

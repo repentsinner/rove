@@ -1068,20 +1068,19 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
   MachineConfiguration? _currentConfiguration() {
     if (!_systemLifecycleCubit.state.lifecycle.isLinkOpen) return null;
     final configState = _machineConfigCubit.state;
-    if (configState case MachineConfigurationUpdated(:final configuration)) {
-      return configuration;
-    }
-    return null;
+    return switch (configState) {
+      MachineConfigurationUpdated(:final configuration) => configuration,
+      MachineConfigurationInitial() => null,
+    };
   }
 
   Point? _currentWco() {
     final coordState = _machineCoordinatesCubit.state;
-    if (coordState case MachineCoordinatesUpdated(
-      :final workCoordinateOffsets,
-    )) {
-      return workCoordinateOffsets;
-    }
-    return null;
+    return switch (coordState) {
+      MachineCoordinatesUpdated(:final workCoordinateOffsets) =>
+        workCoordinateOffsets,
+      MachineCoordinatesInitial() => null,
+    };
   }
 
   @override

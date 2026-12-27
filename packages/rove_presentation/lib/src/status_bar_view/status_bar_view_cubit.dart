@@ -54,14 +54,15 @@ class StatusBarViewCubit extends Cubit<StatusBarViewState> {
         : CalculatedPerformanceMetrics.empty();
 
     // Buffer stats from machine performance.
-    final bufferStatus = perfState is MachinePerformanceUpdated
-        ? perfState.bufferStatus
-        : null;
+    final bufferStatus = switch (perfState) {
+      final MachinePerformanceUpdated updated => updated.bufferStatus,
+      MachinePerformanceInitial() => null,
+    };
 
     // Plugin names from system info.
     final pluginNames = switch (sysInfoState) {
       MachineSystemInfoUpdated(:final plugins) => plugins.keys.toList(),
-      _ => <String>[],
+      MachineSystemInfoInitial() => <String>[],
     };
 
     emit(
