@@ -630,9 +630,9 @@ class ProgramExecutionBloc
             commandsAcknowledged: event.progress.commandsAcknowledged,
             streamingErrors: enrichedErrors,
             lastUpdate: DateTime.now(),
-            currentLineIndex: _resolveLineIndex(
+            currentLineIndex: ProgramExecutionPolicy.furthestLineIndex(
               event.progress.executingLineIndex,
-              currentState.currentLineIndex,
+              current: currentState.currentLineIndex,
             ),
           ),
         );
@@ -642,9 +642,9 @@ class ProgramExecutionBloc
         // Streaming is paused, but replies to lines read before the change
         // still arrive, and the progress display shows them. No rule reads
         // these counts: the link's record owns the unanswered lines.
-        final lineIndex = _resolveLineIndex(
+        final lineIndex = ProgramExecutionPolicy.furthestLineIndex(
           event.progress.executingLineIndex,
-          currentState.currentLineIndex,
+          current: currentState.currentLineIndex,
         );
         if (lineIndex == currentState.currentLineIndex &&
             event.progress.commandsSent == currentState.commandsSent &&
@@ -674,36 +674,6 @@ class ProgramExecutionBloc
       default:
         return;
     }
-  }
-
-  /// The file line index [event] puts the cursor on, or null when its line
-  /// is unmapped.
-  ///
-  /// A hold the backend reports without its line moves the cursor from the
-  /// executing motion line to the holding command after it
-  /// (§spec:program-execution, held line).
-  static int? _executingLineIndex(
-    ProgramLineNumberUpdated event, {
-    required ReportedLines reportedLines,
-    required List<String> programLines,
-    required Map<int, int> commandToMotionIndex,
-  }) {
-    final lineIndex = reportedLines.fileLineIndex(event.nWord);
-    if (lineIndex == null || !event.held) return lineIndex;
-    return ProgramExecutionPolicy.heldLineIndex(
-      motionLineIndex: lineIndex,
-      programLines: programLines,
-      motionIndexByFileLine: commandToMotionIndex,
-      optionalStop: event.optionalStop,
-    );
-  }
-
-  /// Returns [candidate] if it advances beyond [current], otherwise [current].
-  /// Prevents stale drain-inference or Ln: reports from regressing the cursor.
-  int? _resolveLineIndex(int? candidate, int? current) {
-    if (candidate == null) return current;
-    if (current == null) return candidate;
-    return candidate > current ? candidate : current;
   }
 
   /// Report streaming errors as UserTasks, skipping already-reported ones.
@@ -1201,124 +1171,92 @@ class ProgramExecutionBloc
   ) {
     final currentState = state;
 
-    // Accept Ln: updates in Running, ToolChange, and Paused states.
-    // The distributor fires the status change (which may transition the
-    // bloc to Paused) before the Ln: field from the same realtime report.
-    // Without handling Paused here, every Ln: arriving with a Hold report
-    // is dropped and currentLineIndex stays null.
+    // The distributor fires the status change, which may pause the run or
+    // start its abort, before the line of the same report, so every state
+    // of a run under way takes the line. An abort's cursor follows the
+    // committed motion to its resting line
+    // (§spec:linuxcnc-program-execution).
+    final int? lineIndex;
     switch (currentState) {
-      case ProgramExecutionRunning():
-        final lineIndex = _executingLineIndex(
-          event,
-          reportedLines: currentState.reportedLines,
-          programLines: currentState.programLines,
-          commandToMotionIndex: currentState.commandToMotionIndex,
-        );
-        if (lineIndex == null) {
-          _log.fine('No mapping for reported line ${event.nWord}');
-          return;
-        }
-        // Ln: is primary during active motion (§spec:alarm-management). Reject stale reports
-        // that would regress the cursor behind the current position.
-        final current = currentState.currentLineIndex;
-        if (current != null && lineIndex <= current) return;
-        _emitValidated(
-          emit,
-          currentState.copyWith(
-            currentLineIndex: lineIndex,
-            lastUpdate: DateTime.now(),
-          ),
-        );
-
-      case ProgramExecutionToolChange():
-        final lineIndex = _executingLineIndex(
-          event,
-          reportedLines: currentState.reportedLines,
-          programLines: currentState.programLines,
-          commandToMotionIndex: currentState.commandToMotionIndex,
-        );
-        if (lineIndex == null) {
-          _log.fine('No mapping for reported line ${event.nWord}');
-          return;
-        }
-        final current = currentState.currentLineIndex;
-        if (current != null && lineIndex <= current) return;
-        _emitValidated(
-          emit,
+      case ProgramExecutionRunning(
+            :final currentLineIndex,
+            :final reportedLines,
+            :final programLines,
+            :final commandToMotionIndex,
+          ) ||
           ProgramExecutionToolChange(
-            programFile: currentState.programFile,
-            totalCommands: currentState.totalCommands,
-            commandsSent: currentState.commandsSent,
-            commandsAcknowledged: currentState.commandsAcknowledged,
-            streamingErrors: currentState.streamingErrors,
-            startTime: currentState.startTime,
-            currentLineIndex: lineIndex,
-            reportedLines: currentState.reportedLines,
-            programLines: currentState.programLines,
-            commandToMotionIndex: currentState.commandToMotionIndex,
-            totalMotionCommands: currentState.totalMotionCommands,
-            targetToolNumber: currentState.targetToolNumber,
-            preChangePosition: currentState.preChangePosition,
-          ),
-        );
-
-      case ProgramExecutionAborting():
-        // Keep tracking the executing line through the committed-motion drain
-        // so the cursor follows the machine to its resting line
-        // (§spec:linuxcnc-program-execution).
-        final lineIndex = _executingLineIndex(
-          event,
-          reportedLines: currentState.reportedLines,
-          programLines: currentState.programLines,
-          commandToMotionIndex: currentState.commandToMotionIndex,
-        );
-        if (lineIndex == null) {
-          _log.fine('No mapping for reported line ${event.nWord}');
-          return;
-        }
-        final current = currentState.currentLineIndex;
-        if (current != null && lineIndex <= current) return;
-        _emitValidated(
-          emit,
-          currentState.copyWith(currentLineIndex: lineIndex),
-        );
-
-      case ProgramExecutionPaused():
-        final lineIndex = _executingLineIndex(
-          event,
-          reportedLines: currentState.reportedLines,
-          programLines: currentState.programLines,
-          commandToMotionIndex: currentState.commandToMotionIndex,
-        );
-        if (lineIndex == null) {
-          _log.fine('No mapping for reported line ${event.nWord}');
-          return;
-        }
-        final current = currentState.currentLineIndex;
-        if (current != null && lineIndex <= current) return;
-        _emitValidated(
-          emit,
+            :final currentLineIndex,
+            :final reportedLines,
+            :final programLines,
+            :final commandToMotionIndex,
+          ) ||
+          ProgramExecutionAborting(
+            :final currentLineIndex,
+            :final reportedLines,
+            :final programLines,
+            :final commandToMotionIndex,
+          ) ||
           ProgramExecutionPaused(
-            programFile: currentState.programFile,
-            totalCommands: currentState.totalCommands,
-            commandsSent: currentState.commandsSent,
-            commandsAcknowledged: currentState.commandsAcknowledged,
-            streamingErrors: currentState.streamingErrors,
-            startTime: currentState.startTime,
-            currentLineIndex: lineIndex,
-            reportedLines: currentState.reportedLines,
-            programLines: currentState.programLines,
-            commandToMotionIndex: currentState.commandToMotionIndex,
-            totalMotionCommands: currentState.totalMotionCommands,
-          ),
+            :final currentLineIndex,
+            :final reportedLines,
+            :final programLines,
+            :final commandToMotionIndex,
+          ):
+        lineIndex = ProgramExecutionPolicy.cursorAfterReport(
+          current: currentLineIndex,
+          reported: event.nWord,
+          reportedLines: reportedLines,
+          held: event.held,
+          optionalStop: event.optionalStop,
+          programLines: programLines,
+          motionIndexByFileLine: commandToMotionIndex,
         );
-
+        if (lineIndex == currentLineIndex) return;
       case ProgramExecutionStopping():
         _followStop(event);
-
+        return;
       default:
         return;
     }
+
+    _emitValidated(emit, switch (currentState) {
+      ProgramExecutionRunning() => currentState.copyWith(
+        currentLineIndex: lineIndex,
+        lastUpdate: DateTime.now(),
+      ),
+      ProgramExecutionAborting() => currentState.copyWith(
+        currentLineIndex: lineIndex,
+      ),
+      ProgramExecutionToolChange() => ProgramExecutionToolChange(
+        programFile: currentState.programFile,
+        totalCommands: currentState.totalCommands,
+        commandsSent: currentState.commandsSent,
+        commandsAcknowledged: currentState.commandsAcknowledged,
+        streamingErrors: currentState.streamingErrors,
+        startTime: currentState.startTime,
+        currentLineIndex: lineIndex,
+        reportedLines: currentState.reportedLines,
+        programLines: currentState.programLines,
+        commandToMotionIndex: currentState.commandToMotionIndex,
+        totalMotionCommands: currentState.totalMotionCommands,
+        targetToolNumber: currentState.targetToolNumber,
+        preChangePosition: currentState.preChangePosition,
+      ),
+      ProgramExecutionPaused() => ProgramExecutionPaused(
+        programFile: currentState.programFile,
+        totalCommands: currentState.totalCommands,
+        commandsSent: currentState.commandsSent,
+        commandsAcknowledged: currentState.commandsAcknowledged,
+        streamingErrors: currentState.streamingErrors,
+        startTime: currentState.startTime,
+        currentLineIndex: lineIndex,
+        reportedLines: currentState.reportedLines,
+        programLines: currentState.programLines,
+        commandToMotionIndex: currentState.commandToMotionIndex,
+        totalMotionCommands: currentState.totalMotionCommands,
+      ),
+      _ => currentState,
+    });
   }
 
   /// Moves the line a stop in flight will name on to the line [event]
@@ -1326,8 +1264,10 @@ class ProgramExecutionBloc
   void _followStop(ProgramLineNumberUpdated event) {
     final pending = _pendingStop;
     if (pending == null || pending.restore != null) return;
-    final lineIndex = pending.reportedLines.fileLineIndex(event.nWord);
-    final reached = _resolveLineIndex(lineIndex, pending.lineReached);
+    final reached = ProgramExecutionPolicy.furthestLineIndex(
+      pending.reportedLines.fileLineIndex(event.nWord),
+      current: pending.lineReached,
+    );
     if (reached == pending.lineReached) return;
     _pendingStop = (
       programFile: pending.programFile,
@@ -1829,15 +1769,14 @@ class ProgramExecutionBloc
   ) {
     final reported = _reportedLine;
     if (reported == null) return null;
-    return _executingLineIndex(
-      ProgramLineNumberUpdated(
-        reported,
-        held: _reportedLineHeld,
-        optionalStop: _reportedOptionalStop,
-      ),
+    return ProgramExecutionPolicy.cursorAfterReport(
+      current: null,
+      reported: reported,
       reportedLines: reportedLines,
+      held: _reportedLineHeld,
+      optionalStop: _reportedOptionalStop,
       programLines: programLines,
-      commandToMotionIndex: commandToMotionIndex,
+      motionIndexByFileLine: commandToMotionIndex,
     );
   }
 

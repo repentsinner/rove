@@ -43,6 +43,35 @@ enum RunPhase {
   interrupted,
 }
 
+/// How a run reads the line numbers its controller reports
+/// (§spec:backend-seam).
+///
+/// The runner that plans a run knows what the controller will report, so
+/// it chooses the reading, and nothing above the seam infers it from who
+/// paces the run.
+final class ReportedLines {
+  /// The 0-based file line each reported number stands for, or null when
+  /// the number is the file line itself.
+  final Map<int, int>? _byNumber;
+
+  /// The controller reports the 1-based line of the file.
+  const ReportedLines.ofFile() : _byNumber = null;
+
+  /// The controller reports the number a line was sent with, and
+  /// [byNumber] maps it to the 0-based file line.
+  ReportedLines.numbered(Map<int, int> byNumber)
+    : _byNumber = Map.unmodifiable(byNumber);
+
+  /// The 0-based file line [reported] names, or null when it names none.
+  int? fileLineIndex(int reported) {
+    final byNumber = _byNumber;
+
+    return byNumber == null
+        ? ProgramExecutionPolicy.reportedLineIndex(reported)
+        : byNumber[reported];
+  }
+}
+
 /// Why a start request is refused.
 enum StartRefusal {
   /// A run is in progress, or the last run's outcome has not been cleared.
@@ -560,12 +589,12 @@ abstract final class ProgramExecutionPolicy {
   static int? advancedReadFrontier({
     required int? current,
     required int? reportedReadLine,
-  }) {
-    final frontier = reportedLineIndex(reportedReadLine);
-    if (frontier == null) return null;
-    if (current != null && frontier <= current) return null;
-    return frontier;
-  }
+  }) => _ifAhead(reportedLineIndex(reportedReadLine), current: current);
+
+  /// [line] when it is ahead of [current], or the first line known.
+  /// Otherwise null.
+  static int? _ifAhead(int? line, {required int? current}) =>
+      line != null && (current == null || line > current) ? line : null;
 
   /// The 0-based file line index of [reportedLine], a line a controller
   /// reports 1-based, or null when it reports none: null or a non-positive
@@ -605,6 +634,43 @@ abstract final class ProgramExecutionPolicy {
     }
     return null;
   }
+
+  /// The line a run's cursor stands on after the controller reports
+  /// [reported], from [current], the line it stands on now. Null when
+  /// neither names a line.
+  ///
+  /// The cursor stands on the line the run reads the report as
+  /// ([reportedLines]). While execution is [held], it stands on the
+  /// holding command after that line ([heldLineIndex], which reads
+  /// [programLines], [motionIndexByFileLine] and [optionalStop]). A report
+  /// that names no line, or one behind the cursor, leaves it in place.
+  static int? cursorAfterReport({
+    required int? current,
+    required int reported,
+    required ReportedLines reportedLines,
+    required bool held,
+    required bool optionalStop,
+    required List<String> programLines,
+    required Map<int, int> motionIndexByFileLine,
+  }) {
+    final line = reportedLines.fileLineIndex(reported);
+    if (line == null) return current;
+    final executing = held
+        ? heldLineIndex(
+            motionLineIndex: line,
+            programLines: programLines,
+            motionIndexByFileLine: motionIndexByFileLine,
+            optionalStop: optionalStop,
+          )
+        : line;
+    return furthestLineIndex(executing, current: current);
+  }
+
+  /// The further of [line] and [current], or the one that is known. A run's
+  /// cursor only moves on, because reports and the lines inferred from
+  /// replies can arrive after a later line was shown.
+  static int? furthestLineIndex(int? line, {required int? current}) =>
+      _ifAhead(line, current: current) ?? current;
 
   /// The executing line during a hold the backend reports without its
   /// line (§spec:program-execution, held line).
