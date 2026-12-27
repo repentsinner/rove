@@ -42,6 +42,7 @@ export 'src/blocs/profile_management/profile_management_state.dart';
 export 'src/blocs/program_execution/execution_cursor.dart';
 export 'src/blocs/program_execution/program_execution_bloc.dart';
 export 'src/blocs/program_execution/run_outcome.dart';
+export 'src/blocs/program_execution/run_state_transition.dart';
 // program_execution_event.dart and program_execution_state.dart are part files of program_execution_bloc.dart
 export 'src/blocs/route_management/route_management_cubit.dart';
 export 'src/blocs/route_management/route_management_state.dart';
