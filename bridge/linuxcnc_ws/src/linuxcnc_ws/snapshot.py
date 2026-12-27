@@ -128,16 +128,3 @@ def to_stat(stat: Any) -> pb.LinuxCncStat:
     return json_format.ParseDict(
         transcribe(stat), pb.LinuxCncStat(), ignore_unknown_fields=True
     )
-
-
-def drain_errors(error_channel: Any) -> list[pb.LinuxCncErrorMessage]:
-    """Drains all queued operator/error messages.
-
-    The error channel is destructive-read; draining into the status reply
-    means the bridge holds no message queue of its own.
-    """
-    drained: list[pb.LinuxCncErrorMessage] = []
-    while (message := error_channel.poll()) is not None:
-        kind, text = message
-        drained.append(pb.LinuxCncErrorMessage(kind=kind, text=text))
-    return drained

@@ -34,7 +34,7 @@ from . import files, protocol
 from .bridge import Bridge
 from .generated import linuxcnc_ws_pb2 as pb
 from .handlers import HANDLERS
-from .session import Session
+from .session import open_session
 
 _log = logging.getLogger("linuxcnc_ws.server")
 
@@ -127,7 +127,7 @@ async def handle_connection(
     [clock] times the settle window of a home's completion answer.
     """
     await _send(connection, protocol.hello(bridge))
-    session = Session(clock=clock)
+    session = open_session(bridge, clock=clock)
     selected_version = None
     async for raw in connection:
         if isinstance(raw, bytes):

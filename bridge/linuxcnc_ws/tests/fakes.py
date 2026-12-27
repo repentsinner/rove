@@ -273,6 +273,9 @@ class FakeErrorChannel:
     def __init__(self, messages=()):
         self._messages = list(messages)
 
+    def post(self, kind, text):
+        self._messages.append((kind, text))
+
     def poll(self):
         if self._messages:
             return self._messages.pop(0)

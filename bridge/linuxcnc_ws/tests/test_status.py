@@ -1,8 +1,9 @@
 """Status snapshot: transcription and error-channel drain (SPEC
 §spec:bridge-daemon)."""
 
+from linuxcnc_ws.errors import MAX_ERRORS_HELD
 from linuxcnc_ws.handlers import handle_status
-from linuxcnc_ws.session import Session
+from linuxcnc_ws.session import Session, open_session
 from linuxcnc_ws.snapshot import STAT_FIELDS
 
 from .fakes import FakeSamplingHal
@@ -306,3 +307,59 @@ def test_status_caps_an_over_long_pinned_list(make_bridge):
     handle_status(make_bridge(hal=hal), {"type": "status", "pinned_names": names})
 
     assert hal.calls == MAX_PINNED_SAMPLE_NAMES
+
+
+def errors_of(bridge, session):
+    return [
+        error["text"]
+        for error in wire(handle_status(bridge, {"type": "status"}, session))["errors"]
+    ]
+
+
+def test_every_session_gets_each_error_once(make_bridge):
+    bridge = make_bridge(errors=[(11, "first"), (11, "second")])
+    app = open_session(bridge)
+    other = open_session(bridge)
+
+    assert errors_of(bridge, other) == ["first", "second"]
+    assert errors_of(bridge, app) == ["first", "second"]
+    assert errors_of(bridge, app) == []
+    assert errors_of(bridge, other) == []
+
+
+def test_session_gets_errors_another_drained_between_its_polls(make_bridge):
+    bridge = make_bridge(errors=[(11, "first")])
+    app = open_session(bridge)
+    other = open_session(bridge)
+    assert errors_of(bridge, app) == ["first"]
+
+    bridge.error.post(11, "second")
+    assert errors_of(bridge, other) == ["first", "second"]
+    bridge.error.post(11, "third")
+
+    assert errors_of(bridge, app) == ["second", "third"]
+
+
+def test_session_gets_no_error_drained_before_it_opened(make_bridge):
+    bridge = make_bridge(errors=[(11, "before")])
+    assert errors_of(bridge, open_session(bridge)) == ["before"]
+    late = open_session(bridge)
+    bridge.error.post(11, "after")
+
+    assert errors_of(bridge, late) == ["after"]
+
+
+def test_session_that_fell_behind_gets_the_latest_errors(make_bridge):
+    bridge = make_bridge()
+    idle = open_session(bridge)
+    polling = open_session(bridge)
+    for number in range(MAX_ERRORS_HELD + 2):
+        bridge.error.post(11, str(number))
+        errors_of(bridge, polling)
+
+    held = errors_of(bridge, idle)
+
+    assert len(held) == MAX_ERRORS_HELD
+    assert held[0] == "2"
+    assert held[-1] == str(MAX_ERRORS_HELD + 1)
+    assert errors_of(bridge, idle) == []

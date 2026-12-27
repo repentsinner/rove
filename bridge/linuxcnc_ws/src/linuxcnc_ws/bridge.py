@@ -8,6 +8,8 @@ fakes; ``__main__`` wires the real module.
 from dataclasses import dataclass, field
 from typing import Any
 
+from .errors import ErrorLog
+
 
 def _new_parameter_watch() -> Any:
     # Imported here: the watch reads the INI through modules that import
@@ -39,6 +41,9 @@ class Bridge:
         parameter_watch: the epoch that tells clients when the stored
             parameters may have changed (``parameters.ParameterWatch``).
             One per bridge, so every connection shares it.
+        error_log: what the error channel has reported
+            (``errors.ErrorLog``). One per bridge, so every connection
+            gets each message.
     """
 
     linuxcnc: Any
@@ -48,3 +53,4 @@ class Bridge:
     tool_change: Any = None
     hal: Any = None
     parameter_watch: Any = field(default_factory=_new_parameter_watch)
+    error_log: ErrorLog = field(default_factory=ErrorLog)

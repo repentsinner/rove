@@ -55,8 +55,9 @@ names and values — see the [LinuxCNC Python Interface][pyif] for
 semantics; the transmitted subset is the `LinuxCncStat` message in
 `proto/linuxcnc_ws.proto`). Tuple lengths are machine-dependent.
 Queued operator/error messages are drained into each reply's
-`errors` list (the error channel is destructive-read; a message
-surfaces in exactly one reader):
+`errors` list. The error channel is destructive-read, so the bridge
+reads it once for every session, and each open session gets every
+message. A native GUI on the same machine still competes for them:
 
 ```json
 {

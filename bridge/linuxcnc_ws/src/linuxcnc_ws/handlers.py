@@ -24,7 +24,7 @@ from . import (
 )
 from .bridge import Bridge
 from .generated import linuxcnc_ws_pb2 as pb
-from .session import Session
+from .session import Session, open_session
 
 # Upper bound on pinned HAL names sampled per status frame
 # (§spec:live-introspection). The operator pins a handful and the full
@@ -47,12 +47,13 @@ def handle_status(
     a fresh one is used, so the definition is included.
     """
     if session is None:
-        session = Session()
+        session = open_session(bridge)
     bridge.stat.poll()
+    bridge.error_log.drain(bridge.error)
     reply = pb.StatusSnapshot(
         type="status",
         stat=snapshot.to_stat(bridge.stat),
-        errors=snapshot.drain_errors(bridge.error),
+        errors=session.take_errors(bridge.error_log),
         parameter_epoch=bridge.parameter_watch.observe(bridge),
     )
     # A keyed home completes on the stat this snapshot carries, so its
