@@ -238,6 +238,9 @@ class ScriptedRun {
     when(
       () => _distributor.interpreterReadLineUpdates,
     ).thenAnswer((_) => const Stream.empty());
+    when(
+      () => _distributor.lineNumberUpdates,
+    ).thenAnswer((_) => const Stream.empty());
     when(() => _distributor.errorUpdates).thenAnswer((_) => _errors.stream);
     when(
       () => _distributor.firmwareWelcomeUpdates,
