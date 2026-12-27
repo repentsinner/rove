@@ -13,7 +13,7 @@ class RunJobViewState extends Equatable {
   final GCodeFile? selectedFile;
 
   /// Current program execution state (idle, running, paused, etc.).
-  final ProgramExecutionState programExecutionState;
+  final ProgramRunState programRunState;
 
   /// What the controller offers now, empty while the machine is not
   /// operational. Each run control and override row takes its enabled
@@ -22,7 +22,7 @@ class RunJobViewState extends Equatable {
   final Set<MachineCapability> capabilities;
 
   /// Why the execution bloc refuses a start request now, null when a
-  /// request would start ([ProgramExecutionBloc.startRefusal]). Every start
+  /// request would start ([ProgramRunBloc.startRefusal]). Every start
   /// control reads it.
   final StartRefusal? startRefusal;
 
@@ -30,13 +30,13 @@ class RunJobViewState extends Equatable {
   bool get canStart => startRefusal == null;
 
   /// Motion-executor activity from the controller, null when not operational.
-  /// Motion-control affordances derive from this, not [programExecutionState]
+  /// Motion-control affordances derive from this, not [programRunState]
   /// (§spec:program-execution).
   final ActivityState? activityState;
 
   /// Physics-based total run estimate from programmed feeds and the
   /// machine's rapid rate (§spec:execution-time-estimation): of the program
-  /// a run holds while [programExecutionState] is running, and of the
+  /// a run holds while [programRunState] is running, and of the
   /// selected file otherwise. Null when there is no such program, the
   /// machine definition has not arrived, or the program has no motion.
   /// The Current Job pane shows this before Start, and scales it by the
@@ -44,7 +44,7 @@ class RunJobViewState extends Equatable {
   final Duration? estimatedTotalTime;
 
   /// Whether one link has carried the run in progress from its own start,
-  /// reporting throughout ([ProgramExecutionBloc.runObservedWhole]). The
+  /// reporting throughout ([ProgramRunBloc.runObservedWhole]). The
   /// panel shows the run's elapsed time only then, so it states no
   /// duration the app did not measure (§spec:derived-state).
   final bool elapsedObserved;
@@ -59,7 +59,7 @@ class RunJobViewState extends Equatable {
 
   const RunJobViewState({
     this.selectedFile,
-    this.programExecutionState = const ProgramExecutionIdle(),
+    this.programRunState = const ProgramRunIdle(),
     this.capabilities = const {},
     this.startRefusal = StartRefusal.machineNotReady,
     this.activityState,
@@ -71,7 +71,7 @@ class RunJobViewState extends Equatable {
   @override
   List<Object?> get props => [
     selectedFile,
-    programExecutionState,
+    programRunState,
     capabilities,
     startRefusal,
     activityState,

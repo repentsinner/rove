@@ -36,7 +36,7 @@ class MachinePowerCubit extends Cubit<MachinePowerState> {
   /// then power-on) before giving up. A latched physical E-stop never clears,
   /// so a timeout on the first wait is reported as [MachinePowerEStopBlocked];
   /// a timeout on the second falls back to the live-derived mode.
-  final Duration eStopClearTimeout;
+  final Duration _eStopClearTimeout;
 
   StreamSubscription<SystemLifecycleState>? _lifecycleSubscription;
 
@@ -44,8 +44,9 @@ class MachinePowerCubit extends Cubit<MachinePowerState> {
     required SystemLifecycleCubit systemLifecycleCubit,
     required CommunicationRepository communicationRepository,
     TimerFactory timerFactory = const DefaultTimerFactory(),
-    this.eStopClearTimeout = const Duration(seconds: 10),
-  }) : _systemLifecycleCubit = systemLifecycleCubit,
+    Duration eStopClearTimeout = const Duration(seconds: 10),
+  }) : _eStopClearTimeout = eStopClearTimeout,
+       _systemLifecycleCubit = systemLifecycleCubit,
        _communicationRepository = communicationRepository,
        _timerFactory = timerFactory,
        super(
@@ -72,11 +73,11 @@ class MachinePowerCubit extends Cubit<MachinePowerState> {
       s.lifecycle.capabilities.contains(MachineCapability.canPowerOn);
 
   /// Sends [command], and completes false when the link refuses it or does
-  /// not complete the send within [eStopClearTimeout], so no send holds
+  /// not complete the send within [_eStopClearTimeout], so no send holds
   /// Enabling.
   Future<bool> _send(MachineCommand command) {
     final completer = Completer<bool>();
-    final timer = _timerFactory.create(eStopClearTimeout, () {
+    final timer = _timerFactory.create(_eStopClearTimeout, () {
       if (completer.isCompleted) return;
       _log.warning('Enable command not sent in time (command: $command)');
       completer.complete(false);
@@ -114,7 +115,7 @@ class MachinePowerCubit extends Cubit<MachinePowerState> {
   /// Sends [EStopResetCommand], waits for the live state to clear E-stop,
   /// then sends [MachineOnCommand] and holds [MachinePowerEnabling] until the
   /// live state confirms power-on. If E-stop does not clear within
-  /// [eStopClearTimeout] a physical E-stop holds the machine: report it via
+  /// [_eStopClearTimeout] a physical E-stop holds the machine: report it via
   /// [MachinePowerEStopBlocked] and do not power on. A closed link ends the
   /// gesture at once, and a send failure ends it too, so the control never
   /// wedges in Enabling.
@@ -129,12 +130,12 @@ class MachinePowerCubit extends Cubit<MachinePowerState> {
 
       final cleared = await _waitForState(
         (s) => !_isEStopped(s),
-        eStopClearTimeout,
+        _eStopClearTimeout,
       );
       if (isClosed || !_isLinkOpen(_systemLifecycleCubit.state)) return;
       if (!cleared) {
         _log.warning(
-          'E-stop did not clear within ${eStopClearTimeout.inSeconds}s — '
+          'E-stop did not clear within ${_eStopClearTimeout.inSeconds}s — '
           'a physical E-stop holds the machine',
         );
         _eStopBlocked = true;
@@ -148,7 +149,7 @@ class MachinePowerCubit extends Cubit<MachinePowerState> {
 
       // A timeout ends the gesture, so the control can never wedge in
       // Enabling; the mode then follows the live capabilities.
-      await _waitForState(_isPowered, eStopClearTimeout);
+      await _waitForState(_isPowered, _eStopClearTimeout);
     } on Object catch (error, stackTrace) {
       _log.warning('Enable sequence failed', error, stackTrace);
     } finally {

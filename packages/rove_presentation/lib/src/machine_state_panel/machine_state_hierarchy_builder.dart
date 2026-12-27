@@ -162,68 +162,69 @@ class MachineStateHierarchyBuilder {
       const HierarchicalItem.section(level: 0, title: 'System Info'),
     );
 
-    if (systemInfoState case final MachineSystemInfoUpdated sysInfo) {
-      // Use the systemInfo map directly
-      final info = sysInfo.systemInfo;
+    switch (systemInfoState) {
+      case final MachineSystemInfoUpdated sysInfo:
+        // Use the systemInfo map directly
+        final info = sysInfo.systemInfo;
 
-      if (info.isNotEmpty) {
-        // Add system info fields as hierarchical items
-        for (final entry in info.entries) {
-          if (entry.value.isNotEmpty) {
-            flatList.add(
-              HierarchicalItem.leaf(
-                level: 1,
-                title: entry.key,
-                value: entry.value,
-              ),
-            );
+        if (info.isNotEmpty) {
+          // Add system info fields as hierarchical items
+          for (final entry in info.entries) {
+            if (entry.value.isNotEmpty) {
+              flatList.add(
+                HierarchicalItem.leaf(
+                  level: 1,
+                  title: entry.key,
+                  value: entry.value,
+                ),
+              );
+            }
           }
         }
-      }
 
-      // Add firmware info if available
-      if (sysInfo.firmwareVersion case final fwVersion?
-          when fwVersion.isNotEmpty) {
-        flatList.add(
-          HierarchicalItem.leaf(
-            level: 1,
-            title: 'Firmware Version',
-            value: fwVersion,
-          ),
-        );
-      }
+        // Add firmware info if available
+        if (sysInfo.firmwareVersion case final fwVersion?
+            when fwVersion.isNotEmpty) {
+          flatList.add(
+            HierarchicalItem.leaf(
+              level: 1,
+              title: 'Firmware Version',
+              value: fwVersion,
+            ),
+          );
+        }
 
-      if (sysInfo.hardwareVersion case final hwVersion?
-          when hwVersion.isNotEmpty) {
-        flatList.add(
-          HierarchicalItem.leaf(
-            level: 1,
-            title: 'Hardware Version',
-            value: hwVersion,
-          ),
-        );
-      }
+        if (sysInfo.hardwareVersion case final hwVersion?
+            when hwVersion.isNotEmpty) {
+          flatList.add(
+            HierarchicalItem.leaf(
+              level: 1,
+              title: 'Hardware Version',
+              value: hwVersion,
+            ),
+          );
+        }
 
-      // If no data was added, show empty status
-      if (info.isEmpty &&
-          sysInfo.firmwareVersion?.isEmpty != false &&
-          sysInfo.hardwareVersion?.isEmpty != false) {
+        // If no data was added, show empty status
+        if (info.isEmpty &&
+            sysInfo.firmwareVersion?.isEmpty != false &&
+            sysInfo.hardwareVersion?.isEmpty != false) {
+          flatList.add(
+            const HierarchicalItem.leaf(
+              level: 1,
+              title: 'Status',
+              value: 'System info received but empty',
+            ),
+          );
+        }
+      case MachineSystemInfoInitial():
         flatList.add(
           const HierarchicalItem.leaf(
             level: 1,
             title: 'Status',
-            value: 'System info received but empty',
+            value: 'Connect to machine for system information',
           ),
         );
-      }
-    } else {
-      flatList.add(
-        const HierarchicalItem.leaf(
-          level: 1,
-          title: 'Status',
-          value: 'Connect to machine for system information',
-        ),
-      );
     }
   }
 
@@ -279,212 +280,216 @@ class MachineStateHierarchyBuilder {
   static List<HierarchicalItem> _buildPositionItems(
     MachineCoordinatesState coordinatesState,
   ) {
-    if (coordinatesState case final MachineCoordinatesUpdated coords) {
-      final List<HierarchicalItem> items = [];
+    switch (coordinatesState) {
+      case final MachineCoordinatesUpdated coords:
+        final List<HierarchicalItem> items = [];
 
-      if (coords.workPosition case final work?) {
-        items.addAll([
-          HierarchicalItem.leaf(
-            level: 2,
-            title: 'Work X',
-            value: work.x.toStringAsFixed(3),
-          ),
-          HierarchicalItem.leaf(
-            level: 2,
-            title: 'Work Y',
-            value: work.y.toStringAsFixed(3),
-          ),
-          HierarchicalItem.leaf(
-            level: 2,
-            title: 'Work Z',
-            value: work.z.toStringAsFixed(3),
-          ),
-        ]);
-      }
+        if (coords.workPosition case final work?) {
+          items.addAll([
+            HierarchicalItem.leaf(
+              level: 2,
+              title: 'Work X',
+              value: work.x.toStringAsFixed(3),
+            ),
+            HierarchicalItem.leaf(
+              level: 2,
+              title: 'Work Y',
+              value: work.y.toStringAsFixed(3),
+            ),
+            HierarchicalItem.leaf(
+              level: 2,
+              title: 'Work Z',
+              value: work.z.toStringAsFixed(3),
+            ),
+          ]);
+        }
 
-      if (coords.machinePosition case final machine?) {
-        items.addAll([
-          HierarchicalItem.leaf(
-            level: 2,
-            title: 'Machine X',
-            value: machine.x.toStringAsFixed(3),
-          ),
-          HierarchicalItem.leaf(
-            level: 2,
-            title: 'Machine Y',
-            value: machine.y.toStringAsFixed(3),
-          ),
-          HierarchicalItem.leaf(
-            level: 2,
-            title: 'Machine Z',
-            value: machine.z.toStringAsFixed(3),
-          ),
-        ]);
-      }
+        if (coords.machinePosition case final machine?) {
+          items.addAll([
+            HierarchicalItem.leaf(
+              level: 2,
+              title: 'Machine X',
+              value: machine.x.toStringAsFixed(3),
+            ),
+            HierarchicalItem.leaf(
+              level: 2,
+              title: 'Machine Y',
+              value: machine.y.toStringAsFixed(3),
+            ),
+            HierarchicalItem.leaf(
+              level: 2,
+              title: 'Machine Z',
+              value: machine.z.toStringAsFixed(3),
+            ),
+          ]);
+        }
 
-      return items.isNotEmpty
-          ? items
-          : [
-              const HierarchicalItem.leaf(
-                level: 2,
-                title: 'Status',
-                value: 'Position data loading...',
-              ),
-            ];
+        return items.isNotEmpty
+            ? items
+            : [
+                const HierarchicalItem.leaf(
+                  level: 2,
+                  title: 'Status',
+                  value: 'Position data loading...',
+                ),
+              ];
+      case MachineCoordinatesInitial():
+        return [
+          const HierarchicalItem.leaf(
+            level: 2,
+            title: 'Status',
+            value: 'Connect to machine for position information',
+          ),
+        ];
     }
-
-    return [
-      const HierarchicalItem.leaf(
-        level: 2,
-        title: 'Status',
-        value: 'Connect to machine for position information',
-      ),
-    ];
   }
 
   /// Build performance items
   static List<HierarchicalItem> _buildPerformanceItems(
     MachinePerformanceState performanceState,
   ) {
-    if (performanceState case final MachinePerformanceUpdated perf) {
-      final List<HierarchicalItem> items = [];
+    switch (performanceState) {
+      case final MachinePerformanceUpdated perf:
+        final List<HierarchicalItem> items = [];
 
-      if (perf.feedSpindleStatus case final feedSpindle?) {
-        items.addAll([
-          HierarchicalItem.leaf(
-            level: 2,
-            title: 'Feed Rate',
-            value: '${feedSpindle.feedRate.toStringAsFixed(1)} mm/min',
-          ),
-          HierarchicalItem.leaf(
-            level: 2,
-            title: 'Spindle RPM (Programmed)',
-            value: '${feedSpindle.programmedSpindleRpm.toStringAsFixed(0)} RPM',
-          ),
-          HierarchicalItem.leaf(
-            level: 2,
-            title: 'Spindle RPM (Actual)',
-            value:
-                '${(feedSpindle.actualSpindleRpm ?? 0.0).toStringAsFixed(0)} RPM',
-          ),
-        ]);
-      }
+        if (perf.feedSpindleStatus case final feedSpindle?) {
+          items.addAll([
+            HierarchicalItem.leaf(
+              level: 2,
+              title: 'Feed Rate',
+              value: '${feedSpindle.feedRate.toStringAsFixed(1)} mm/min',
+            ),
+            HierarchicalItem.leaf(
+              level: 2,
+              title: 'Spindle RPM (Programmed)',
+              value:
+                  '${feedSpindle.programmedSpindleRpm.toStringAsFixed(0)} RPM',
+            ),
+            HierarchicalItem.leaf(
+              level: 2,
+              title: 'Spindle RPM (Actual)',
+              value:
+                  '${(feedSpindle.actualSpindleRpm ?? 0.0).toStringAsFixed(0)} RPM',
+            ),
+          ]);
+        }
 
-      if (perf.bufferStatus case final bufferStatus?) {
-        items.addAll([
-          HierarchicalItem.leaf(
-            level: 2,
-            title: 'Planner Blocks Available',
-            value: '${bufferStatus.plannerBlocksAvailable}',
-          ),
-          HierarchicalItem.leaf(
-            level: 2,
-            title: 'RX Bytes Available',
-            value: '${bufferStatus.rxBytesAvailable}',
-          ),
-        ]);
-      }
+        if (perf.bufferStatus case final bufferStatus?) {
+          items.addAll([
+            HierarchicalItem.leaf(
+              level: 2,
+              title: 'Planner Blocks Available',
+              value: '${bufferStatus.plannerBlocksAvailable}',
+            ),
+            HierarchicalItem.leaf(
+              level: 2,
+              title: 'RX Bytes Available',
+              value: '${bufferStatus.rxBytesAvailable}',
+            ),
+          ]);
+        }
 
-      // Two distinct pointers (§spec:linuxcnc-program-execution): the
-      // executing/cut line (both backends) and the interpreter read frontier
-      // (LinuxCNC only — ahead of the cut). grblHAL has no frontier, so the
-      // interpreter row is omitted when null.
-      if (perf.lineNumber != null) {
-        items.add(
-          HierarchicalItem.leaf(
-            level: 2,
-            title: 'Executing line',
-            value: perf.lineNumber.toString(),
-          ),
-        );
-      }
+        // Two distinct pointers (§spec:linuxcnc-program-execution): the
+        // executing/cut line (both backends) and the interpreter read frontier
+        // (LinuxCNC only — ahead of the cut). grblHAL has no frontier, so the
+        // interpreter row is omitted when null.
+        if (perf.lineNumber != null) {
+          items.add(
+            HierarchicalItem.leaf(
+              level: 2,
+              title: 'Executing line',
+              value: perf.lineNumber.toString(),
+            ),
+          );
+        }
 
-      if (perf.interpreterLine != null) {
-        items.add(
-          HierarchicalItem.leaf(
-            level: 2,
-            title: 'Interpreter line',
-            value: perf.interpreterLine.toString(),
-          ),
-        );
-      }
+        if (perf.interpreterLine != null) {
+          items.add(
+            HierarchicalItem.leaf(
+              level: 2,
+              title: 'Interpreter line',
+              value: perf.interpreterLine.toString(),
+            ),
+          );
+        }
 
-      return items.isNotEmpty
-          ? items
-          : [
-              const HierarchicalItem.leaf(
-                level: 2,
-                title: 'Status',
-                value: 'Performance data loading...',
-              ),
-            ];
+        return items.isNotEmpty
+            ? items
+            : [
+                const HierarchicalItem.leaf(
+                  level: 2,
+                  title: 'Status',
+                  value: 'Performance data loading...',
+                ),
+              ];
+      case MachinePerformanceInitial():
+        return [
+          const HierarchicalItem.leaf(
+            level: 2,
+            title: 'Status',
+            value: 'Connect to machine for performance information',
+          ),
+        ];
     }
-
-    return [
-      const HierarchicalItem.leaf(
-        level: 2,
-        title: 'Status',
-        value: 'Connect to machine for performance information',
-      ),
-    ];
   }
 
   /// Build safety items
   static List<HierarchicalItem> _buildSafetyItems(
     MachineSafetyState safetyState,
   ) {
-    if (safetyState case final MachineSafetyUpdated safety) {
-      // Tri-state: null means the backend does not report the category, so
-      // it renders "Unknown" rather than a false OK
-      // (§spec:safety-systems-projection).
-      return [
-        HierarchicalItem.leaf(
-          level: 2,
-          title: 'Limit Switches',
-          value: _safetyLabel(
-            safety.limitTriggered,
-            on: 'TRIGGERED',
-            off: 'OK',
+    switch (safetyState) {
+      case final MachineSafetyUpdated safety:
+        // Tri-state: null means the backend does not report the category, so
+        // it renders "Unknown" rather than a false OK
+        // (§spec:safety-systems-projection).
+        return [
+          HierarchicalItem.leaf(
+            level: 2,
+            title: 'Limit Switches',
+            value: _safetyLabel(
+              safety.limitTriggered,
+              on: 'TRIGGERED',
+              off: 'OK',
+            ),
           ),
-        ),
-        HierarchicalItem.leaf(
-          level: 2,
-          title: 'Probe State',
-          value: _safetyLabel(
-            safety.probeTriggered,
-            on: 'TRIGGERED',
-            off: 'OK',
+          HierarchicalItem.leaf(
+            level: 2,
+            title: 'Probe State',
+            value: _safetyLabel(
+              safety.probeTriggered,
+              on: 'TRIGGERED',
+              off: 'OK',
+            ),
           ),
-        ),
-        HierarchicalItem.leaf(
-          level: 2,
-          title: 'Door State',
-          value: _safetyLabel(safety.doorOpen, on: 'OPEN', off: 'CLOSED'),
-        ),
-        HierarchicalItem.leaf(
-          level: 2,
-          title: 'Spindle Running',
-          value: _safetyLabel(
-            safety.spindleRunning,
-            on: 'RUNNING',
-            off: 'STOPPED',
+          HierarchicalItem.leaf(
+            level: 2,
+            title: 'Door State',
+            value: _safetyLabel(safety.doorOpen, on: 'OPEN', off: 'CLOSED'),
           ),
-        ),
-        HierarchicalItem.leaf(
-          level: 2,
-          title: 'Coolant',
-          value: _safetyLabel(safety.coolantActive, on: 'ACTIVE', off: 'OFF'),
-        ),
-      ];
+          HierarchicalItem.leaf(
+            level: 2,
+            title: 'Spindle Running',
+            value: _safetyLabel(
+              safety.spindleRunning,
+              on: 'RUNNING',
+              off: 'STOPPED',
+            ),
+          ),
+          HierarchicalItem.leaf(
+            level: 2,
+            title: 'Coolant',
+            value: _safetyLabel(safety.coolantActive, on: 'ACTIVE', off: 'OFF'),
+          ),
+        ];
+      case MachineSafetyInitial():
+        return [
+          const HierarchicalItem.leaf(
+            level: 2,
+            title: 'Status',
+            value: 'Connect to machine for safety information',
+          ),
+        ];
     }
-
-    return [
-      const HierarchicalItem.leaf(
-        level: 2,
-        title: 'Status',
-        value: 'Connect to machine for safety information',
-      ),
-    ];
   }
 
   /// Tri-state safety label: `on`/`off` for true/false, "Unknown" when the

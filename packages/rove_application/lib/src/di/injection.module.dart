@@ -42,8 +42,8 @@ import 'package:rove_application/src/blocs/pre_run_validation/pre_run_validation
     as _i468;
 import 'package:rove_application/src/blocs/profile_management/profile_management_bloc.dart'
     as _i842;
-import 'package:rove_application/src/blocs/program_execution/program_execution_bloc.dart'
-    as _i454;
+import 'package:rove_application/src/blocs/program_run/program_run_bloc.dart'
+    as _i102;
 import 'package:rove_application/src/blocs/route_management/route_management_cubit.dart'
     as _i969;
 import 'package:rove_application/src/blocs/settings_management/settings_management_cubit.dart'
@@ -405,8 +405,8 @@ class RoveApplicationPackageModule extends _i526.MicroPackageModule {
         gh<_i250.ProfileDocumentSaver>(),
       ),
     );
-    gh.lazySingleton<_i454.ProgramExecutionBloc>(
-      () => blocModule.programExecutionBloc(
+    gh.lazySingleton<_i102.ProgramRunBloc>(
+      () => blocModule.programRunBloc(
         gh<_i476.ProgramExecutionUseCase>(),
         gh<_i201.UserTasksRepository>(),
         gh<_i292.EventJournal>(),
@@ -418,19 +418,39 @@ class RoveApplicationPackageModule extends _i526.MicroPackageModule {
         gh<_i108.PreRunValidationGate>(),
         gh<_i589.JogActivity>(),
         gh<_i527.MachineCoordinatesCubit>(),
+        gh<_i201.GCodeProcessingService>(),
       ),
     );
-    gh.lazySingleton<_i139.JoggingBloc>(
-      () => blocModule.joggingBloc(
-        gh<_i226.DiscreteJogUseCase>(),
-        gh<_i1041.ContinuousJogUseCase>(),
-        gh<_i579.HoldJogUseCase>(),
+    gh.lazySingleton<_i468.PreRunValidationCubit>(
+      () => blocModule.preRunValidationCubit(
+        gh<_i201.GCodeProcessingService>(),
         gh<_i937.SystemLifecycleCubit>(),
         gh<_i261.MachineConfigurationCubit>(),
         gh<_i527.MachineCoordinatesCubit>(),
-        gh<_i292.EventJournal>(),
-        gh<_i454.ProgramExecutionBloc>(),
+        gh<_i102.ProgramRunBloc>(),
+        gh<_i201.EnvelopeViolationChecker>(),
+        gh<_i201.InterpreterValidationService>(),
+        gh<_i201.CheckModeValidationService>(),
+        gh<_i201.CommunicationRepository>(),
+        gh<_i201.UserTasksRepository>(),
+        gh<_i619.ControllerFactCache>(),
+        gh<_i108.PreRunValidationGate>(),
         gh<_i589.JogActivity>(),
+        gh<_i201.ConnectionStateProvider>(),
+      ),
+    );
+    gh.lazySingleton<_i376.FileManagementBloc>(
+      () => blocModule.fileManagementBloc(
+        gh<_i201.ProgramDirectorySource>(),
+        gh<_i655.FileManagementUseCase>(),
+        gh<_i201.UserTasksRepository>(),
+        gh<_i292.EventJournal>(),
+        gh<_i201.ProfileRepository>(),
+        gh<_i937.SystemLifecycleCubit>(),
+        gh<_i1065.MachineMessageDistributor>(),
+        gh<_i201.ConnectionStateProvider>(),
+        gh<_i201.CommunicationRepository>(),
+        gh<_i102.ProgramRunBloc>(),
       ),
     );
     gh.lazySingleton<_i1005.MachineSetupTaskReporter>(
@@ -444,22 +464,17 @@ class RoveApplicationPackageModule extends _i526.MicroPackageModule {
       ),
       dispose: _i1005.disposeMachineSetupTaskReporter,
     );
-    gh.lazySingleton<_i468.PreRunValidationCubit>(
-      () => blocModule.preRunValidationCubit(
-        gh<_i201.GCodeProcessingService>(),
+    gh.lazySingleton<_i139.JoggingBloc>(
+      () => blocModule.joggingBloc(
+        gh<_i226.DiscreteJogUseCase>(),
+        gh<_i1041.ContinuousJogUseCase>(),
+        gh<_i579.HoldJogUseCase>(),
         gh<_i937.SystemLifecycleCubit>(),
         gh<_i261.MachineConfigurationCubit>(),
         gh<_i527.MachineCoordinatesCubit>(),
-        gh<_i454.ProgramExecutionBloc>(),
-        gh<_i201.EnvelopeViolationChecker>(),
-        gh<_i201.InterpreterValidationService>(),
-        gh<_i201.CheckModeValidationService>(),
-        gh<_i201.CommunicationRepository>(),
-        gh<_i201.UserTasksRepository>(),
-        gh<_i619.ControllerFactCache>(),
-        gh<_i108.PreRunValidationGate>(),
+        gh<_i292.EventJournal>(),
+        gh<_i102.ProgramRunBloc>(),
         gh<_i589.JogActivity>(),
-        gh<_i201.ConnectionStateProvider>(),
       ),
     );
     gh.lazySingleton<_i969.RouteManagementCubit>(
@@ -474,25 +489,20 @@ class RoveApplicationPackageModule extends _i526.MicroPackageModule {
         gh<_i292.EventJournal>(),
       ),
     );
+    gh.lazySingleton<_i438.GuidanceCubit>(
+      () => blocModule.sessionReadinessCubit(
+        gh<_i201.ProfileRepository>(),
+        gh<_i937.SystemLifecycleCubit>(),
+        gh<_i376.FileManagementBloc>(),
+        gh<_i468.PreRunValidationCubit>(),
+        gh<_i201.UserTasksRepository>(),
+      ),
+    );
     gh.lazySingleton<_i863.ConsoleMessageService>(
       () => blocModule.consoleUIService(
         gh<_i559.CommunicationService>(),
         gh<_i139.JoggingBloc>(),
         gh<_i937.SystemLifecycleCubit>(),
-      ),
-    );
-    gh.lazySingleton<_i376.FileManagementBloc>(
-      () => blocModule.fileManagementBloc(
-        gh<_i201.ProgramDirectorySource>(),
-        gh<_i655.FileManagementUseCase>(),
-        gh<_i201.UserTasksRepository>(),
-        gh<_i292.EventJournal>(),
-        gh<_i201.ProfileRepository>(),
-        gh<_i937.SystemLifecycleCubit>(),
-        gh<_i1065.MachineMessageDistributor>(),
-        gh<_i201.ConnectionStateProvider>(),
-        gh<_i201.CommunicationRepository>(),
-        gh<_i454.ProgramExecutionBloc>(),
       ),
     );
     gh.lazySingleton<_i13.SceneManager>(
@@ -503,7 +513,7 @@ class RoveApplicationPackageModule extends _i526.MicroPackageModule {
         gh<_i937.SystemLifecycleCubit>(),
         gh<_i252.CameraDirectorService>(),
         gh<_i201.GCodeProcessingService>(),
-        gh<_i454.ProgramExecutionBloc>(),
+        gh<_i102.ProgramRunBloc>(),
         gh<_i468.PreRunValidationCubit>(),
         gh<_i891.ZReferenceChainCubit>(),
         gh<_i13.LabelTextResolver>(),
@@ -511,15 +521,6 @@ class RoveApplicationPackageModule extends _i526.MicroPackageModule {
         gh<_i201.ProfileRepository>(),
         gh<_i53.MachinePerformanceCubit>(),
         gh<_i587.MachineSafetyCubit>(),
-      ),
-    );
-    gh.lazySingleton<_i438.GuidanceCubit>(
-      () => blocModule.sessionReadinessCubit(
-        gh<_i201.ProfileRepository>(),
-        gh<_i937.SystemLifecycleCubit>(),
-        gh<_i376.FileManagementBloc>(),
-        gh<_i468.PreRunValidationCubit>(),
-        gh<_i201.UserTasksRepository>(),
       ),
     );
   }

@@ -1,24 +1,24 @@
-part of 'program_execution_bloc.dart';
+part of 'program_run_bloc.dart';
 
 /// States for the Program Execution BLoC
 @immutable
-sealed class ProgramExecutionState extends Equatable {
+sealed class ProgramRunState extends Equatable {
   /// Whether a run holds the link in this state: it is starting, feeding
   /// or running, paused, in a tool change, or being stopped. A query sent
   /// then would take turns with the run's lines (§spec:derived-state).
   bool get holdsLink => switch (this) {
-    ProgramExecutionStarting() ||
-    ProgramExecutionRunning() ||
-    ProgramExecutionPaused() ||
-    ProgramExecutionToolChange() ||
-    ProgramExecutionAborting() ||
-    ProgramExecutionStopping() => true,
-    ProgramExecutionInitial() ||
-    ProgramExecutionIdle() ||
-    ProgramExecutionStopped() ||
-    ProgramExecutionInterrupted() ||
-    ProgramExecutionError() ||
-    ProgramExecutionCompleted() => false,
+    ProgramRunStarting() ||
+    ProgramRunning() ||
+    ProgramRunPaused() ||
+    ProgramRunToolChange() ||
+    ProgramRunAborting() ||
+    ProgramRunStopping() => true,
+    ProgramRunInitial() ||
+    ProgramRunIdle() ||
+    ProgramRunStopped() ||
+    ProgramRunInterrupted() ||
+    ProgramRunError() ||
+    ProgramRunCompleted() => false,
   };
 
   /// Whether this state keeps the run it follows: where the run started
@@ -27,21 +27,21 @@ sealed class ProgramExecutionState extends Equatable {
   /// the operator sees where it stopped. A completed or stopped run, and
   /// no run, keep none.
   bool get keepsRun => switch (this) {
-    ProgramExecutionCompleted() ||
-    ProgramExecutionStopped() ||
-    ProgramExecutionIdle() ||
-    ProgramExecutionInitial() => false,
-    ProgramExecutionStarting() ||
-    ProgramExecutionRunning() ||
-    ProgramExecutionPaused() ||
-    ProgramExecutionToolChange() ||
-    ProgramExecutionAborting() ||
-    ProgramExecutionStopping() ||
-    ProgramExecutionInterrupted() ||
-    ProgramExecutionError() => true,
+    ProgramRunCompleted() ||
+    ProgramRunStopped() ||
+    ProgramRunIdle() ||
+    ProgramRunInitial() => false,
+    ProgramRunStarting() ||
+    ProgramRunning() ||
+    ProgramRunPaused() ||
+    ProgramRunToolChange() ||
+    ProgramRunAborting() ||
+    ProgramRunStopping() ||
+    ProgramRunInterrupted() ||
+    ProgramRunError() => true,
   };
 
-  const ProgramExecutionState();
+  const ProgramRunState();
 
   @override
   List<Object?> get props => [];
@@ -100,24 +100,24 @@ Map<int, int> _freezeIndex(Map<int, int> index) =>
     index is _FrozenIndex ? index : _FrozenIndex(Map.of(index));
 
 /// Initial state - no program execution activity
-final class ProgramExecutionInitial extends ProgramExecutionState {
-  const ProgramExecutionInitial();
+final class ProgramRunInitial extends ProgramRunState {
+  const ProgramRunInitial();
 }
 
 /// Program execution is idle and ready
-final class ProgramExecutionIdle extends ProgramExecutionState {
-  const ProgramExecutionIdle();
+final class ProgramRunIdle extends ProgramRunState {
+  const ProgramRunIdle();
 
   @override
   List<Object?> get props => [];
 }
 
 /// Program is starting
-final class ProgramExecutionStarting extends ProgramExecutionState {
+final class ProgramRunStarting extends ProgramRunState {
   final GCodeFile programFile;
   final DateTime startTime;
 
-  const ProgramExecutionStarting({
+  const ProgramRunStarting({
     required this.programFile,
     required this.startTime,
   });
@@ -127,7 +127,7 @@ final class ProgramExecutionStarting extends ProgramExecutionState {
 }
 
 /// Program is actively running
-final class ProgramExecutionRunning extends ProgramExecutionState {
+final class ProgramRunning extends ProgramRunState {
   final GCodeFile programFile;
   final int totalCommands;
   final int commandsSent;
@@ -158,7 +158,7 @@ final class ProgramExecutionRunning extends ProgramExecutionState {
   /// Count of motion commands (G0/G1/G2/G3) — denominator for cursor progress.
   final int totalMotionCommands;
 
-  ProgramExecutionRunning({
+  ProgramRunning({
     required this.programFile,
     required this.totalCommands,
     required this.commandsSent,
@@ -203,7 +203,7 @@ final class ProgramExecutionRunning extends ProgramExecutionState {
   /// of this program's run time profile.
   ///
   /// The caller reads the total from the profile's owner
-  /// ([ProgramExecutionBloc.timeProfileFor]) when it shows the estimate, so
+  /// ([ProgramRunBloc.timeProfileFor]) when it shows the estimate, so
   /// a machine definition that arrives during the run reaches it
   /// (§spec:memoized-derivations). Falls back to the naive command-rate
   /// extrapolation when [profileTotal] is null. [moveProgress], the
@@ -233,7 +233,7 @@ final class ProgramExecutionRunning extends ProgramExecutionState {
   }
 
   /// Create a copy with updated fields
-  ProgramExecutionRunning copyWith({
+  ProgramRunning copyWith({
     GCodeFile? programFile,
     int? totalCommands,
     int? commandsSent,
@@ -248,7 +248,7 @@ final class ProgramExecutionRunning extends ProgramExecutionState {
     Map<int, int>? commandToMotionIndex,
     int? totalMotionCommands,
   }) {
-    return ProgramExecutionRunning(
+    return ProgramRunning(
       programFile: programFile ?? this.programFile,
       totalCommands: totalCommands ?? this.totalCommands,
       commandsSent: commandsSent ?? this.commandsSent,
@@ -275,13 +275,13 @@ final class ProgramExecutionRunning extends ProgramExecutionState {
 /// rest while the interpreter sits idle ahead of it. The fault is surfaced
 /// immediately, yet the cursor must keep tracking the executing line as the
 /// machine cuts on to its resting position. This phase sits between
-/// [ProgramExecutionRunning] and the terminal [ProgramExecutionError]; the
+/// [ProgramRunning] and the terminal [ProgramRunError]; the
 /// resting line is captured at Idle (finalize), not at the fault.
 ///
 /// A distinct state (not a flag on Running) keeps the FSM contract explicit:
 /// the run is committed to failing, no new lines stream, and the visualizer
 /// treats it like Running only for cursor and look-ahead.
-final class ProgramExecutionAborting extends ProgramExecutionState {
+final class ProgramRunAborting extends ProgramRunState {
   final GCodeFile programFile;
   final DateTime startTime;
   final List<StreamingError> streamingErrors;
@@ -303,7 +303,7 @@ final class ProgramExecutionAborting extends ProgramExecutionState {
   final Map<int, int> commandToMotionIndex;
   final int totalMotionCommands;
 
-  ProgramExecutionAborting({
+  ProgramRunAborting({
     required this.programFile,
     required this.startTime,
     this.currentLineIndex,
@@ -329,8 +329,8 @@ final class ProgramExecutionAborting extends ProgramExecutionState {
     totalMotionCommands,
   ];
 
-  ProgramExecutionAborting copyWith({int? currentLineIndex}) {
-    return ProgramExecutionAborting(
+  ProgramRunAborting copyWith({int? currentLineIndex}) {
+    return ProgramRunAborting(
       programFile: programFile,
       startTime: startTime,
       currentLineIndex: currentLineIndex ?? this.currentLineIndex,
@@ -346,9 +346,9 @@ final class ProgramExecutionAborting extends ProgramExecutionState {
 }
 
 /// What a state that holds a run keeps of it, so the run can go on from
-/// where it was held: [ProgramExecutionPaused] and
-/// [ProgramExecutionToolChange].
-abstract interface class _HeldRun {
+/// where it was held: [ProgramRunPaused] and
+/// [ProgramRunToolChange].
+abstract interface class HeldRun {
   GCodeFile get programFile;
   int get totalCommands;
   int get commandsSent;
@@ -363,8 +363,7 @@ abstract interface class _HeldRun {
 }
 
 /// Program is paused (feed hold)
-final class ProgramExecutionPaused extends ProgramExecutionState
-    implements _HeldRun {
+final class ProgramRunPaused extends ProgramRunState implements HeldRun {
   @override
   final GCodeFile programFile;
   @override
@@ -388,7 +387,7 @@ final class ProgramExecutionPaused extends ProgramExecutionState
   @override
   final int totalMotionCommands;
 
-  ProgramExecutionPaused({
+  ProgramRunPaused({
     required this.programFile,
     required this.totalCommands,
     required this.commandsSent,
@@ -434,8 +433,7 @@ final class ProgramExecutionPaused extends ProgramExecutionState
 /// differ: pause is meaningless, jog is refused (§spec:program-execution),
 /// and the primary action is "confirm tool change." Forces every UI consumer
 /// to handle tool change explicitly.
-final class ProgramExecutionToolChange extends ProgramExecutionState
-    implements _HeldRun {
+final class ProgramRunToolChange extends ProgramRunState implements HeldRun {
   @override
   final GCodeFile programFile;
   @override
@@ -466,7 +464,7 @@ final class ProgramExecutionToolChange extends ProgramExecutionState
   /// return routing after tool change.
   final MachinePosition? preChangePosition;
 
-  ProgramExecutionToolChange({
+  ProgramRunToolChange({
     required this.programFile,
     required this.totalCommands,
     required this.commandsSent,
@@ -508,23 +506,20 @@ final class ProgramExecutionToolChange extends ProgramExecutionState
 
 /// A stop was sent and the controller has not yet shown the machine at
 /// rest (§spec:program-execution "Run Control Routing").
-final class ProgramExecutionStopping extends ProgramExecutionState {
+final class ProgramRunStopping extends ProgramRunState {
   /// The run being stopped, or null for a stop sent to the controller with
   /// no run of Rove's in progress.
   final GCodeFile? programFile;
   final DateTime stopTime;
 
-  const ProgramExecutionStopping({
-    required this.programFile,
-    required this.stopTime,
-  });
+  const ProgramRunStopping({required this.programFile, required this.stopTime});
 
   @override
   List<Object?> get props => [programFile, stopTime];
 }
 
 /// Program was stopped by the operator before completion
-final class ProgramExecutionStopped extends ProgramExecutionState {
+final class ProgramRunStopped extends ProgramRunState {
   /// The run that stopped, or null for a stop sent to the controller with
   /// no run of Rove's in progress.
   final GCodeFile? programFile;
@@ -537,7 +532,7 @@ final class ProgramExecutionStopped extends ProgramExecutionState {
   /// motion or a hold, so the stop may have been missed.
   final bool confirmed;
 
-  const ProgramExecutionStopped({
+  const ProgramRunStopped({
     required this.programFile,
     required this.elapsedTime,
     this.lineReached,
@@ -561,7 +556,7 @@ final class ProgramExecutionStopped extends ProgramExecutionState {
 /// Nothing holds the rest of the run, so it is over and cannot be picked
 /// up where it left off. The outcome is published as the state is
 /// entered.
-final class ProgramExecutionInterrupted extends ProgramExecutionState {
+final class ProgramRunInterrupted extends ProgramRunState {
   final GCodeFile programFile;
   final Duration elapsedTime;
 
@@ -569,7 +564,7 @@ final class ProgramExecutionInterrupted extends ProgramExecutionState {
   final int? lineReached;
   final int errorCount;
 
-  const ProgramExecutionInterrupted({
+  const ProgramRunInterrupted({
     required this.programFile,
     required this.elapsedTime,
     this.lineReached,
@@ -590,7 +585,7 @@ final class ProgramExecutionInterrupted extends ProgramExecutionState {
 /// Entered when an alarm fires while the FSM is in Running or Paused. The
 /// run's outcome is published as it is entered, and the state returns to
 /// Idle in the same step (§spec:derived-state, run outcomes).
-final class ProgramExecutionError extends ProgramExecutionState {
+final class ProgramRunError extends ProgramRunState {
   final GCodeFile programFile;
   final int? alarmCode;
 
@@ -605,7 +600,7 @@ final class ProgramExecutionError extends ProgramExecutionState {
   final int errorCount;
   final DateTime startTime;
 
-  const ProgramExecutionError({
+  const ProgramRunError({
     required this.programFile,
     this.alarmCode,
     this.eStopped = false,
@@ -628,7 +623,7 @@ final class ProgramExecutionError extends ProgramExecutionState {
 }
 
 /// Program completed successfully
-final class ProgramExecutionCompleted extends ProgramExecutionState {
+final class ProgramRunCompleted extends ProgramRunState {
   final GCodeFile programFile;
   final int totalCommands;
   final List<StreamingError> streamingErrors;
@@ -636,7 +631,7 @@ final class ProgramExecutionCompleted extends ProgramExecutionState {
   final DateTime completionTime;
   final Duration executionDuration;
 
-  ProgramExecutionCompleted({
+  ProgramRunCompleted({
     required this.programFile,
     required this.totalCommands,
     required this.startTime,
@@ -657,19 +652,19 @@ final class ProgramExecutionCompleted extends ProgramExecutionState {
 }
 
 /// The run phase the execution rules reason about, for [state].
-RunPhase runPhaseOf(ProgramExecutionState state) => switch (state) {
-  ProgramExecutionInitial() || ProgramExecutionIdle() => RunPhase.notRunning,
-  ProgramExecutionStarting() => RunPhase.starting,
-  ProgramExecutionRunning() => RunPhase.running,
-  ProgramExecutionPaused() => RunPhase.paused,
-  ProgramExecutionToolChange() => RunPhase.toolChange,
-  ProgramExecutionAborting() => RunPhase.aborting,
-  ProgramExecutionStopping() => RunPhase.stopping,
-  ProgramExecutionStopped(confirmed: false) => RunPhase.stopUnconfirmed,
-  ProgramExecutionStopped() ||
-  ProgramExecutionCompleted() ||
-  ProgramExecutionError() => RunPhase.ended,
-  ProgramExecutionInterrupted() => RunPhase.interrupted,
+RunPhase runPhaseOf(ProgramRunState state) => switch (state) {
+  ProgramRunInitial() || ProgramRunIdle() => RunPhase.notRunning,
+  ProgramRunStarting() => RunPhase.starting,
+  ProgramRunning() => RunPhase.running,
+  ProgramRunPaused() => RunPhase.paused,
+  ProgramRunToolChange() => RunPhase.toolChange,
+  ProgramRunAborting() => RunPhase.aborting,
+  ProgramRunStopping() => RunPhase.stopping,
+  ProgramRunStopped(confirmed: false) => RunPhase.stopUnconfirmed,
+  ProgramRunStopped() ||
+  ProgramRunCompleted() ||
+  ProgramRunError() => RunPhase.ended,
+  ProgramRunInterrupted() => RunPhase.interrupted,
 };
 
 /// Where a Stop and a Resume would go in [execution] with the controller
@@ -681,7 +676,7 @@ RunPhase runPhaseOf(ProgramExecutionState state) => switch (state) {
 /// offers Stop and Resume by it, so a control is offered exactly when its
 /// request would go somewhere.
 ({ControlRoute stop, ControlRoute resume}) runControlRoutes({
-  required ProgramExecutionState execution,
+  required ProgramRunState execution,
   required ActivityState? activity,
   required Set<MachineCapability> capabilities,
 }) => _routesIn(

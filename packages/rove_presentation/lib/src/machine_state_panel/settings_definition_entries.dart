@@ -57,7 +57,7 @@ MachineDefinition? composeMachineDefinition({
 }) {
   final configDefinition = switch (configuration) {
     MachineConfigurationUpdated(:final definition) => definition,
-    _ => null,
+    MachineConfigurationInitial() => null,
   };
   if (settings is! SettingsManagementLoaded ||
       !settings.isFullyLoaded ||
@@ -70,7 +70,7 @@ MachineDefinition? composeMachineDefinition({
       for (final entry in configuration.settings.entries)
         entry.key: entry.value.value,
     },
-    _ => const <int, String>{},
+    MachineConfigurationInitial() => const <int, String>{},
   };
   final entries = settingsDefinitionEntries(settings: settings, values: values);
   if (entries.isEmpty) return configDefinition;

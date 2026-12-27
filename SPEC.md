@@ -260,7 +260,7 @@ conflict with the layered architecture.
 exclusively from FSMs, never from lower-level sources (transport
 streams, connection services). `SystemLifecycleCubit` is the single
 source for "is the machine reachable and what mode is it in." Feature
-BLoCs (`JoggingBloc`, `HomingBloc`, `ProgramExecutionBloc`) are the
+BLoCs (`JoggingBloc`, `HomingBloc`, `ProgramRunBloc`) are the
 single source for feature-specific state. The UI never re-derives
 these answers from infrastructure.
 
@@ -313,7 +313,7 @@ named scopes) would achieve similar isolation at runtime but adds
 registration complexity and is invisible to static analysis.
 
 **Enforcement boundary**: `SystemLifecycleCubit` and feature BLoCs
-(`JoggingBloc`, `HomingBloc`, `ProgramExecutionBloc`, etc.) are
+(`JoggingBloc`, `HomingBloc`, `ProgramRunBloc`, etc.) are
 exported. Internal data sources (`MachineStateCubit`, `ConnectionBloc`,
 `MachineInitializationService`) are not exported from
 `rove_application`. They remain accessible within the package for DI
@@ -683,7 +683,7 @@ derived via pattern-match on `SystemLifecycleOperational`. This
 prevents `SystemLifecycle` from accumulating feature-specific knowledge.
 
 **Consumer pattern**: Feature-level state machines (JoggingBloc,
-ProgramExecutionBloc, SceneManager) consume the system lifecycle as a
+ProgramRunBloc, SceneManager) consume the system lifecycle as a
 single input signal rather than independently querying connection
 status, initialization progress, and machine state. Each feature
 pattern-matches on `SystemLifecycleOperational` and composes the
@@ -692,7 +692,7 @@ machine mode with its own internal state to determine valid operations:
 - **JoggingBloc**: `_canJog()` — the `canJog` capability, which the
   lifecycle withholds while the configuration is owed
 - **HomingBloc**: `_canHome()` — `machineStatus ∈ {Idle, Alarm}`
-- **ProgramExecutionBloc**: `_canStartJob()` — the `canRunProgram`
+- **ProgramRunBloc**: `_canStartJob()` — the `canRunProgram`
   capability, which the lifecycle withholds while the configuration is
   owed
 - **SceneManager**: `operational` → flush; not `operational` → clear
@@ -1169,7 +1169,7 @@ the inputs its key covers.
 
 | Owner | Derivation | Inputs |
 |---|---|---|
-| `ProgramExecutionBloc` | Run time profile (§spec:execution-time-estimation) | Program, machine definition |
+| `ProgramRunBloc` | Run time profile (§spec:execution-time-estimation) | Program, its program shape, machine definition |
 | `ProgramExecutionUseCase` | Controller-paced run projection (§spec:execution-pacing) | Open program path, program held for it, link generation |
 | `GCodeProcessor` | Program shape (§spec:pre-run-validation) | Program, start modes |
 | `PreRunValidationCubit` | Stage 1 report and its envelope classification (§spec:pre-run-validation) | Program shape, start position, work coordinate offset, work envelope |
@@ -1365,7 +1365,7 @@ all UserTasks, not just guidance (§spec:user-tasks).
 **Rung 11 — Ready to cut**: The final guidance UserTask. Styled as
 `UserTaskType.guidance` but visually distinguished (green) to signal
 that all preconditions are met. The default action is "Start Job,"
-which dispatches to `ProgramExecutionBloc`.
+which dispatches to `ProgramRunBloc`.
 
 **Validation gates Ready, but is not a rung.** Pre-run validation
 (§spec:controller-interpreter-validation) runs autonomously on program
@@ -2681,7 +2681,11 @@ The system meets the budget under five rules:
   §spec:ui-rendering-performance).
 - **The UI isolate does only frame work.** Work that scales with
   program size shall run off the UI isolate, so loading or re-deriving
-  a large program costs no frames (§spec:off-isolate-geometry).
+  a large program costs no frames (§spec:off-isolate-geometry). The
+  parse of the loaded program, and its parse again in other start modes,
+  shall run on a background isolate that hands its result over without a
+  copy. A newer program, a clear or other start modes supersede a parse in
+  flight, and a superseded parse shall report nothing.
 - **Steady state allocates nothing that outlives a frame.** Per-frame
   and per-report paths shall reuse their native and GPU resources and
   release what they create. An asynchronous update that spans frames
@@ -3335,7 +3339,7 @@ equivalent) whenever a job is actively streaming:
 |-------|--------|---------|
 | `lastFilePath` | `FileManagementBloc` | Reload the G-code file on restart |
 | `lastFileHash` | SHA-256 of file bytes | Detect if the file changed between sessions |
-| `lastLn` | `ProgramExecutionBloc` `Ln:` updates | Last confirmed executed line number |
+| `lastLn` | `ProgramRunBloc` `Ln:` updates | Last confirmed executed line number |
 | `controllerUrl` | `ConnectionBloc` | Match persistence record to the correct controller |
 
 **Recovery behavior on app restart**: When the app launches and
@@ -5474,7 +5478,7 @@ provides real-time operator overrides for feed, rapid, and spindle rates.
 #### Control surface state sourcing
 
 Program execution carries two independent state machines: the
-**program/interpreter** lifecycle (`ProgramExecutionState`: running,
+**program/interpreter** lifecycle (`ProgramRunState`: running,
 aborting, completed, error — what the interpreter is doing) and the
 **motion executor** (`ActivityState`: executing, holding, idle,
 tool-changing — what the machine is physically doing). On LinuxCNC the
@@ -5487,8 +5491,8 @@ depth) into the motion system before motion stops.
 FSM.** Pause/feed-hold, Resume, Stop, the run-button mode, the visualizer
 FAB, and rate overrides derive their enabled/icon state from
 `ActivityState`. Program/interpreter status — the status chip, progress,
-abort/error citation, completion — derives from `ProgramExecutionState`.
-The action still dispatches to `ProgramExecutionBloc`; only the
+abort/error citation, completion — derives from `ProgramRunState`.
+The action still dispatches to `ProgramRunBloc`; only the
 enable/icon derivation is motion-sourced.
 
 **Why**: during an abort drain motion is still executing, so the operator
@@ -5505,7 +5509,7 @@ states are added. Two such merge points exist: `resolveExecutionControls`
 `resolveExecutionCursor` (the active line / program lines / motion-index
 map, read by both the gcode overlay and the 3D scene). The cursor merge
 point is why the two visualizers stay in lockstep on the current line:
-they previously each switched on `ProgramExecutionState` independently and
+they previously each switched on `ProgramRunState` independently and
 drifted when one handled the abort-drain state and the other did not.
 
 #### Run Control Routing
@@ -5529,7 +5533,7 @@ released only while it offers `canResume` (§spec:capability-provenance).
   on grblHAL, the abort on LinuxCNC), with no job loaded as well. Stop
   shall be refused only for a machine at rest with no run, where the
   control is not offered.
-- A stop shall be in flight (`ProgramExecutionStopping`) from the moment
+- A stop shall be in flight (`ProgramRunStopping`) from the moment
   it is written until the controller reports the machine at rest or the
   link closes. A run stopped this way then ends as Stopped; a stop with no
   run returns to the state it was sent from. While a stop is in flight a
@@ -5781,7 +5785,7 @@ Feed hold pauses motion (decelerate → `Hold:0`). Cycle start resumes.
 Soft reset aborts, clears the planner, and requires re-homing. See
 grblHAL real-time command documentation for byte values.
 
-`ProgramExecutionError` captures alarm-during-execution. Entered when
+`ProgramRunError` captures alarm-during-execution. Entered when
 an alarm fires while the FSM is in Running or Paused. Holds
 `alarmCode`. Its outcome shall be published as it is entered, and the
 state shall return to Idle in the same step (§spec:derived-state, run
@@ -5810,13 +5814,13 @@ before the operator had read where the job stopped.
 
 The execution FSM must reconcile with controller state changes that
 originate outside the sender — console soft reset (0x18), physical
-e-stop, or firmware-initiated reset. These bypass `ProgramExecutionBloc` event
+e-stop, or firmware-initiated reset. These bypass `ProgramRunBloc` event
 dispatch: the controller returns to Idle but the bloc remains in
 Paused, ToolChange, or Running.
 
 **Why this matters**: Every execution-aware UI element
 (`GCodeOverlay`, Run Job sidebar, 3D execution cursor, status bar)
-reads from `ProgramExecutionBloc`. If the bloc stays in a stale
+reads from `ProgramRunBloc`. If the bloc stays in a stale
 state, these consumers display the old line number and status while
 the controller has moved on. The machine position marker (driven by
 `MachineCoordinatesCubit` from realtime reports) updates correctly,
@@ -5875,7 +5879,7 @@ primary action is "confirm tool change" rather than "feed hold." A
 dedicated sealed class forces every UI consumer to handle the tool
 change case explicitly.
 
-`ProgramExecutionToolChange` carries:
+`ProgramRunToolChange` carries:
 
 - `targetToolNumber` — T word from the M6 line.
 - `preChangePosition` — machine position at M6, for return routing.
@@ -5905,7 +5909,7 @@ the buffered program lines' (§spec:grblhal-message-routing).
 **FAB behavior**: The feed hold overlay shows a purple play button
 with "Confirm Tool Change" tooltip. Purple matches the status bar
 color for Tool state. Tapping sends
-`ProgramExecutionToolChangeConfirmed`.
+`ProgramRunToolChangeConfirmed`.
 
 **Stop**: `SoftResetCommand` aborts the job. The operator can
 always stop during tool change.
@@ -5925,7 +5929,9 @@ geometry: each segment's distance divided by its effective feed rate —
 programmed feed for cuts (G1/G2/G3), the machine's rapid rate (slowest
 linear axis) for rapids (G0). One estimate serves both backends; Rove holds
 the program bytes either way (grbl reads the local folder, LinuxCNC fetched
-them to render). Before start the whole job is ahead, so the pane shows the
+them to render). The geometry is the parse the scene draws, in the
+controller's start modes, so the estimate reads the program's feeds and
+distances in the units it will run in. Before start the whole job is ahead, so the pane shows the
 remaining time equal to the total.
 
 Remaining time scales the total by remaining progress, not by summing
@@ -6982,7 +6988,7 @@ directly.
 ##### Orchestration
 
 A `ToolChangeOrchestrator` use case owns phase-by-phase
-execution. On entering Tool state, `ProgramExecutionBloc` builds
+execution. On entering Tool state, `ProgramRunBloc` builds
 the workflow (reading destinations from the active profile,
 `toolChange` coordinates from `$#`, pre-M6 position from its own
 state) and hands it to the orchestrator. The orchestrator:
@@ -6993,12 +6999,12 @@ state) and hands it to the orchestrator. The orchestrator:
 - Emits a per-phase UserTask for each `ToolChangeOperatorPause`
   when it becomes active, and clears it on confirmation.
 - Advances the phase cursor, reporting progress back to
-  `ProgramExecutionBloc` so the bloc's `ProgramExecutionToolChange`
+  `ProgramRunBloc` so the bloc's `ProgramRunToolChange`
   state carries the current phase index for UI consumers.
 - Reports workflow completion, at which point the bloc resumes
   program streaming via `CycleStartCommand`.
 
-`ProgramExecutionToolChange` stays the active FSM state from M6
+`ProgramRunToolChange` stays the active FSM state from M6
 detection through workflow completion. The bloc does not gain new
 states per phase; phase advancement is visible as updates to
 `currentPhaseIndex` and the active per-phase UserTask.
@@ -9300,7 +9306,7 @@ CPU everywhere.
 
 - **Derived view-model cubits**: Hot panels consume a single
   read-only projection of their source blocs
-  (`StatusBarViewCubit`, `DROViewCubit`, `RunJobPanelCubit`,
+  (`StatusBarViewCubit`, `DROViewCubit`, `RunJobViewCubit`,
   `MachineStatePanelCubit`) instead of composing multiple
   `BlocBuilder`s. Source blocs are not merged; the view-model
   cubit is a projection.
@@ -10001,6 +10007,9 @@ its override at once. A program that cannot be read shall leave no
 verdict, and a task that offers no dismiss action shall say it could not
 be read.
 
+While the selected program is parsed in the controller's start modes, no
+verdict shall stand, and the start gate shall refuse the program.
+
 While Stage 2 runs, the verdict a start reads shall be Stage 1's for the
 selected program. A Stage 2 result refines that verdict, and a start shall
 cancel a Stage 2 run in progress.
@@ -10126,7 +10135,7 @@ verdict's start position equals the machine position. During a run,
 the start position shall be held, as the start modes are. The toolpath
 shall stay where the run placed it.
 
-The run's owner, `ProgramExecutionBloc`, shall record the start
+The run's owner, `ProgramRunBloc`, shall record the start
 position at the start gate and publish it while the state keeps the
 run. The scene and validation shall read it there and shall hold no
 start position of their own. A run projected from the controller on
@@ -11586,6 +11595,13 @@ Every extracted package carries its own analysis configuration. CI
 enforces all checks as blocking — no advisory-only gates that
 accumulate ignored violations.
 
+**Bloc surface**: CI shall run the recommended rules of `bloc_lint` on
+every package that holds a bloc or a cubit. A bloc's public surface is
+its events and its state. A query that another part reads
+synchronously, such as the start refusal, may stay a member of the bloc
+under an `ignore:` comment that names the rule, so each one is a visible
+exception and a further one fails the build.
+
 **Code conventions** (review-enforced where no lint exists):
 
 - **Imports**: package imports (`package:<name>/…`) for cross-package
@@ -11685,7 +11701,7 @@ sees the change. An earlier decision (ADR-013, 2025) excluded
 timestamps from `props` to avoid spurious emissions; it is superseded
 — silently dropping semantically distinct states is a worse failure
 mode than extra emissions. Timestamp fields
-(`MachineAlarm.detectedAt`, `ProgramExecutionRunning.lastUpdate`) are
+(`MachineAlarm.detectedAt`, `ProgramRunning.lastUpdate`) are
 in `props` deliberately: they distinguish occurrences.
 
 **Analysis rule coverage**: The analysis configuration targets

@@ -51,12 +51,12 @@ void main() {
       ScriptedRun.run(backend: backend, program: _program, (run) {
         run.connect();
         if (backend == ControllerBackend.grblHal) {
-          run.request(const ProgramExecutionStartRequested());
+          run.request(const ProgramRunStartRequested());
         } else {
           run.reportLoadedProgram();
         }
         run.report(_executing);
-        expect(run.state, isA<ProgramExecutionRunning>());
+        expect(run.state, isA<ProgramRunning>());
         body(run);
       });
     });
@@ -65,22 +65,22 @@ void main() {
   /// Brings the run to a pause, as its backend does.
   void pause(ScriptedRun run) {
     if (run.backend == ControllerBackend.grblHal) {
-      run.request(const ProgramExecutionPauseRequested());
+      run.request(const ProgramRunPauseRequested());
     } else {
       run.report(_holding);
     }
-    expect(run.state, isA<ProgramExecutionPaused>());
+    expect(run.state, isA<ProgramRunPaused>());
   }
 
-  final failedOnAlarm = isA<ProgramExecutionError>()
+  final failedOnAlarm = isA<ProgramRunError>()
       .having((s) => s.alarmCode, 'alarmCode', _alarmCode)
       .having((s) => s.eStopped, 'eStopped', isFalse)
       .having((s) => s.machineOff, 'machineOff', isFalse);
-  final endedMachineOff = isA<ProgramExecutionError>()
+  final endedMachineOff = isA<ProgramRunError>()
       .having((s) => s.machineOff, 'machineOff', isTrue)
       .having((s) => s.eStopped, 'eStopped', isFalse)
       .having((s) => s.alarmCode, 'alarmCode', isNull);
-  final endedOnEStop = isA<ProgramExecutionError>()
+  final endedOnEStop = isA<ProgramRunError>()
       .having((s) => s.eStopped, 'eStopped', isTrue)
       .having((s) => s.machineOff, 'machineOff', isFalse);
 
@@ -92,7 +92,7 @@ void main() {
         run.report(_idle, safety: _alarm);
 
         expect(run.ended, failedOnAlarm);
-        expect(run.state, isA<ProgramExecutionIdle>());
+        expect(run.state, isA<ProgramRunIdle>());
       });
 
       testRun('ends a paused program as failed', backend, (run) {
@@ -105,7 +105,7 @@ void main() {
 
       testRun('ends a program at a tool change as failed', backend, (run) {
         run.report(const ActivityToolChanging());
-        expect(run.state, isA<ProgramExecutionToolChange>());
+        expect(run.state, isA<ProgramRunToolChange>());
 
         run.report(_idle, safety: _alarm);
 
@@ -137,7 +137,7 @@ void main() {
           ..report(_idle, safety: _alarm)
           ..report(_idle);
 
-        expect(run.state, isA<ProgramExecutionIdle>());
+        expect(run.state, isA<ProgramRunIdle>());
         expect(run.stack.journal.state.entries, hasLength(entries));
       });
     });
@@ -171,7 +171,7 @@ void main() {
 
         run.report(_idle, safety: _eStop);
 
-        expect(run.state, isA<ProgramExecutionIdle>());
+        expect(run.state, isA<ProgramRunIdle>());
         expect(run.stack.journal.state.entries, hasLength(entries));
       });
     });
@@ -184,7 +184,7 @@ void main() {
         (run) {
           run.report(_idle, safety: _machineOff);
 
-          expect(run.state, isA<ProgramExecutionRunning>());
+          expect(run.state, isA<ProgramRunning>());
         },
       );
 
@@ -230,7 +230,7 @@ void main() {
           ..report(_executing)
           ..elapse(_settleWindow);
 
-        expect(run.state, isA<ProgramExecutionRunning>());
+        expect(run.state, isA<ProgramRunning>());
       });
 
       testRun('ends a paused run as machine off', backend, (run) {
@@ -283,13 +283,13 @@ void main() {
     ControllerBackend.linuxCnc,
     (run) {
       run.reportControllerError('Requested tool 2 not found');
-      expect(run.state, isA<ProgramExecutionAborting>());
+      expect(run.state, isA<ProgramRunAborting>());
 
       run.report(_executing, safety: _alarm);
-      expect(run.state, isA<ProgramExecutionAborting>());
+      expect(run.state, isA<ProgramRunAborting>());
 
       run.report(_idle);
-      expect(run.ended, isA<ProgramExecutionError>());
+      expect(run.ended, isA<ProgramRunError>());
     },
   );
 }

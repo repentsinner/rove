@@ -69,25 +69,25 @@ initialized, just locked for safety.
 
 ## Program Execution FSM
 
-**Source**: `packages/rove_application/lib/src/blocs/program_execution/`
+**Source**: `packages/rove_application/lib/src/blocs/program_run/`
 
 ### States
 
-- `ProgramExecutionInitial`
-- `ProgramExecutionIdle`: Ready to start.
-- `ProgramExecutionStarting`: Transition to running.
-- `ProgramExecutionRunning`: carries a `toolChangePending: bool`
+- `ProgramRunInitial`
+- `ProgramRunIdle`: Ready to start.
+- `ProgramRunStarting`: Transition to running.
+- `ProgramRunning`: carries a `toolChangePending: bool`
   field — true when the machine has entered the `tool` state and
   is waiting on operator confirmation.
-- `ProgramExecutionPaused`: Feed hold active.
-- `ProgramExecutionStopping`: Transition to stopped.
-- `ProgramExecutionStopped`: Operator stopped the program.
-- `ProgramExecutionCompleted`: Program finished.
-- `ProgramExecutionError`: Alarm fired during execution.
+- `ProgramRunPaused`: Feed hold active.
+- `ProgramRunStopping`: Transition to stopped.
+- `ProgramRunStopped`: Operator stopped the program.
+- `ProgramRunCompleted`: Program finished.
+- `ProgramRunError`: Alarm fired during execution.
 
 ### Tool-change events
 
-- `ProgramExecutionToolChangeConfirmed`: Operator confirms the tool
+- `ProgramRunToolChangeConfirmed`: Operator confirms the tool
   change; the BLoC sends cycle start to resume.
 
 ### Valid transitions
@@ -135,7 +135,7 @@ Also appears in start/resume contexts.
 
 ## M6 Tool Change Handling
 
-**Source**: `packages/rove_application/lib/src/blocs/program_execution/program_execution_bloc.dart`
+**Source**: `packages/rove_application/lib/src/blocs/program_run/program_run_bloc.dart`
 
 ### Detection
 
@@ -159,13 +159,13 @@ if (event.status == MachineStatus.tool) {
 
 ### Confirmation and resume
 
-The `ProgramExecutionToolChangeConfirmed` event sends cycle start via
+The `ProgramRunToolChangeConfirmed` event sends cycle start via
 `resumeProgram()`:
 
 ```dart
 Future<void> _onToolChangeConfirmed(
-  ProgramExecutionToolChangeConfirmed event,
-  Emitter<ProgramExecutionState> emit,
+  ProgramRunToolChangeConfirmed event,
+  Emitter<ProgramRunState> emit,
 ) async {
   _log.info('Tool change confirmed — sending cycle start and resuming');
 
@@ -186,7 +186,7 @@ Running (toolChangePending = false)
   ↓  M6 executed; machine enters Tool state
 Running (toolChangePending = true)
   ↓  UI displays tool-change prompt
-ProgramExecutionToolChangeConfirmed event
+ProgramRunToolChangeConfirmed event
   ↓  BLoC sends cycle start via resumeProgram()
 Running (toolChangePending = false)
   ↓  streaming resumes, execution continues
@@ -233,4 +233,4 @@ final canStartWithLifecycle = isMachineIdle && controlStates.canStart;
 ```
 
 Tool-change confirmation is implicit in
-`ProgramExecutionRunning.toolChangePending`.
+`ProgramRunning.toolChangePending`.

@@ -66,8 +66,10 @@ class PinsSignalsCubit extends Cubit<PinsSignalsState>
   final HalIntrospectionService _introspection;
   final Duration _pollInterval;
 
+  final ConnectionStateProvider _link;
+
   @override
-  final ConnectionStateProvider link;
+  ConnectionStateProvider get link => _link;
 
   Timer? _timer;
   bool _visible = false;
@@ -81,7 +83,7 @@ class PinsSignalsCubit extends Cubit<PinsSignalsState>
   }) : _introspection = introspectionService,
        _journal = eventJournal,
        _pollInterval = pollInterval,
-       link = connectionProvider,
+       _link = connectionProvider,
        super(const PinsSignalsInitial()) {
     followLink();
   }

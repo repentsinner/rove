@@ -89,7 +89,7 @@ void main() {
     await app.startProgram();
     await app.waitFor(
       (app) =>
-          app.execution.state is ProgramExecutionToolChange &&
+          app.execution.state is ProgramRunToolChange &&
           _activityShown(app) is ActivityToolChanging &&
           _showsToolChangeTask(app),
       'the run to hold at the tool change',
@@ -99,7 +99,7 @@ void main() {
 
     await app.stopProgram();
 
-    expect(app.runEnd, isA<ProgramExecutionStopped>());
+    expect(app.runEnd, isA<ProgramRunStopped>());
     await app.waitFor(
       (app) =>
           _activityShown(app) is ActivityIdle && !_showsToolChangeTask(app),

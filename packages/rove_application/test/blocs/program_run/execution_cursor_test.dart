@@ -12,7 +12,7 @@ void main() {
     // The single merge point: every active-program state must yield the same
     // cursor shape so the 3D scene and the gcode overlay cannot drift.
     test('all active states yield the cursor at the same line', () {
-      final running = ProgramExecutionRunning(
+      final running = ProgramRunning(
         programFile: file,
         totalCommands: 3,
         commandsSent: 1,
@@ -24,7 +24,7 @@ void main() {
         commandToMotionIndex: commandToMotionIndex,
         totalMotionCommands: totalMotionCommands,
       );
-      final paused = ProgramExecutionPaused(
+      final paused = ProgramRunPaused(
         programFile: file,
         totalCommands: 3,
         commandsSent: 1,
@@ -35,7 +35,7 @@ void main() {
         commandToMotionIndex: commandToMotionIndex,
         totalMotionCommands: totalMotionCommands,
       );
-      final toolChange = ProgramExecutionToolChange(
+      final toolChange = ProgramRunToolChange(
         programFile: file,
         totalCommands: 3,
         commandsSent: 1,
@@ -46,7 +46,7 @@ void main() {
         commandToMotionIndex: commandToMotionIndex,
         totalMotionCommands: totalMotionCommands,
       );
-      final aborting = ProgramExecutionAborting(
+      final aborting = ProgramRunAborting(
         programFile: file,
         startTime: DateTime(2026),
         currentLineIndex: 1,
@@ -75,12 +75,12 @@ void main() {
     });
 
     test('idle and terminal states yield no cursor', () {
-      for (final exec in <ProgramExecutionState>[
-        const ProgramExecutionInitial(),
-        const ProgramExecutionIdle(),
-        ProgramExecutionStarting(programFile: file, startTime: DateTime(2026)),
-        ProgramExecutionError(programFile: file, startTime: DateTime(2026)),
-        ProgramExecutionCompleted(
+      for (final exec in <ProgramRunState>[
+        const ProgramRunInitial(),
+        const ProgramRunIdle(),
+        ProgramRunStarting(programFile: file, startTime: DateTime(2026)),
+        ProgramRunError(programFile: file, startTime: DateTime(2026)),
+        ProgramRunCompleted(
           programFile: file,
           totalCommands: 3,
           startTime: DateTime(2026),

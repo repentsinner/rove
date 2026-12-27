@@ -45,7 +45,7 @@ bool _startsMatch(StartPosition? computed, StartPosition? current) =>
 /// Neutral publication point for the latest pre-run validation verdict.
 ///
 /// [PreRunValidationCubit] owns the verdict and publishes each state here;
-/// [ProgramExecutionBloc] reads it at cycle-start to enforce the start gate
+/// [ProgramRunBloc] reads it at cycle-start to enforce the start gate
 /// (§spec:program-execution). This breaks the construction cycle — the
 /// cubit depends on the bloc, so the bloc cannot depend on the cubit —
 /// without the bloc re-deriving the predicate (§spec:system-lifecycle
@@ -59,6 +59,7 @@ class PreRunValidationGate {
   PreRunValidationState _state = const PreRunValidationIdle();
   ValidationInputs? _inputs;
   bool _holdsMachine = false;
+  bool _awaitsParse = false;
 
   /// Reads the validation inputs as their owners hold them now, or null
   /// when no program is loaded. The cubit installs it.
@@ -83,15 +84,18 @@ class PreRunValidationGate {
 
   /// Publishes [state], computed from [inputs]. [holdsMachine] is whether
   /// the validation [state] reports in progress holds the controller where
-  /// no motion executes, as check mode does.
+  /// no motion executes, as check mode does. [awaitsParse] is whether it
+  /// waits for the program's parse in the modes a start would run it in.
   void publish(
     PreRunValidationState state, {
     ValidationInputs? inputs,
     bool holdsMachine = false,
+    bool awaitsParse = false,
   }) {
     _state = state;
     _inputs = inputs;
     _holdsMachine = holdsMachine;
+    _awaitsParse = awaitsParse;
     onChanged?.call();
   }
 
@@ -103,10 +107,13 @@ class PreRunValidationGate {
   /// executes nothing, and leaving check mode resets the controller under
   /// the run.
   ///
+  /// A validation that waits for a parse names no program either: nothing
+  /// has checked the moves the controller would make.
+  ///
   /// A verdict that reads a start position names its program only while
   /// the machine is at rest at that position, so it needs one to be known.
   GCodeFile? get validatedProgram {
-    if (_holdsMachine) return null;
+    if (_holdsMachine || _awaitsParse) return null;
     final program = _state.program;
     final computed = _inputs;
     final read = readInputs;

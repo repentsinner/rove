@@ -15,7 +15,7 @@ import '../helpers/stub_source.dart';
 /// Stop of motion no run of Rove's owns goes to the controller.
 void main() {
   Future<void> pumpRunJob(WidgetTester tester, RunJobViewState state) async {
-    final panelCubit = MockRunJobPanelCubit();
+    final panelCubit = MockRunJobViewCubit();
     final source = StubSource(state)..stub(panelCubit);
     addTearDown(source.close);
     final fileBloc = MockFileManagementBloc();
@@ -24,7 +24,7 @@ void main() {
     await pumpWithProviders(
       tester,
       const RunJob(),
-      runJobPanelCubit: panelCubit,
+      runJobViewCubit: panelCubit,
       fileManagementBloc: fileBloc,
     );
   }

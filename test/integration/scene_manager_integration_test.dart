@@ -32,9 +32,8 @@ class MockSystemLifecycleCubit extends MockCubit<SystemLifecycleState>
 
 class MockCameraDirectorService extends Mock implements CameraDirectorService {}
 
-class MockProgramExecutionBloc
-    extends MockBloc<ProgramExecutionEvent, ProgramExecutionState>
-    implements ProgramExecutionBloc {}
+class MockProgramRunBloc extends MockBloc<ProgramRunEvent, ProgramRunState>
+    implements ProgramRunBloc {}
 
 void main() {
   group('SceneManager Integration Tests', () {
@@ -43,7 +42,7 @@ void main() {
     late MockMachineCoordinatesCubit mockMachineCoordinatesCubit;
     late MockSystemLifecycleCubit mockSystemLifecycleCubit;
     late MockCameraDirectorService mockCameraDirectorService;
-    late MockProgramExecutionBloc mockProgramExecutionBloc;
+    late MockProgramRunBloc mockProgramRunBloc;
 
     setUp(() {
       mockRouteManagementCubit = MockRouteManagementCubit();
@@ -54,7 +53,7 @@ void main() {
         () => mockSystemLifecycleCubit.state,
       ).thenReturn(SystemLifecycleState(SystemLifecycle.disconnected()));
       mockCameraDirectorService = MockCameraDirectorService();
-      mockProgramExecutionBloc = MockProgramExecutionBloc();
+      mockProgramRunBloc = MockProgramRunBloc();
     });
 
     test('scene manager initializes with empty scene', () async {
@@ -64,13 +63,13 @@ void main() {
           configuration: mockMachineConfigurationCubit,
           coordinates: mockMachineCoordinatesCubit,
           lifecycle: mockSystemLifecycleCubit,
-          execution: mockProgramExecutionBloc,
+          execution: mockProgramRunBloc,
         ),
         CubitSceneSnapshots(
           coordinates: mockMachineCoordinatesCubit,
           routes: mockRouteManagementCubit,
           lifecycle: mockSystemLifecycleCubit,
-          execution: mockProgramExecutionBloc,
+          execution: mockProgramRunBloc,
           performance: _PerformanceCubit(),
         ),
         mockCameraDirectorService,
@@ -89,13 +88,13 @@ void main() {
           configuration: mockMachineConfigurationCubit,
           coordinates: mockMachineCoordinatesCubit,
           lifecycle: mockSystemLifecycleCubit,
-          execution: mockProgramExecutionBloc,
+          execution: mockProgramRunBloc,
         ),
         CubitSceneSnapshots(
           coordinates: mockMachineCoordinatesCubit,
           routes: mockRouteManagementCubit,
           lifecycle: mockSystemLifecycleCubit,
-          execution: mockProgramExecutionBloc,
+          execution: mockProgramRunBloc,
           performance: _PerformanceCubit(),
         ),
         mockCameraDirectorService,

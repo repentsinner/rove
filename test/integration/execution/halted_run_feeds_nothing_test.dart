@@ -48,9 +48,9 @@ void main() {
         (run) {
           run
             ..connect()
-            ..request(const ProgramExecutionStartRequested())
+            ..request(const ProgramRunStartRequested())
             ..report(_executing);
-          expect(run.state, isA<ProgramExecutionRunning>());
+          expect(run.state, isA<ProgramRunning>());
           body(run);
         },
       );
@@ -71,36 +71,36 @@ void main() {
         ..flowHold()
         ..flowRelease();
       run
-        ..request(const ProgramExecutionResumeRequested())
-        ..request(const ProgramExecutionToolChangeConfirmed())
+        ..request(const ProgramRunResumeRequested())
+        ..request(const ProgramRunToolChangeConfirmed())
         ..acknowledge()
         ..acknowledge()
         ..report(_holding)
-        ..request(const ProgramExecutionResumeRequested())
+        ..request(const ProgramRunResumeRequested())
         ..acknowledge()
         ..goStale()
         ..report(_idle)
         ..acknowledge();
 
       expect(run.fedLines, hasLength(fed));
-      expect(run.ended, isA<ProgramExecutionError>());
+      expect(run.ended, isA<ProgramRunError>());
     });
   }
 
   testRun('after a halt at a tool change, the confirmation and '
       'acknowledgments feed nothing', (run) {
     run.report(const ActivityToolChanging());
-    expect(run.state, isA<ProgramExecutionToolChange>());
+    expect(run.state, isA<ProgramRunToolChange>());
     run.report(const ActivityToolChanging(), safety: _alarm);
     final fed = run.fedLines.length;
 
     run
-      ..request(const ProgramExecutionToolChangeConfirmed())
+      ..request(const ProgramRunToolChangeConfirmed())
       ..acknowledge()
       ..acknowledge();
 
     expect(run.fedLines, hasLength(fed));
-    expect(run.ended, isA<ProgramExecutionError>());
+    expect(run.ended, isA<ProgramRunError>());
   });
 
   // The link's record confirms rest on the second idle report, so the run
@@ -121,8 +121,8 @@ void main() {
         '<Alarm|MPos:0,0,0|Bf:35,1023>',
       ]);
 
-      expect(run.ended, isA<ProgramExecutionCompleted>());
-      expect(run.state, isA<ProgramExecutionIdle>());
+      expect(run.ended, isA<ProgramRunCompleted>());
+      expect(run.state, isA<ProgramRunIdle>());
       expect(_outcome(run).summary, 'Completed job.ngc');
       expect(_outcome(run).attention, isNull);
     },

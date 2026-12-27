@@ -1,6 +1,6 @@
 import 'package:equatable/equatable.dart';
 
-import 'program_execution_bloc.dart';
+import 'program_run_bloc.dart';
 
 /// The execution cursor — the single derivation of "where in the program we
 /// are right now," consumed by every execution surface (the 3D scene and the
@@ -39,36 +39,35 @@ class ExecutionCursor extends Equatable {
 /// state updates both surfaces at once instead of one drifting behind the
 /// other (the bug where the overlay froze through the abort drain while the
 /// scene kept tracking).
-ExecutionCursor? resolveExecutionCursor(ProgramExecutionState exec) =>
-    switch (exec) {
-      ProgramExecutionRunning(
-        :final programLines,
-        :final currentLineIndex,
-        :final commandToMotionIndex,
-        :final totalMotionCommands,
-      ) ||
-      ProgramExecutionPaused(
-        :final programLines,
-        :final currentLineIndex,
-        :final commandToMotionIndex,
-        :final totalMotionCommands,
-      ) ||
-      ProgramExecutionToolChange(
-        :final programLines,
-        :final currentLineIndex,
-        :final commandToMotionIndex,
-        :final totalMotionCommands,
-      ) ||
-      ProgramExecutionAborting(
-        :final programLines,
-        :final currentLineIndex,
-        :final commandToMotionIndex,
-        :final totalMotionCommands,
-      ) => ExecutionCursor(
-        programLines: programLines,
-        activeLineIndex: currentLineIndex,
-        commandToMotionIndex: commandToMotionIndex,
-        totalMotionCommands: totalMotionCommands,
-      ),
-      _ => null,
-    };
+ExecutionCursor? resolveExecutionCursor(ProgramRunState exec) => switch (exec) {
+  ProgramRunning(
+    :final programLines,
+    :final currentLineIndex,
+    :final commandToMotionIndex,
+    :final totalMotionCommands,
+  ) ||
+  ProgramRunPaused(
+    :final programLines,
+    :final currentLineIndex,
+    :final commandToMotionIndex,
+    :final totalMotionCommands,
+  ) ||
+  ProgramRunToolChange(
+    :final programLines,
+    :final currentLineIndex,
+    :final commandToMotionIndex,
+    :final totalMotionCommands,
+  ) ||
+  ProgramRunAborting(
+    :final programLines,
+    :final currentLineIndex,
+    :final commandToMotionIndex,
+    :final totalMotionCommands,
+  ) => ExecutionCursor(
+    programLines: programLines,
+    activeLineIndex: currentLineIndex,
+    commandToMotionIndex: commandToMotionIndex,
+    totalMotionCommands: totalMotionCommands,
+  ),
+  _ => null,
+};

@@ -17,7 +17,7 @@ SceneManager buildSceneManager({
   required SystemLifecycleCubit lifecycle,
   required CameraDirectorService camera,
   required GCodeProcessingService gcode,
-  required ProgramExecutionBloc execution,
+  required ProgramRunBloc execution,
 }) => SceneManager(
   cubitSceneContributors(
     routes: routes,

@@ -35,9 +35,8 @@ class MockSystemLifecycleCubit extends MockCubit<SystemLifecycleState>
 
 class MockCameraDirectorService extends Mock implements CameraDirectorService {}
 
-class MockProgramExecutionBloc
-    extends MockBloc<ProgramExecutionEvent, ProgramExecutionState>
-    implements ProgramExecutionBloc {}
+class MockProgramRunBloc extends MockBloc<ProgramRunEvent, ProgramRunState>
+    implements ProgramRunBloc {}
 
 /// Records the calls SceneManager makes on the rendering backend.
 class RecordingBackend implements CncSceneRendererBackend {
@@ -124,12 +123,12 @@ void main() {
   late MockMachineCoordinatesCubit coordinates;
   late MockSystemLifecycleCubit lifecycle;
   late MockCameraDirectorService camera;
-  late MockProgramExecutionBloc execution;
+  late MockProgramRunBloc execution;
   late StreamController<RouteManagementState> routeStates;
   late StreamController<MachineConfigurationState> configurationStates;
   late StreamController<MachineCoordinatesState> coordinateStates;
   late StreamController<SystemLifecycleState> lifecycleStates;
-  late StreamController<ProgramExecutionState> executionStates;
+  late StreamController<ProgramRunState> executionStates;
   late RecordingBackend backend;
   late SceneManager sceneManager;
 
@@ -197,13 +196,13 @@ void main() {
     coordinates = MockMachineCoordinatesCubit();
     lifecycle = MockSystemLifecycleCubit();
     camera = MockCameraDirectorService();
-    execution = MockProgramExecutionBloc();
+    execution = MockProgramRunBloc();
     routeStates = StreamController<RouteManagementState>.broadcast();
     configurationStates =
         StreamController<MachineConfigurationState>.broadcast();
     coordinateStates = StreamController<MachineCoordinatesState>.broadcast();
     lifecycleStates = StreamController<SystemLifecycleState>.broadcast();
-    executionStates = StreamController<ProgramExecutionState>.broadcast();
+    executionStates = StreamController<ProgramRunState>.broadcast();
 
     when(() => routes.stream).thenAnswer((_) => routeStates.stream);
     when(() => routes.state).thenReturn(const RouteManagementInitial());
@@ -221,7 +220,7 @@ void main() {
     when(() => lifecycle.stream).thenAnswer((_) => lifecycleStates.stream);
     when(() => lifecycle.state).thenReturn(_disconnected);
     when(() => execution.stream).thenAnswer((_) => executionStates.stream);
-    when(() => execution.state).thenReturn(const ProgramExecutionInitial());
+    when(() => execution.state).thenReturn(const ProgramRunInitial());
 
     backend = RecordingBackend();
     sceneManager = buildSceneManager(
@@ -549,7 +548,7 @@ void main() {
 
   group('program execution', () {
     test('with no program running there is no execution progress', () async {
-      executionStates.add(const ProgramExecutionInitial());
+      executionStates.add(const ProgramRunInitial());
       await pumpEventQueue();
 
       expect(sceneManager.toolpathProgress.cursor, isNull);
@@ -560,7 +559,7 @@ void main() {
   /// @spec §spec:off-isolate-geometry — the toolpath's program is the text and start modes of the parse the scene draws
   group('toolpath program', () {
     test('carries the start modes of the parse the scene draws', () async {
-      final processor = GCodeProcessor();
+      final processor = GCodeProcessor(parse: GCodeProcessor.parseHere);
       addTearDown(processor.dispose);
       final manager = buildSceneManager(
         routes: routes,

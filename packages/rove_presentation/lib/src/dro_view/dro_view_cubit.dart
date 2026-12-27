@@ -14,6 +14,7 @@ import 'dro_view_state.dart';
 /// Fixes the reactivity bug where fixture-label changes did not
 /// rebuild the WCS label — the old widget read FixtureTableCubit
 /// imperatively via `context.read` instead of reactively.
+// ignore: prefer_file_naming_conventions
 class DROViewCubit extends Cubit<DROViewState> {
   final MachineCoordinatesCubit _coordinatesCubit;
   final MachinePerformanceCubit _performanceCubit;
@@ -46,15 +47,19 @@ class DROViewCubit extends Cubit<DROViewState> {
 
   void _recompute() {
     final lifecycle = _lifecycleCubit.state;
-    final coords = _coordinatesCubit.state;
-    final perf = _performanceCubit.state;
+    final coords = switch (_coordinatesCubit.state) {
+      final MachineCoordinatesUpdated updated => updated,
+      MachineCoordinatesInitial() => null,
+    };
+    final perf = switch (_performanceCubit.state) {
+      final MachinePerformanceUpdated updated => updated,
+      MachinePerformanceInitial() => null,
+    };
     final fixtures = _fixtureTableCubit.state;
 
     final isOperational = lifecycle.lifecycle.isOperational;
 
-    // Resolve coordinates
-    final hasCoords = coords is MachineCoordinatesUpdated;
-    final wcs = hasCoords ? coords.workCoordinateSystem : null;
+    final wcs = coords?.workCoordinateSystem;
 
     // Resolve WCS label reactively from fixture table.
     String wcsLabel = '';
@@ -64,30 +69,29 @@ class DROViewCubit extends Cubit<DROViewState> {
     }
 
     // Resolve performance data
-    final hasPerf = perf is MachinePerformanceUpdated;
-    final feedRate = hasPerf ? perf.feedSpindleStatus?.feedRate ?? 0.0 : 0.0;
+    final feedSpindle = perf?.feedSpindleStatus;
+    final feedRate = feedSpindle?.feedRate ?? 0.0;
     // The speed the controller reports the spindle turning at, not the
     // speed the program asked for (§spec:digital-readout).
-    final feedSpindle = hasPerf ? perf.feedSpindleStatus : null;
     final spindleRpm =
         feedSpindle?.actualSpindleRpm ??
         feedSpindle?.programmedSpindleRpm ??
         0.0;
-    final feedOverride = hasPerf ? perf.overrides?.feedOverride : null;
-    final spindleOverride = hasPerf ? perf.overrides?.spindleOverride : null;
+    final feedOverride = perf?.overrides?.feedOverride;
+    final spindleOverride = perf?.overrides?.spindleOverride;
 
     emit(
       DROViewState(
         isOperational: isOperational,
-        workPosition: hasCoords ? coords.workPosition : null,
-        machinePosition: hasCoords ? coords.machinePosition : null,
+        workPosition: coords?.workPosition,
+        machinePosition: coords?.machinePosition,
         workCoordinateSystem: wcs,
         wcsLabel: wcsLabel,
         feedRate: feedRate,
         spindleRpm: spindleRpm,
         feedOverride: feedOverride,
         spindleOverride: spindleOverride,
-        hasPerformanceData: hasPerf,
+        hasPerformanceData: perf != null,
       ),
     );
   }

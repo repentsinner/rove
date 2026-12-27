@@ -33,7 +33,7 @@ class RouteManagementCubit extends Cubit<RouteManagementState> {
 
   /// How long a route to a controller destination waits for the
   /// controller to report where it holds the position.
-  final Duration offsetsAnswerTimeout;
+  final Duration _offsetsAnswerTimeout;
 
   /// Whether [next] is a valid transition from [current].
   ///
@@ -131,6 +131,7 @@ class RouteManagementCubit extends Cubit<RouteManagementState> {
   /// follow every position change, and are recomputed when the machine
   /// position, the controller destinations, the active profile or the
   /// machine configuration differs from what they were built from.
+  // ignore: prefer_void_public_cubit_methods
   Map<String, ClearanceRoute> get currentRoutes {
     final key = _currentRouteKey();
     if (_routesKey != key) {
@@ -153,13 +154,13 @@ class RouteManagementCubit extends Cubit<RouteManagementState> {
         machinePosition.y,
         machinePosition.z,
       ),
-      _ => null,
+      MachineCoordinatesUpdated() || MachineCoordinatesInitial() => null,
     },
     controllerDestinations: _fixtureTableCubit.state.homePositions,
     profile: _profileRepository.activeProfile,
     configuration: switch (_machineConfigurationCubit.state) {
       MachineConfigurationUpdated(:final configuration) => configuration,
-      _ => null,
+      MachineConfigurationInitial() => null,
     },
     routeBuilder: _routeBuilder,
   );
@@ -173,8 +174,9 @@ class RouteManagementCubit extends Cubit<RouteManagementState> {
     required JoggingBloc joggingBloc,
     required RouteBuilder routeBuilder,
     required EventJournal eventJournal,
-    this.offsetsAnswerTimeout = ControllerFactRefresh.defaultAnswerTimeout,
-  }) : _machineCoordinatesCubit = machineCoordinatesCubit,
+    Duration offsetsAnswerTimeout = ControllerFactRefresh.defaultAnswerTimeout,
+  }) : _offsetsAnswerTimeout = offsetsAnswerTimeout,
+       _machineCoordinatesCubit = machineCoordinatesCubit,
        _journal = eventJournal,
        _machineConfigurationCubit = machineConfigurationCubit,
        _profileRepository = profileRepository,
@@ -201,6 +203,7 @@ class RouteManagementCubit extends Cubit<RouteManagementState> {
   /// The memo is read when any input owner reports a change, and a result
   /// built again is announced. A reader that follows this stream sees each
   /// new result once, with no list of the inputs to keep.
+  // ignore: prefer_void_public_cubit_methods
   Stream<void> get routesRebuilt => _routesRebuilt.stream;
 
   /// Announces [routes] when they were built after the last announcement.
@@ -367,13 +370,14 @@ class RouteManagementCubit extends Cubit<RouteManagementState> {
   /// scene would redraw its routes per setting. Mirrors the axis-rate
   /// gating pattern in SceneManager.
   void _onMachineConfigurationChanged(MachineConfigurationState configState) {
-    if (configState case MachineConfigurationUpdated(:final configuration)) {
-      if (configuration.xMaxTravel == null ||
-          configuration.yMaxTravel == null ||
-          configuration.zMaxTravel == null) {
-        return;
-      }
-    }
+    final travelsIncomplete = switch (configState) {
+      MachineConfigurationUpdated(:final configuration) =>
+        configuration.xMaxTravel == null ||
+            configuration.yMaxTravel == null ||
+            configuration.zMaxTravel == null,
+      MachineConfigurationInitial() => false,
+    };
+    if (travelsIncomplete) return;
     _followInputs();
   }
 
@@ -528,13 +532,12 @@ class RouteManagementCubit extends Cubit<RouteManagementState> {
     }
 
     // Derive traversalZ from work envelope top surface
-    double traversalZ = 0.0;
-    if (configState case MachineConfigurationUpdated(:final configuration)) {
-      final envelope = WorkEnvelope.fromConfiguration(configuration);
-      if (envelope != null) {
-        traversalZ = envelope.bounds.maxBounds.z;
-      }
-    }
+    final envelope = switch (configState) {
+      MachineConfigurationUpdated(:final configuration) =>
+        WorkEnvelope.fromConfiguration(configuration),
+      MachineConfigurationInitial() => null,
+    };
+    final traversalZ = envelope?.bounds.maxBounds.z ?? 0.0;
 
     // Derive clearanceFloor from profile offset
     final offset = (profile != null && profile.clearanceHeightOffset > 0)
@@ -570,6 +573,7 @@ class RouteManagementCubit extends Cubit<RouteManagementState> {
   /// Why a drive is refused now, null when one may go
   /// ([RouteDrivePolicy.refuseDrive]). The loaded state carries it for the
   /// destination controls, and [drive] refuses by it.
+  // ignore: prefer_void_public_cubit_methods
   RouteDriveRefusal? get driveRefusal => _refuseDrive(driving: _driving);
 
   RouteDriveRefusal? _refuseDrive({required bool driving}) =>
@@ -612,6 +616,7 @@ class RouteManagementCubit extends Cubit<RouteManagementState> {
   /// same turn, so no profile change falls between the two. Once [send]
   /// has the route, the motion is the controller's, and the stop controls
   /// govern it.
+  // ignore: prefer_void_public_cubit_methods
   Future<RouteDrive> drive(
     Destination destination,
     Future<Result<MotionPlanResult, MotionPlanError>> Function(
@@ -675,6 +680,7 @@ class RouteManagementCubit extends Cubit<RouteManagementState> {
   /// Tests read the route a drive would send. Production code drives
   /// through [drive], which builds and sends the route in one step.
   @visibleForTesting
+  // ignore: prefer_void_public_cubit_methods
   Future<ClearanceRoute?> freshRouteTo(Destination destination) async {
     if (destination is MachineDestination &&
         !await _refreshControllerDestinations()) {
@@ -689,7 +695,7 @@ class RouteManagementCubit extends Cubit<RouteManagementState> {
   /// it answered.
   Future<bool> _refreshControllerDestinations() async {
     final fresh = await _systemLifecycleCubit.factRefresh.refreshOffsets(
-      timeout: offsetsAnswerTimeout,
+      timeout: _offsetsAnswerTimeout,
     );
 
     return fresh && !isClosed;

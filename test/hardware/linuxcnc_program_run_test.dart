@@ -2,14 +2,13 @@
 library;
 
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:cnc_machine_domain/backend_seam.dart';
-import 'package:linuxcnc_protocol/linuxcnc_protocol.dart' as lcnc;
-import 'package:rove_domain/rove_domain.dart';
 import 'package:gcode_core/gcode_core.dart'
     show Axis, FeedRate, millimetreUnits;
+import 'package:linuxcnc_protocol/linuxcnc_protocol.dart' as lcnc;
 import 'package:rove_backend_linuxcnc/src/linuxcnc_command_translator.dart';
+import 'package:rove_domain/rove_domain.dart';
 import 'package:test/test.dart';
 
 import '../utils/session_trace.dart';

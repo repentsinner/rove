@@ -6,11 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gcode_core/gcode_core.dart';
 import 'package:rove_application/rove_application.dart';
 import 'package:rove_application/src/services/execution_time_profile_builder.dart';
-import 'package:rove_application/src/services/toolpath_progress.dart'
-    show activeMotionIndexOf;
 import 'package:rove_application/src/services/scene_composer.dart'
     show SceneComposer;
-import 'package:rove_application/testing.dart';
+import 'package:rove_application/src/services/toolpath_progress.dart'
+    show activeMotionIndexOf;
 import 'package:rove_domain/rove_domain.dart';
 import 'package:rove_presentation/rove_presentation.dart';
 import 'package:rove_ui/rove_ui.dart';
@@ -73,6 +72,24 @@ MachineDefinition? _definition(ScriptedApp app) =>
       MachineConfigurationUpdated(:final definition) => definition,
       _ => null,
     };
+
+/// The run time profile built from scratch over [program], parsed in the
+/// start modes the processor names for it, or in the power-on modes when
+/// the processor holds another program.
+ExecutionTimeProfile? _freshProfile(ScriptedApp app, GCodeFile? program) {
+  if (program == null) return null;
+  final key = app.getIt<GCodeProcessingService>().currentParseKey;
+  final parser = key != null && key.program.isSameProgramAs(program)
+      ? GCodeParser(
+          startDistanceMode: key.startDistanceMode,
+          startUnits: key.startUnits,
+        )
+      : GCodeParser();
+  return buildExecutionTimeProfile(
+    commands: parser.parseString(program.content).motionCommands,
+    definition: _definition(app),
+  );
+}
 
 /// The configuration that describes the controller on the open link, or
 /// null while the link is closed or none has arrived.
@@ -383,11 +400,11 @@ class _ProgressOracle {
     }
   }
 
-  static GCodeFile? _runProgram(ProgramExecutionState state) => switch (state) {
-    ProgramExecutionRunning(:final programFile) ||
-    ProgramExecutionPaused(:final programFile) ||
-    ProgramExecutionToolChange(:final programFile) ||
-    ProgramExecutionAborting(:final programFile) => programFile,
+  static GCodeFile? _runProgram(ProgramRunState state) => switch (state) {
+    ProgramRunning(:final programFile) ||
+    ProgramRunPaused(:final programFile) ||
+    ProgramRunToolChange(:final programFile) ||
+    ProgramRunAborting(:final programFile) => programFile,
     _ => null,
   };
 
@@ -565,18 +582,11 @@ Map<String, _Reading? Function(ScriptedApp app)> _memos(
   _ProgressOracle progress, {
   required MachineSystemInfoState Function() buildInfoForThisController,
 }) => {
-  'ProgramExecutionBloc run time profile of the selected program': (app) {
+  'ProgramRunBloc run time profile of the selected program': (app) {
     final program = app.files.state.selectedFile;
     return (
       memo: _profileText(app.execution.timeProfileFor(program)),
-      fresh: _profileText(
-        program == null
-            ? null
-            : buildExecutionTimeProfile(
-                content: program.content,
-                definition: _definition(app),
-              ),
-      ),
+      fresh: _profileText(_freshProfile(app, program)),
     );
   },
   // The run state carries no profile. The pane reads the owner's memo for
@@ -584,17 +594,12 @@ Map<String, _Reading? Function(ScriptedApp app)> _memos(
   // checked where the operator reads it.
   _paneEstimate: (app) {
     final state = app.execution.state;
-    final program = state is ProgramExecutionRunning
+    final program = state is ProgramRunning
         ? state.programFile
         : app.files.state.selectedFile;
     return (
-      memo: app.getIt<RunJobPanelCubit>().state.estimatedTotalTime,
-      fresh: program == null
-          ? null
-          : buildExecutionTimeProfile(
-              content: program.content,
-              definition: _definition(app),
-            )?.totalTime,
+      memo: app.getIt<RunJobViewCubit>().state.estimatedTotalTime,
+      fresh: _freshProfile(app, program)?.totalTime,
     );
   },
   // The file repository owns the selected program (§spec:derived-state).
@@ -603,7 +608,7 @@ Map<String, _Reading? Function(ScriptedApp app)> _memos(
   'FileManagementBloc selected program': (app) {
     final held = app.getIt<FileRepository>().selectedFile;
     final shown = app.files.state.selectedFile;
-    final pane = app.getIt<RunJobPanelCubit>().state.selectedFile;
+    final pane = app.getIt<RunJobViewCubit>().state.selectedFile;
     if (held == null && shown == null && pane == null) return null;
     int? instance(GCodeFile? file) =>
         file == null ? null : identityHashCode(file);
@@ -617,7 +622,7 @@ Map<String, _Reading? Function(ScriptedApp app)> _memos(
     // The run's state names no pacing, so the link says whether its
     // controller paces a run.
     final link = app.connection.state;
-    if (state is! ProgramExecutionRunning ||
+    if (state is! ProgramRunning ||
         link is! CncConnected ||
         link.backend.programPacing != ProgramPacing.controller) {
       return null;
@@ -721,7 +726,7 @@ const _runProjection =
     'ProgramExecutionUseCase controller-paced run projection';
 
 const _paneEstimate =
-    'ProgramExecutionBloc run time profile shown in the Run Job pane';
+    'ProgramRunBloc run time profile shown in the Run Job pane';
 
 bool _same(Object? memo, Object? fresh) => switch ((memo, fresh)) {
   (final Map<Object?, Object?> a, final Map<Object?, Object?> b) => mapEquals(
@@ -781,7 +786,7 @@ class _Conformance {
 Map<String, Object? Function(ScriptedApp app)> _heldResults(
   _PresentationMemos presentation,
 ) => {
-  'ProgramExecutionBloc run time profile of the selected program': (app) =>
+  'ProgramRunBloc run time profile of the selected program': (app) =>
       app.execution.timeProfileFor(app.files.state.selectedFile),
   'GCodeOverlay line-error index': (app) {
     final validation = app.getIt<PreRunValidationCubit>().state;
@@ -819,7 +824,7 @@ const Map<String, Set<String>> _emptyThroughout = {
   'grblhal_square': {'GCodeOverlay line-error index', _runProjection},
   'linuxcnc_square': {
     'GCodeOverlay line-error index',
-    'ProgramExecutionBloc run time profile of the selected program',
+    'ProgramRunBloc run time profile of the selected program',
     _paneEstimate,
   },
 };

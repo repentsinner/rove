@@ -22,8 +22,10 @@ class MachineSystemInfoCubit extends Cubit<MachineSystemInfoState>
     with LinkKeyed<MachineSystemInfoState> {
   final MachineMessageDistributor _messageDistributor;
 
+  final ConnectionStateProvider _link;
+
   @override
-  final ConnectionStateProvider link;
+  ConnectionStateProvider get link => _link;
 
   final BuildInfoCacheRepository? _buildInfoCache;
   StreamSubscription<SystemInfoUpdate>? _systemInfoSubscription;
@@ -38,9 +40,10 @@ class MachineSystemInfoCubit extends Cubit<MachineSystemInfoState>
 
   MachineSystemInfoCubit(
     this._messageDistributor, {
-    required this.link,
+    required ConnectionStateProvider link,
     BuildInfoCacheRepository? buildInfoCache,
-  }) : _buildInfoCache = buildInfoCache,
+  }) : _link = link,
+       _buildInfoCache = buildInfoCache,
        super(const MachineSystemInfoInitial()) {
     followLink();
     _initializeSystemInfoStreams();
@@ -72,31 +75,15 @@ class MachineSystemInfoCubit extends Cubit<MachineSystemInfoState>
     String? firmwareVersion,
     String? hardwareVersion,
   }) {
-    final currentState = state;
+    final held = _heldIn(state);
 
     // Preserve existing values if new ones aren't provided
     emit(
       MachineSystemInfoUpdated(
-        systemInfo:
-            systemInfo ??
-            (currentState is MachineSystemInfoUpdated
-                ? currentState.systemInfo
-                : const {}),
-        plugins:
-            plugins ??
-            (currentState is MachineSystemInfoUpdated
-                ? currentState.plugins
-                : const {}),
-        firmwareVersion:
-            firmwareVersion ??
-            (currentState is MachineSystemInfoUpdated
-                ? currentState.firmwareVersion
-                : null),
-        hardwareVersion:
-            hardwareVersion ??
-            (currentState is MachineSystemInfoUpdated
-                ? currentState.hardwareVersion
-                : null),
+        systemInfo: systemInfo ?? held.systemInfo,
+        plugins: plugins ?? held.plugins,
+        firmwareVersion: firmwareVersion ?? held.firmwareVersion,
+        hardwareVersion: hardwareVersion ?? held.hardwareVersion,
       ),
     );
 
@@ -104,17 +91,22 @@ class MachineSystemInfoCubit extends Cubit<MachineSystemInfoState>
     _saveToCache();
   }
 
+  /// The information [state] holds, empty before any arrives.
+  static MachineSystemInfoUpdated _heldIn(MachineSystemInfoState state) =>
+      switch (state) {
+        final MachineSystemInfoUpdated updated => updated,
+        MachineSystemInfoInitial() => const MachineSystemInfoUpdated(),
+      };
+
   /// Update only system info from bracket messages
   void updateSystemInfoData(Map<String, String> systemInfo) {
-    final currentState = _holdsCachedInfo
-        ? const MachineSystemInfoInitial()
-        : state;
+    final held = _holdsCachedInfo
+        ? const MachineSystemInfoUpdated()
+        : _heldIn(state);
     _showsCachedInfo.forget();
 
     // Extract plugins from systemInfo and accumulate them
-    final existingPlugins = currentState is MachineSystemInfoUpdated
-        ? Map<String, String>.from(currentState.plugins)
-        : <String, String>{};
+    final existingPlugins = Map<String, String>.from(held.plugins);
 
     // Extract and parse new plugins from systemInfo
     final newPlugins = <String, String>{};
@@ -144,9 +136,7 @@ class MachineSystemInfoCubit extends Cubit<MachineSystemInfoState>
     existingPlugins.addAll(newPlugins);
 
     // Merge with existing systemInfo
-    final existingSystemInfo = currentState is MachineSystemInfoUpdated
-        ? Map<String, String>.from(currentState.systemInfo)
-        : <String, String>{};
+    final existingSystemInfo = Map<String, String>.from(held.systemInfo);
     existingSystemInfo.addAll(nonPluginSystemInfo);
 
     // Update with accumulated data, including hardware version if found
@@ -357,18 +347,18 @@ class MachineSystemInfoCubit extends Cubit<MachineSystemInfoState>
 
 /// States for machine system information (static data received once during connection)
 @immutable
-abstract class MachineSystemInfoState extends Equatable {
+sealed class MachineSystemInfoState extends Equatable {
   const MachineSystemInfoState();
 
   @override
   List<Object?> get props => [];
 }
 
-class MachineSystemInfoInitial extends MachineSystemInfoState {
+final class MachineSystemInfoInitial extends MachineSystemInfoState {
   const MachineSystemInfoInitial();
 }
 
-class MachineSystemInfoUpdated extends MachineSystemInfoState {
+final class MachineSystemInfoUpdated extends MachineSystemInfoState {
   final Map<String, String> systemInfo;
   final Map<String, String> plugins; // plugin name -> version
   final String? firmwareVersion;

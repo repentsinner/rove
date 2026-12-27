@@ -30,8 +30,10 @@ class SettingsManagementCubit extends Cubit<SettingsManagementState>
   final ManageSettingsUseCase _manageSettingsUseCase;
   final EventJournal _journal;
 
+  final ConnectionStateProvider _link;
+
   @override
-  final ConnectionStateProvider link;
+  ConnectionStateProvider get link => _link;
 
   // Stream subscriptions for reactive updates
   StreamSubscription<dynamic>? _metadataSubscription;
@@ -72,9 +74,10 @@ class SettingsManagementCubit extends Cubit<SettingsManagementState>
 
   SettingsManagementCubit(
     this._manageSettingsUseCase, {
-    required this.link,
+    required ConnectionStateProvider link,
     required EventJournal eventJournal,
-  }) : _journal = eventJournal,
+  }) : _link = link,
+       _journal = eventJournal,
        super(const SettingsManagementInitial()) {
     followLink();
     // Initialize in the next tick

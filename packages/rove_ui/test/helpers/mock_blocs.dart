@@ -31,9 +31,8 @@ class MockFileManagementBloc
     extends MockBloc<FileManagementEvent, FileManagementState>
     implements FileManagementBloc {}
 
-class MockProgramExecutionBloc
-    extends MockBloc<ProgramExecutionEvent, ProgramExecutionState>
-    implements ProgramExecutionBloc {}
+class MockProgramRunBloc extends MockBloc<ProgramRunEvent, ProgramRunState>
+    implements ProgramRunBloc {}
 
 class MockMachineCoordinatesCubit extends MockCubit<MachineCoordinatesState>
     implements MachineCoordinatesCubit {}
@@ -79,8 +78,8 @@ class MockPreRunValidationCubit extends MockCubit<PreRunValidationState>
 class MockDROViewCubit extends MockCubit<DROViewState>
     implements DROViewCubit {}
 
-class MockRunJobPanelCubit extends MockCubit<RunJobViewState>
-    implements RunJobPanelCubit {}
+class MockRunJobViewCubit extends MockCubit<RunJobViewState>
+    implements RunJobViewCubit {}
 
 class MockStatusBarViewCubit extends MockCubit<StatusBarViewState>
     implements StatusBarViewCubit {}

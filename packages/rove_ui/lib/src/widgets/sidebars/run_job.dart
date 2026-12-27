@@ -188,7 +188,7 @@ Widget _buildValidationStatusBanner(
 // ── Current Job pane ───────────────────────────────────────────────────────
 
 /// Current-job card plus the read-only validation status line. Reads
-/// [RunJobPanelCubit] and [PreRunValidationCubit] only.
+/// [RunJobViewCubit] and [PreRunValidationCubit] only.
 ///
 /// The view state re-emits with every progress tick, so the pane builds its
 /// static shell only when the selected file or the validation result
@@ -210,9 +210,9 @@ class _CurrentJobPaneState extends State<_CurrentJobPane> {
   /// The readout for both cubits' current states. A notifier skips an equal
   /// value, so an emit that changes no figure notifies none.
   _ExecutionData _readoutNow() {
-    final viewState = context.read<RunJobPanelCubit>().state;
+    final viewState = context.read<RunJobViewCubit>().state;
     return _getExecutionData(
-      viewState.programExecutionState,
+      viewState.programRunState,
       context.read<PreRunValidationCubit>().state,
       viewState.estimatedTotalTime,
       elapsedObserved: viewState.elapsedObserved,
@@ -232,14 +232,14 @@ class _CurrentJobPaneState extends State<_CurrentJobPane> {
   Widget build(BuildContext context) {
     return MultiBlocListener(
       listeners: [
-        BlocListener<RunJobPanelCubit, RunJobViewState>(
+        BlocListener<RunJobViewCubit, RunJobViewState>(
           listener: (_, _) => _publish(),
         ),
         BlocListener<PreRunValidationCubit, PreRunValidationState>(
           listener: (_, _) => _publish(),
         ),
       ],
-      child: BlocSelector<RunJobPanelCubit, RunJobViewState, GCodeFile?>(
+      child: BlocSelector<RunJobViewCubit, RunJobViewState, GCodeFile?>(
         selector: (viewState) => viewState.selectedFile,
         builder: (context, selectedFile) {
           return BlocBuilder<PreRunValidationCubit, PreRunValidationState>(
@@ -526,7 +526,7 @@ class _JobControlsPane extends StatelessWidget {
     // only the selected file and whether a program can start. The buttons
     // select their own slices (§spec:widget-rebuild-scope).
     return BlocSelector<
-      RunJobPanelCubit,
+      RunJobViewCubit,
       RunJobViewState,
       ({GCodeFile? selectedFile, bool canStart})
     >(
@@ -640,29 +640,21 @@ class _JobControlsPane extends StatelessWidget {
   }
 }
 
-// Job control methods using focused ProgramExecutionBloc
+// Job control methods using focused ProgramRunBloc
 void _startJob(BuildContext context) {
-  context.read<ProgramExecutionBloc>().add(
-    const ProgramExecutionStartRequested(),
-  );
+  context.read<ProgramRunBloc>().add(const ProgramRunStartRequested());
 }
 
 void _pauseJob(BuildContext context) {
-  context.read<ProgramExecutionBloc>().add(
-    const ProgramExecutionPauseRequested(),
-  );
+  context.read<ProgramRunBloc>().add(const ProgramRunPauseRequested());
 }
 
 void _resumeJob(BuildContext context) {
-  context.read<ProgramExecutionBloc>().add(
-    const ProgramExecutionResumeRequested(),
-  );
+  context.read<ProgramRunBloc>().add(const ProgramRunResumeRequested());
 }
 
 void _stopJob(BuildContext context) {
-  context.read<ProgramExecutionBloc>().add(
-    const ProgramExecutionStopRequested(),
-  );
+  context.read<ProgramRunBloc>().add(const ProgramRunStopRequested());
 }
 
 // ── Runtime Overrides pane ─────────────────────────────────────────────────
@@ -671,7 +663,7 @@ void _stopJob(BuildContext context) {
 typedef _OverridesOffered = ({bool feed, bool rapid, bool spindle});
 
 /// Feed / rapid / spindle override rows. Stateless: each row takes its
-/// enabled state from its own capability, read from [RunJobPanelCubit]
+/// enabled state from its own capability, read from [RunJobViewCubit]
 /// (§spec:capability-provenance), and the override values come from
 /// [MachinePerformanceCubit].
 class _RuntimeOverridesPane extends StatelessWidget {
@@ -679,7 +671,7 @@ class _RuntimeOverridesPane extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocSelector<RunJobPanelCubit, RunJobViewState, _OverridesOffered>(
+    return BlocSelector<RunJobViewCubit, RunJobViewState, _OverridesOffered>(
       selector: (viewState) => (
         feed: viewState.capabilities.contains(
           MachineCapability.canOverrideFeed,
@@ -701,6 +693,12 @@ class _RuntimeOverridesPane extends StatelessWidget {
   }
 }
 
+/// The overrides the controller reports, null until it has.
+OverrideStatus? _overridesOf(MachinePerformanceState state) => switch (state) {
+  MachinePerformanceUpdated(:final overrides) => overrides,
+  MachinePerformanceInitial() => null,
+};
+
 Widget _buildRuntimeOverrides(
   BuildContext context, {
   required _OverridesOffered offered,
@@ -708,19 +706,10 @@ Widget _buildRuntimeOverrides(
   return BlocBuilder<MachinePerformanceCubit, MachinePerformanceState>(
     buildWhen: (previous, current) {
       // Rebuild only when override values change
-      final prevOverrides = previous is MachinePerformanceUpdated
-          ? previous.overrides
-          : null;
-      final currOverrides = current is MachinePerformanceUpdated
-          ? current.overrides
-          : null;
-
-      return prevOverrides != currOverrides;
+      return _overridesOf(previous) != _overridesOf(current);
     },
     builder: (context, perfState) {
-      final overrides = perfState is MachinePerformanceUpdated
-          ? perfState.overrides
-          : null;
+      final overrides = _overridesOf(perfState);
 
       return Column(
         children: [
@@ -867,7 +856,7 @@ Widget _buildSpindleOverrideRow(
 /// Pure in its arguments, so a figure's selector can compare one field
 /// across emits.
 _ExecutionData _getExecutionData(
-  ProgramExecutionState state,
+  ProgramRunState state,
   PreRunValidationState validationState,
   Duration? estimatedTotalTime, {
   required bool elapsedObserved,
@@ -878,7 +867,7 @@ _ExecutionData _getExecutionData(
   final preStartEstimate = estimatedTotalTime != null
       ? _formatDuration(estimatedTotalTime)
       : '--';
-  if (state case ProgramExecutionRunning(
+  if (state case ProgramRunning(
     :final startTime,
     :final lastUpdate,
     :final progress,
@@ -912,7 +901,7 @@ _ExecutionData _getExecutionData(
           ? _formatDuration(elapsed + (remaining ?? Duration.zero))
           : '--',
     );
-  } else if (state case ProgramExecutionToolChange(
+  } else if (state case ProgramRunToolChange(
     :final progress,
     :final commandsSent,
     :final totalCommands,
@@ -929,7 +918,7 @@ _ExecutionData _getExecutionData(
       remainingTime: '--',
       estimatedTime: '--',
     );
-  } else if (state case ProgramExecutionPaused(
+  } else if (state case ProgramRunPaused(
     :final progress,
     :final commandsSent,
     :final totalCommands,
@@ -944,7 +933,7 @@ _ExecutionData _getExecutionData(
       remainingTime: '--',
       estimatedTime: '--',
     );
-  } else if (state case ProgramExecutionAborting(:final currentLineIndex)) {
+  } else if (state case ProgramRunAborting(:final currentLineIndex)) {
     // The interpreter aborted but motion is still draining to its resting line
     // (§spec:linuxcnc-program-execution) — the chip must say so, not fall
     // through to "Ready"/"Validation Failed" while the machine is still cutting.
@@ -959,7 +948,7 @@ _ExecutionData _getExecutionData(
       remainingTime: '--',
       estimatedTime: '--',
     );
-  } else if (state is ProgramExecutionStopping) {
+  } else if (state is ProgramRunStopping) {
     return const _ExecutionData(
       progress: 0.0,
       statusText: 'Stopping',
@@ -969,7 +958,7 @@ _ExecutionData _getExecutionData(
       remainingTime: '--',
       estimatedTime: '--',
     );
-  } else if (state is ProgramExecutionStarting) {
+  } else if (state is ProgramRunStarting) {
     return _ExecutionData(
       progress: 0.0,
       statusText: 'Starting',
@@ -1184,7 +1173,7 @@ class _ExecutionData {
 
 // ── Job-control leaf widgets (§spec:widget-rebuild-scope) ────────────────────────────────
 //
-// Each button subscribes to only the slice of `RunJobPanelCubit` it
+// Each button subscribes to only the slice of `RunJobViewCubit` it
 // needs to decide enablement and label. A state change that affects
 // the Start button (e.g. Running → Paused) no longer forces the Stop
 // or Reset button to rebuild — Flutter's `==` on the selected slice
@@ -1208,10 +1197,10 @@ class _StartResumeButton extends StatelessWidget {
   Widget build(BuildContext context) {
     // Mode comes from the motion executor (§spec:program-execution): Resume when
     // holding, Running/Starting/ToolChange when motion is busy, Start when idle.
-    return BlocSelector<RunJobPanelCubit, RunJobViewState, RunControlMode>(
+    return BlocSelector<RunJobViewCubit, RunJobViewState, RunControlMode>(
       selector: (state) => resolveExecutionControls(
         activity: state.activityState,
-        exec: state.programExecutionState,
+        exec: state.programRunState,
         capabilities: state.capabilities,
       ).mode,
       builder: (context, mode) {
@@ -1278,10 +1267,10 @@ class _PauseButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocSelector<RunJobPanelCubit, RunJobViewState, bool>(
+    return BlocSelector<RunJobViewCubit, RunJobViewState, bool>(
       selector: (state) => resolveExecutionControls(
         activity: state.activityState,
-        exec: state.programExecutionState,
+        exec: state.programRunState,
         capabilities: state.capabilities,
       ).canFeedHold,
       builder: (context, canPause) {
@@ -1307,10 +1296,10 @@ class _StopButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocSelector<RunJobPanelCubit, RunJobViewState, bool>(
+    return BlocSelector<RunJobViewCubit, RunJobViewState, bool>(
       selector: (state) => resolveExecutionControls(
         activity: state.activityState,
-        exec: state.programExecutionState,
+        exec: state.programRunState,
         capabilities: state.capabilities,
       ).canStop,
       builder: (context, canStop) {

@@ -5,9 +5,9 @@ import 'package:gcode_core/gcode_core.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:rove_application/rove_application.dart';
 import 'package:rove_application/src/use_cases/continuous_jog_use_case.dart';
-import 'package:rove_domain/rove_domain.dart';
 import 'package:rove_backend_grblhal/src/grbl_origin_router.dart';
 import 'package:rove_backend_grblhal/src/grbl_protocol_service.dart';
+import 'package:rove_domain/rove_domain.dart';
 import 'package:rove_infrastructure/src/repositories/communication_repository_impl.dart';
 import 'package:rove_infrastructure/src/repositories/movement_repository_impl.dart';
 
@@ -112,8 +112,8 @@ void main() {
         machinePosition: Point.xyz(-150, -150, -40),
       ),
     );
-    final execution = MockProgramExecutionBloc();
-    when(() => execution.state).thenReturn(const ProgramExecutionInitial());
+    final execution = MockProgramRunBloc();
+    when(() => execution.state).thenReturn(const ProgramRunInitial());
     when(() => execution.runExcludesJog).thenReturn(false);
     when(() => execution.stream).thenAnswer((_) => const Stream.empty());
     when(
@@ -128,7 +128,7 @@ void main() {
       configurationCubit: configuration,
       machineCoordinatesCubit: coordinates,
       eventJournal: journal,
-      programExecutionBloc: execution,
+      programRunBloc: execution,
       jogActivity: JogActivity(router),
     );
     await settle();

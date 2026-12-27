@@ -23,15 +23,20 @@ class MachineConfigurationCubit extends Cubit<MachineConfigurationState>
     with LinkKeyed<MachineConfigurationState> {
   final MachineMessageDistributor _messageDistributor;
 
+  final ConnectionStateProvider _link;
+
   @override
-  final ConnectionStateProvider link;
+  ConnectionStateProvider get link => _link;
 
   StreamSubscription<ConfigurationUpdate>? _configurationSubscription;
   StreamSubscription<ConfigurationSettingUpdate>?
   _configurationSettingSubscription;
 
-  MachineConfigurationCubit(this._messageDistributor, {required this.link})
-    : super(const MachineConfigurationInitial()) {
+  MachineConfigurationCubit(
+    this._messageDistributor, {
+    required ConnectionStateProvider link,
+  }) : _link = link,
+       super(const MachineConfigurationInitial()) {
     followLink();
     _initializeConfigurationStreams();
   }
@@ -64,7 +69,7 @@ class MachineConfigurationCubit extends Cubit<MachineConfigurationState>
         configuration.withSetting(
           ConfigurationEntry(index: settingNumber, value: value),
         ),
-      _ => MachineConfiguration(
+      MachineConfigurationInitial() => MachineConfiguration(
         settings: {
           settingNumber: ConfigurationEntry(index: settingNumber, value: value),
         },
@@ -174,13 +179,13 @@ class MachineConfigurationCubit extends Cubit<MachineConfigurationState>
   }
 
   /// Get current configuration or null if not available
+  // ignore: prefer_void_public_cubit_methods
   MachineConfiguration? get currentConfiguration {
     final currentState = state;
-    if (currentState case MachineConfigurationUpdated(:final configuration)) {
-      return configuration;
-    }
-
-    return null;
+    return switch (currentState) {
+      MachineConfigurationUpdated(:final configuration) => configuration,
+      MachineConfigurationInitial() => null,
+    };
   }
 
   @override
@@ -194,18 +199,18 @@ class MachineConfigurationCubit extends Cubit<MachineConfigurationState>
 
 /// States for machine configuration management
 @immutable
-abstract class MachineConfigurationState extends Equatable {
+sealed class MachineConfigurationState extends Equatable {
   const MachineConfigurationState();
 
   @override
   List<Object?> get props => [];
 }
 
-class MachineConfigurationInitial extends MachineConfigurationState {
+final class MachineConfigurationInitial extends MachineConfigurationState {
   const MachineConfigurationInitial();
 }
 
-class MachineConfigurationUpdated extends MachineConfigurationState {
+final class MachineConfigurationUpdated extends MachineConfigurationState {
   final MachineConfiguration configuration;
 
   /// Backend-neutral semantic definition (§spec:machine-definition-status-split). Re-derived from the

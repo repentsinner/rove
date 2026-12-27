@@ -86,7 +86,7 @@ void main() {
     final atOutcome = await target.oracle.report();
 
     expect(app.runOutcome, 'Completed ${JourneyPrograms.squareName}');
-    expect(app.execution.state, isA<ProgramExecutionIdle>());
+    expect(app.execution.state, isA<ProgramRunIdle>());
     expect(atOutcome.idle, isTrue, reason: 'at the outcome: $atOutcome');
     for (final (axis, at) in atOutcome.machinePosition.indexed) {
       expect(

@@ -105,7 +105,7 @@ void main() {
       configurationCubit: config,
       machineCoordinatesCubit: coordinates,
       eventJournal: run.stack.journal,
-      programExecutionBloc: run.stack.bloc,
+      programRunBloc: run.stack.bloc,
       jogActivity: run.stack.jogActivity,
     );
   }
@@ -143,11 +143,11 @@ void main() {
   test('a hold jog requested while the start awaits its program is refused, '
       'and the run feeds', () {
     onIdleMachine((run, jogging) {
-      run.stack.bloc.add(const ProgramExecutionStartRequested());
+      run.stack.bloc.add(const ProgramRunStartRequested());
       jogging.add(holdX);
       run.elapse(Duration.zero);
 
-      expect(run.state, isA<ProgramExecutionRunning>());
+      expect(run.state, isA<ProgramRunning>());
       expect(jogTraffic(run), isEmpty);
       expect(run.fedLines, isNotEmpty);
     });
@@ -156,8 +156,8 @@ void main() {
   test('a hold jog requested just after the run shows running, with no line '
       'answered and the machine still reported idle, is refused', () {
     onIdleMachine((run, jogging) {
-      run.request(const ProgramExecutionStartRequested());
-      expect(run.state, isA<ProgramExecutionRunning>());
+      run.request(const ProgramRunStartRequested());
+      expect(run.state, isA<ProgramRunning>());
 
       jogging.add(holdX);
       run.elapse(Duration.zero);
@@ -185,16 +185,16 @@ void main() {
 
       // Answered, and no report since: the controller last said idle.
       run.acknowledge();
-      run.request(const ProgramExecutionStartRequested());
-      expect(run.state, isNot(isA<ProgramExecutionRunning>()));
+      run.request(const ProgramRunStartRequested());
+      expect(run.state, isNot(isA<ProgramRunning>()));
       expect(run.fedLines, isEmpty);
 
       run
         ..controllerSends('<Jog|MPos:-1,0,0|Bf:35,128>')
         ..controllerSends('<Idle|MPos:-1,0,0|Bf:35,128>');
       expect(jogging.state, isA<JoggingReady>());
-      run.request(const ProgramExecutionStartRequested());
-      expect(run.state, isA<ProgramExecutionRunning>());
+      run.request(const ProgramRunStartRequested());
+      expect(run.state, isA<ProgramRunning>());
     });
   });
 
@@ -216,14 +216,14 @@ void main() {
         run.connect();
         run
           ..elapse(Duration.zero)
-          ..request(const ProgramExecutionStartRequested())
+          ..request(const ProgramRunStartRequested())
           ..report(_executing);
         expect(run.fedLines, hasLength(program.split('\n').length));
         for (var i = 0; i < answered; i++) {
           run.acknowledge();
         }
         run.report(const ActivityToolChanging());
-        expect(run.state, isA<ProgramExecutionToolChange>());
+        expect(run.state, isA<ProgramRunToolChange>());
 
         jogging.add(holdX);
         run.elapse(Duration.zero);
@@ -254,8 +254,8 @@ void main() {
         expect(jogging.state, isA<JoggingActive>());
 
         // No report has shown the jog yet: the controller last said idle.
-        run.request(const ProgramExecutionStartRequested());
-        expect(run.state, isNot(isA<ProgramExecutionRunning>()));
+        run.request(const ProgramRunStartRequested());
+        expect(run.state, isNot(isA<ProgramRunning>()));
         expect(run.fedLines, isEmpty);
 
         jogging.add(const JoggingStopRequested());
@@ -280,12 +280,12 @@ void main() {
         run.connect();
         run
           ..elapse(Duration.zero)
-          ..request(const ProgramExecutionStartRequested())
+          ..request(const ProgramRunStartRequested())
           ..report(_executing);
         expect(run.stack.bloc.runExcludesJog, isTrue);
 
         run.report(_executing, safety: const SafetyAlarm(code: 2));
-        expect(run.ended, isA<ProgramExecutionError>());
+        expect(run.ended, isA<ProgramRunError>());
         expect(run.heldBytes, greaterThan(0));
         // The run is over, so the record's count alone withholds the
         // cancel (§spec:derived-state).

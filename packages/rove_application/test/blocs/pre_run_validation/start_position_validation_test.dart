@@ -17,7 +17,7 @@ class _MockMachineConfigurationCubit extends Mock
 class _MockMachineCoordinatesCubit extends Mock
     implements MachineCoordinatesCubit {}
 
-class _MockProgramExecutionBloc extends Mock implements ProgramExecutionBloc {}
+class _MockProgramRunBloc extends Mock implements ProgramRunBloc {}
 
 /// The link's record of jog motion, set by the test.
 class _MotionRecord implements LinkMotionRecord {
@@ -155,14 +155,14 @@ void main() {
   late _HeldValidator controllerValidator;
   late StreamController<SystemLifecycleState> lifecycle;
   late StreamController<MachineCoordinatesState> coordinates;
-  late StreamController<ProgramExecutionState> execution;
+  late StreamController<ProgramRunState> execution;
   late SystemLifecycleState lifecycleState;
   late MachineCoordinatesState coordinateState;
-  late ProgramExecutionState executionState;
+  late ProgramRunState executionState;
   Point? runStart;
 
   setUp(() {
-    processor = GCodeProcessor();
+    processor = GCodeProcessor(parse: GCodeProcessor.parseHere);
     motion = _MotionRecord();
     checker = _CountingChecker();
     gate = PreRunValidationGate();
@@ -175,14 +175,14 @@ void main() {
       machinePosition: _midTravel,
       workCoordinateOffsets: Point.xyz(-100, -100, -20),
     );
-    executionState = const ProgramExecutionInitial();
+    executionState = const ProgramRunInitial();
     runStart = null;
     controllerValidator = _HeldValidator();
 
     final lifecycleCubit = _MockSystemLifecycleCubit();
     final configurationCubit = _MockMachineConfigurationCubit();
     final coordinatesCubit = _MockMachineCoordinatesCubit();
-    final executionBloc = _MockProgramExecutionBloc();
+    final executionBloc = _MockProgramRunBloc();
     when(() => lifecycleCubit.stream).thenAnswer((_) => lifecycle.stream);
     when(() => lifecycleCubit.state).thenAnswer((_) => lifecycleState);
     when(
@@ -202,7 +202,7 @@ void main() {
       systemLifecycleCubit: lifecycleCubit,
       machineConfigCubit: configurationCubit,
       machineCoordinatesCubit: coordinatesCubit,
-      programExecutionBloc: executionBloc,
+      programRunBloc: executionBloc,
       envelopeChecker: checker,
       preRunValidationGate: gate,
       jogActivity: JogActivity(motion),
@@ -321,7 +321,7 @@ void main() {
 
       // The run's owner gives the position the run started from.
       runStart = _midTravel;
-      executionState = ProgramExecutionStarting(
+      executionState = ProgramRunStarting(
         programFile: program,
         startTime: DateTime.utc(2026),
       );
@@ -392,7 +392,7 @@ void main() {
       final program = await load(_square);
       final checked = checker.checks;
 
-      executionState = ProgramExecutionRunning(
+      executionState = ProgramRunning(
         programFile: program,
         totalCommands: 6,
         commandsSent: 0,

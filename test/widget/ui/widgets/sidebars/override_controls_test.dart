@@ -16,9 +16,8 @@ class MockFileManagementBloc
     extends MockBloc<FileManagementEvent, FileManagementState>
     implements FileManagementBloc {}
 
-class MockProgramExecutionBloc
-    extends MockBloc<ProgramExecutionEvent, ProgramExecutionState>
-    implements ProgramExecutionBloc {}
+class MockProgramRunBloc extends MockBloc<ProgramRunEvent, ProgramRunState>
+    implements ProgramRunBloc {}
 
 class MockMachinePerformanceCubit extends MockCubit<MachinePerformanceState>
     implements MachinePerformanceCubit {}
@@ -29,8 +28,8 @@ class MockSystemLifecycleCubit extends MockCubit<SystemLifecycleState>
 class MockPreRunValidationCubit extends MockCubit<PreRunValidationState>
     implements PreRunValidationCubit {}
 
-class MockRunJobPanelCubit extends MockCubit<RunJobViewState>
-    implements RunJobPanelCubit {}
+class MockRunJobViewCubit extends MockCubit<RunJobViewState>
+    implements RunJobViewCubit {}
 
 // ── Fallback values ────────────────────────────────────────────────────
 
@@ -49,11 +48,11 @@ const _overrides = {
 void main() {
   late MockOverrideService mockOverrideService;
   late MockFileManagementBloc mockFileManagementBloc;
-  late MockProgramExecutionBloc mockProgramExecutionBloc;
+  late MockProgramRunBloc mockProgramRunBloc;
   late MockMachinePerformanceCubit mockPerformanceCubit;
   late MockSystemLifecycleCubit mockLifecycleCubit;
   late MockPreRunValidationCubit mockValidationCubit;
-  late MockRunJobPanelCubit mockRunJobCubit;
+  late MockRunJobViewCubit mockRunJobCubit;
 
   setUpAll(() {
     registerFallbackValue(FeedOverrideAction.reset);
@@ -64,11 +63,11 @@ void main() {
   setUp(() {
     mockOverrideService = MockOverrideService();
     mockFileManagementBloc = MockFileManagementBloc();
-    mockProgramExecutionBloc = MockProgramExecutionBloc();
+    mockProgramRunBloc = MockProgramRunBloc();
     mockPerformanceCubit = MockMachinePerformanceCubit();
     mockLifecycleCubit = MockSystemLifecycleCubit();
     mockValidationCubit = MockPreRunValidationCubit();
-    mockRunJobCubit = MockRunJobPanelCubit();
+    mockRunJobCubit = MockRunJobViewCubit();
 
     // Default states
     when(
@@ -78,9 +77,7 @@ void main() {
       () => mockValidationCubit.stream,
     ).thenAnswer((_) => const Stream.empty());
     when(() => mockFileManagementBloc.state).thenReturn(FileManagementState());
-    when(
-      () => mockProgramExecutionBloc.state,
-    ).thenReturn(const ProgramExecutionInitial());
+    when(() => mockProgramRunBloc.state).thenReturn(const ProgramRunInitial());
     when(
       () => mockPerformanceCubit.state,
     ).thenReturn(const MachinePerformanceInitial());
@@ -101,7 +98,7 @@ void main() {
       ),
     );
 
-    // RunJobPanelCubit default: idle, no file, every override offered
+    // RunJobViewCubit default: idle, no file, every override offered
     when(() => mockRunJobCubit.state).thenReturn(
       const RunJobViewState(capabilities: _overrides, startRefusal: null),
     );
@@ -129,9 +126,7 @@ void main() {
               BlocProvider<FileManagementBloc>.value(
                 value: mockFileManagementBloc,
               ),
-              BlocProvider<ProgramExecutionBloc>.value(
-                value: mockProgramExecutionBloc,
-              ),
+              BlocProvider<ProgramRunBloc>.value(value: mockProgramRunBloc),
               BlocProvider<MachinePerformanceCubit>.value(
                 value: mockPerformanceCubit,
               ),
@@ -141,7 +136,7 @@ void main() {
               BlocProvider<PreRunValidationCubit>.value(
                 value: mockValidationCubit,
               ),
-              BlocProvider<RunJobPanelCubit>.value(value: mockRunJobCubit),
+              BlocProvider<RunJobViewCubit>.value(value: mockRunJobCubit),
             ],
             child: const RunJob(),
           ),

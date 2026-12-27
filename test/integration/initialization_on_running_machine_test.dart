@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cnc_machine_domain/backend_seam.dart';
+import 'package:cnc_machine_domain/cnc_machine_domain.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grblhal_protocol/grblhal_protocol.dart'
@@ -8,20 +9,18 @@ import 'package:grblhal_protocol/grblhal_protocol.dart'
 import 'package:mocktail/mocktail.dart';
 import 'package:rove_application/rove_application.dart';
 import 'package:rove_application/testing.dart';
-import 'package:rove_domain/rove_domain.dart';
-import 'package:cnc_machine_domain/cnc_machine_domain.dart';
-import 'package:rove_infrastructure/src/backends/session_message_parser.dart';
 import 'package:rove_backend_grblhal/src/character_counting_streaming_service.dart';
 import 'package:rove_backend_grblhal/src/grbl_origin_router.dart';
 import 'package:rove_backend_grblhal/src/grblhal_alarm_error_metadata_repository.dart';
 import 'package:rove_backend_grblhal/src/grblhal_backend_parser.dart';
+import 'package:rove_backend_grblhal/src/grblhal_initialization.dart';
 import 'package:rove_backend_grblhal/src/grblhal_initialization_tasks.dart';
 import 'package:rove_backend_grblhal/src/grblhal_initializer.dart';
 import 'package:rove_backend_grblhal/src/grblhal_message_translator.dart';
-import 'package:rove_backend_linuxcnc/src/linuxcnc_backend_parser.dart';
+import 'package:rove_domain/rove_domain.dart';
+import 'package:rove_infrastructure/src/backends/session_message_parser.dart';
 import 'package:rove_infrastructure/src/repositories/settings_repository_impl.dart';
 import 'package:rove_infrastructure/src/repositories/user_tasks_repository_impl.dart';
-import 'package:rove_backend_grblhal/src/grblhal_initialization.dart';
 
 import '../utils/real_run_stack.dart';
 import '../utils/test_backends.dart';
@@ -441,10 +440,10 @@ void main() {
     joinMovingMachine((async, controller, stack, configuration) {
       elapse(async, onePoll);
 
-      stack.bloc.add(const ProgramExecutionStartRequested());
+      stack.bloc.add(const ProgramRunStartRequested());
       elapse(async, onePoll);
 
-      expect(stack.bloc.state, isA<ProgramExecutionInitial>());
+      expect(stack.bloc.state, isA<ProgramRunInitial>());
       expect(controller.received.whereType<SystemCommand>(), isEmpty);
       // The machine is running, which is the first thing in the way.
       expect(
@@ -468,10 +467,10 @@ void main() {
       );
       expect(stack.lifecycle.state.initializationOwed, isTrue);
 
-      stack.bloc.add(const ProgramExecutionStartRequested());
+      stack.bloc.add(const ProgramRunStartRequested());
       async.flushMicrotasks();
 
-      expect(stack.bloc.state, isA<ProgramExecutionInitial>());
+      expect(stack.bloc.state, isA<ProgramRunInitial>());
       // The machine is ready, so the task names the settings.
       expect(
         stack.hasTask(UserTaskIds.programExecutionConfigurationOwed),
@@ -513,10 +512,10 @@ void main() {
       controller.moving = false;
       elapse(async, settle);
 
-      stack.bloc.add(const ProgramExecutionStartRequested());
+      stack.bloc.add(const ProgramRunStartRequested());
       elapse(async, onePoll);
 
-      expect(stack.bloc.state, isNot(isA<ProgramExecutionInitial>()));
+      expect(stack.bloc.state, isNot(isA<ProgramRunInitial>()));
       expect(
         controller.received.whereType<SystemCommand>().map((c) => c.command),
         contains('N1 G1 X1 F100'),
@@ -663,10 +662,10 @@ void main() {
           expect(waited, lessThan(const Duration(seconds: 2)));
         }
 
-        stack.bloc.add(const ProgramExecutionStartRequested());
+        stack.bloc.add(const ProgramRunStartRequested());
         elapse(async, onePoll);
 
-        expect(stack.bloc.state, isNot(isA<ProgramExecutionInitial>()));
+        expect(stack.bloc.state, isNot(isA<ProgramRunInitial>()));
         expect(
           stack.hasTask(UserTaskIds.programExecutionConfigurationOwed),
           isFalse,
@@ -787,10 +786,10 @@ void main() {
           ModeClassification.restricted,
         );
 
-        stack.bloc.add(const ProgramExecutionStartRequested());
+        stack.bloc.add(const ProgramRunStartRequested());
         elapse(async, onePoll);
 
-        expect(stack.bloc.state, isA<ProgramExecutionInitial>());
+        expect(stack.bloc.state, isA<ProgramRunInitial>());
         expect(stack.hasTask(UserTaskIds.programExecutionAlarmGated), isTrue);
         expect(
           stack.hasTask(UserTaskIds.programExecutionConfigurationOwed),

@@ -7,7 +7,7 @@ import 'package:rove_domain/rove_domain.dart';
 import '../../services/g92_program_lint.dart';
 import '../../use_cases/file_management_use_case.dart';
 import '../event_journal/event_journal.dart';
-import '../program_execution/program_execution_bloc.dart';
+import '../program_run/program_run_bloc.dart';
 import '../system_lifecycle/system_lifecycle_cubit.dart';
 import '../system_lifecycle/system_lifecycle_state.dart';
 import 'file_management_event.dart';
@@ -43,8 +43,8 @@ class FileManagementBloc
   final SystemLifecycleCubit? _systemLifecycleCubit;
   final MessageDistributor? _messageDistributor;
   final CommunicationRepository? _communicationRepository;
-  final ProgramExecutionBloc? _programExecution;
-  StreamSubscription<ProgramExecutionState>? _runSub;
+  final ProgramRunBloc? _programExecution;
+  StreamSubscription<ProgramRunState>? _runSub;
 
   StreamSubscription<SystemLifecycleState>? _lifecycleSub;
   StreamSubscription<MachineProfile?>? _profileSub;
@@ -139,7 +139,7 @@ class FileManagementBloc
     SystemLifecycleCubit? systemLifecycleCubit,
     MessageDistributor? messageDistributor,
     CommunicationRepository? communicationRepository,
-    ProgramExecutionBloc? programExecution,
+    ProgramRunBloc? programExecution,
   }) : _programDirectorySource = programDirectorySource,
        _fileManagementUseCase = fileManagementUseCase,
        _userTasksRepository = userTasksRepository,
@@ -504,7 +504,7 @@ class FileManagementBloc
   /// lifecycle the machine closes nothing.
   static bool _mayChange(
     SystemLifecycleState? lifecycleState,
-    ProgramExecutionState? runState,
+    ProgramRunState? runState,
   ) => ProgramLibraryPolicy.fileListMayChange(
     mode: lifecycleState?.lifecycle.modeClassification,
     runHoldsProgram: _holdsProgram(runState),
@@ -512,7 +512,7 @@ class FileManagementBloc
 
   /// Whether a run of [state] holds its program, so no other program may
   /// replace it (§spec:program-library).
-  static bool _holdsProgram(ProgramExecutionState? state) =>
+  static bool _holdsProgram(ProgramRunState? state) =>
       state != null &&
       ProgramExecutionPolicy.runHoldsProgram(runPhaseOf(state));
 

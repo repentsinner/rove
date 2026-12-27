@@ -15,7 +15,7 @@ const _offered = {
 /// capability unless a test withholds one.
 ExecutionControlAffordances resolve({
   required ActivityState? activity,
-  required ProgramExecutionState exec,
+  required ProgramRunState exec,
   Set<MachineCapability> capabilities = _offered,
 }) => resolveExecutionControls(
   activity: activity,
@@ -25,7 +25,7 @@ ExecutionControlAffordances resolve({
 
 void main() {
   final file = GCodeFile(filename: 'test.nc', content: 'G0 X0\n');
-  ProgramExecutionAborting aborting() => ProgramExecutionAborting(
+  ProgramRunAborting aborting() => ProgramRunAborting(
     programFile: file,
     startTime: DateTime(2026),
     controllerMessage: 'Requested tool 2 not found in the tool table',
@@ -35,7 +35,7 @@ void main() {
     test('executing motion → feed-hold + stop, running mode', () {
       final a = resolve(
         activity: const ActivityExecuting(context: ExecutionContext.program),
-        exec: const ProgramExecutionIdle(),
+        exec: const ProgramRunIdle(),
       );
       expect(a.mode, RunControlMode.running);
       expect(a.canFeedHold, isTrue);
@@ -45,7 +45,7 @@ void main() {
     test('holding a run → resume + stop', () {
       final a = resolve(
         activity: const ActivityHolding(phase: HoldPhase.complete),
-        exec: ProgramExecutionPaused(
+        exec: ProgramRunPaused(
           programFile: file,
           totalCommands: 1,
           commandsSent: 1,
@@ -64,7 +64,7 @@ void main() {
       // link closed, so Resume says it acts on the controller.
       final a = resolve(
         activity: const ActivityHolding(phase: HoldPhase.complete),
-        exec: const ProgramExecutionIdle(),
+        exec: const ProgramRunIdle(),
       );
       expect(a.mode, RunControlMode.resumeController);
       expect(a.canResume, isTrue);
@@ -76,7 +76,7 @@ void main() {
     // "Run Control Routing"): Stop is offered exactly when a Stop would be
     // sent, and Resume exactly when a Resume would.
     group('agree with the policy', () {
-      ProgramExecutionRunning running() => ProgramExecutionRunning(
+      ProgramRunning running() => ProgramRunning(
         programFile: file,
         totalCommands: 1,
         commandsSent: 1,
@@ -84,14 +84,14 @@ void main() {
         startTime: DateTime(2026),
         lastUpdate: DateTime(2026),
       );
-      ProgramExecutionPaused paused() => ProgramExecutionPaused(
+      ProgramRunPaused paused() => ProgramRunPaused(
         programFile: file,
         totalCommands: 1,
         commandsSent: 1,
         commandsAcknowledged: 0,
         startTime: DateTime(2026),
       );
-      final stopping = ProgramExecutionStopping(
+      final stopping = ProgramRunStopping(
         programFile: file,
         stopTime: DateTime(2026),
       );
@@ -128,7 +128,7 @@ void main() {
       test('an unconfirmed stop offers Stop again and no Resume', () {
         final a = resolve(
           activity: const ActivityHolding(phase: HoldPhase.complete),
-          exec: ProgramExecutionStopped(
+          exec: ProgramRunStopped(
             programFile: file,
             elapsedTime: Duration.zero,
             confirmed: false,
@@ -144,7 +144,7 @@ void main() {
       // Resume offered then would do nothing.
       final a = resolve(
         activity: const ActivityHolding(phase: HoldPhase.decelerating),
-        exec: const ProgramExecutionIdle(),
+        exec: const ProgramRunIdle(),
       );
       expect(a.mode, RunControlMode.running);
       expect(a.canResume, isFalse);
@@ -170,10 +170,7 @@ void main() {
     test('abort drained to idle → no motion controls, reset offered', () {
       final a = resolve(
         activity: const ActivityIdle(),
-        exec: ProgramExecutionError(
-          programFile: file,
-          startTime: DateTime(2026),
-        ),
+        exec: ProgramRunError(programFile: file, startTime: DateTime(2026)),
       );
       expect(a.canFeedHold, isFalse);
       expect(a.canStop, isFalse);
@@ -183,7 +180,7 @@ void main() {
     test('tool change → confirm mode, stoppable', () {
       final a = resolve(
         activity: const ActivityToolChanging(),
-        exec: const ProgramExecutionIdle(),
+        exec: const ProgramRunIdle(),
       );
       expect(a.mode, RunControlMode.toolChange);
       expect(a.canStop, isTrue);
@@ -192,7 +189,7 @@ void main() {
     test('waiting → stoppable, running mode', () {
       final a = resolve(
         activity: const ActivityWaiting(waitReason: WaitReason.io),
-        exec: const ProgramExecutionIdle(),
+        exec: const ProgramRunIdle(),
       );
       expect(a.mode, RunControlMode.running);
       expect(a.canStop, isTrue);
@@ -201,7 +198,7 @@ void main() {
     /// @spec §spec:capability-provenance — each control takes its enabled
     /// state from the capability its command needs
     group('read the capabilities', () {
-      ProgramExecutionRunning running() => ProgramExecutionRunning(
+      ProgramRunning running() => ProgramRunning(
         programFile: file,
         totalCommands: 1,
         commandsSent: 1,
@@ -220,7 +217,7 @@ void main() {
       test('Pause is offered while the machine runs exactly when the '
           'controller offers canPause', () {
         for (final activity in moving) {
-          for (final exec in [const ProgramExecutionIdle(), running()]) {
+          for (final exec in [const ProgramRunIdle(), running()]) {
             expect(
               resolve(activity: activity, exec: exec).canFeedHold,
               isTrue,
@@ -244,7 +241,7 @@ void main() {
 
       test('a machine at rest offers no Pause, whatever the controller '
           'offers', () {
-        for (final exec in [const ProgramExecutionIdle(), running()]) {
+        for (final exec in [const ProgramRunIdle(), running()]) {
           expect(
             resolve(activity: const ActivityIdle(), exec: exec).canFeedHold,
             isFalse,
@@ -255,7 +252,7 @@ void main() {
       test('Resume of a completed hold is offered exactly when the '
           'controller offers canResume', () {
         const held = ActivityHolding(phase: HoldPhase.complete);
-        for (final exec in [const ProgramExecutionIdle(), running()]) {
+        for (final exec in [const ProgramRunIdle(), running()]) {
           expect(resolve(activity: held, exec: exec).canResume, isTrue);
           final withheld = resolve(
             activity: held,
@@ -278,17 +275,14 @@ void main() {
           const ActivityToolChanging(),
         ]) {
           expect(
-            resolve(
-              activity: activity,
-              exec: const ProgramExecutionIdle(),
-            ).canStop,
+            resolve(activity: activity, exec: const ProgramRunIdle()).canStop,
             isTrue,
             reason: '$activity',
           );
           expect(
             resolve(
               activity: activity,
-              exec: const ProgramExecutionIdle(),
+              exec: const ProgramRunIdle(),
               capabilities: const {
                 MachineCapability.canPause,
                 MachineCapability.canResume,
@@ -324,10 +318,7 @@ void main() {
       // feed-hold/resume even while motion still drains.
       final a = resolve(
         activity: const ActivityExecuting(context: ExecutionContext.program),
-        exec: ProgramExecutionStopping(
-          programFile: file,
-          stopTime: DateTime(2026),
-        ),
+        exec: ProgramRunStopping(programFile: file, stopTime: DateTime(2026)),
       );
       expect(a.mode, RunControlMode.stopping);
       expect(a.canFeedHold, isFalse);
@@ -339,10 +330,7 @@ void main() {
       // Program-sourced: Start issued, motion executor still Idle.
       final a = resolve(
         activity: const ActivityIdle(),
-        exec: ProgramExecutionStarting(
-          programFile: file,
-          startTime: DateTime(2026),
-        ),
+        exec: ProgramRunStarting(programFile: file, startTime: DateTime(2026)),
       );
       expect(a.mode, RunControlMode.starting);
       expect(a.canFeedHold, isFalse);
@@ -350,10 +338,7 @@ void main() {
 
     test('idle / disconnected → start mode, reset offered', () {
       for (final activity in [const ActivityIdle(), null]) {
-        final a = resolve(
-          activity: activity,
-          exec: const ProgramExecutionIdle(),
-        );
+        final a = resolve(activity: activity, exec: const ProgramRunIdle());
         expect(a.mode, RunControlMode.start);
         expect(a.canFeedHold, isFalse);
         expect(a.canStop, isFalse);

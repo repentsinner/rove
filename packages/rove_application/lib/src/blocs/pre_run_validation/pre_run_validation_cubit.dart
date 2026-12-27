@@ -9,17 +9,16 @@ import 'package:rove_domain/rove_domain.dart';
 
 import '../../services/controller_fact_cache.dart';
 import '../../services/controller_fact_refresh.dart';
-import '../../services/controller_state_comparison.dart';
-import '../../services/implicit_state_validation.dart';
 import '../../services/jog_activity.dart';
 import '../../services/pre_run_validation_gate.dart';
 import '../machine_configuration_cubit.dart';
 import '../machine_coordinates_cubit.dart';
-import '../program_execution/program_execution_bloc.dart';
+import '../program_run/program_run_bloc.dart';
 import '../state_changes.dart';
 import '../system_lifecycle/system_lifecycle_cubit.dart';
 import '../system_lifecycle/system_lifecycle_state.dart';
 import 'pre_run_validation_state.dart';
+import 'validation_tasks.dart';
 
 final _log = Logger('PreRunValidationCubit');
 
@@ -46,7 +45,7 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
   final SystemLifecycleCubit _systemLifecycleCubit;
   final MachineConfigurationCubit _machineConfigCubit;
   final MachineCoordinatesCubit _machineCoordinatesCubit;
-  final ProgramExecutionBloc _programExecutionBloc;
+  final ProgramRunBloc _programRunBloc;
   final EnvelopeViolationChecker _envelopeChecker;
 
   /// Stage 2 validators, one per program pacing.
@@ -121,8 +120,9 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
       // start gate (§spec:program-execution) in the same step as the emit.
       // A verdict for the held Stage 1 result's program read that result's
       // inputs; an override changes the decision, not the inputs. A Stage 2
-      // run that holds the controller is published as holding it, so no
-      // start is offered under it.
+      // run that holds the controller is published as holding it, and a
+      // check that waits for its parse as waiting, so no start is offered
+      // under either.
       final memo = _stage1Memo;
       _preRunValidationGate?.publish(
         nextState,
@@ -131,6 +131,7 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
             : null,
         holdsMachine:
             nextState is PreRunValidationRunning && _validationHoldsMachine,
+        awaitsParse: _awaitedParse != null,
       );
       emit(nextState);
       return;
@@ -150,7 +151,7 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
   StreamSubscription<SystemLifecycleState>? _lifecycleSub;
   StreamSubscription<MachineConfigurationState>? _configSub;
   StreamSubscription<MachineCoordinatesState>? _coordinatesSub;
-  StreamSubscription<Change<ProgramExecutionState>>? _executionSub;
+  StreamSubscription<Change<ProgramRunState>>? _executionSub;
   StreamSubscription<void>? _factCacheSub;
   StreamSubscription<void>? _jogSub;
 
@@ -158,6 +159,13 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
   /// (§spec:memoized-derivations). Read it through [_stage1], which returns
   /// it only while those inputs are current.
   _Stage1? _stage1Memo;
+
+  /// The parse Stage 1 waits for, and whether Stage 2 may start from the
+  /// check that follows, or null while it waits for none. The processor
+  /// parses off this isolate (§spec:frame-budget), so a check in start
+  /// modes it has not parsed runs once it reports that parse. No verdict
+  /// stands meanwhile.
+  ({StartModes startModes, bool mayStartStage2})? _awaitedParse;
 
   /// The start modes the loaded program was last checked in. They outlive
   /// a recomputed report, so a check made while a run holds the link reads
@@ -192,7 +200,7 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
     required SystemLifecycleCubit systemLifecycleCubit,
     required MachineConfigurationCubit machineConfigCubit,
     required MachineCoordinatesCubit machineCoordinatesCubit,
-    required ProgramExecutionBloc programExecutionBloc,
+    required ProgramRunBloc programRunBloc,
     required EnvelopeViolationChecker envelopeChecker,
     Map<ProgramPacing, ControllerProgramValidator> controllerValidators =
         const {},
@@ -207,7 +215,7 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
        _systemLifecycleCubit = systemLifecycleCubit,
        _machineConfigCubit = machineConfigCubit,
        _machineCoordinatesCubit = machineCoordinatesCubit,
-       _programExecutionBloc = programExecutionBloc,
+       _programRunBloc = programRunBloc,
        _envelopeChecker = envelopeChecker,
        _controllerValidators = controllerValidators,
        _communicationRepository = communicationRepository,
@@ -227,28 +235,13 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
     _coordinatesSub = _machineCoordinatesCubit.stream.listen(
       _onCoordinatesChanged,
     );
-    _executionSub = _programExecutionBloc.changes.listen(
-      _onExecutionStateChanged,
-    );
+    _executionSub = _programRunBloc.changes.listen(_onExecutionStateChanged);
     _jogSub = _jogActivity?.changes.listen((_) => _onConditionsChanged());
     _factCacheSub = _factCache?.changes.listen((_) {
       if (isClosed) return;
       _syncConditionTasks();
       _reconcileStage1();
     });
-  }
-
-  /// Compares the implicit assumptions against the modal state the cache
-  /// holds now. Returns null while the modal state is unknown: a comparison
-  /// against a stale one would confirm an assumption the controller no
-  /// longer holds (§spec:derived-state).
-  List<ControllerStateComparison>? _controllerComparisons() {
-    final modalState = _factCache?.modalState;
-    if (modalState == null || _implicitWarnings.isEmpty) return null;
-    return compareControllerState(
-      warnings: _implicitWarnings,
-      activeCodes: modalState,
-    );
   }
 
   /// The distance mode and units the loaded program starts in
@@ -258,7 +251,7 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
   /// the program assumes.
   StartModes _startModes() => PreRunValidationPolicy.startModes(
     held: _heldStartModes,
-    runHoldsLink: _programExecutionBloc.state.holdsLink,
+    runHoldsLink: _programRunBloc.state.holdsLink,
     validationHoldsMachine: _validationHoldsMachine,
     modalState: _factCache?.modalState,
     assumed: _assumedFields,
@@ -270,14 +263,14 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
   ///
   /// A check parses a shape not yet parsed in [startModes], and reads the
   /// key again from that parse. The run's owner publishes where a run
-  /// began ([ProgramExecutionBloc.runStartPosition]).
+  /// began ([ProgramRunBloc.runStartPosition]).
   StartPosition? _startPosition(GCodeFile program, StartModes startModes) =>
       PreRunValidationPolicy.startPosition(
         dependsOnStart: _parseIn(program, startModes)?.dependsOnStartPosition,
         validationHoldsMachine: _validationHoldsMachine,
         validationStart: _stage1Memo?.key.start,
-        runStart: _programExecutionBloc.runStartPosition,
-        runHoldsLink: _programExecutionBloc.state.holdsLink,
+        runStart: _programRunBloc.runStartPosition,
+        runHoldsLink: _programRunBloc.state.holdsLink,
         machinePosition: _machineCoordinatesCubit.state.machinePosition,
         atRest: PreRunValidationPolicy.atRestForStart(
           controllerAtRest: _systemLifecycleCubit.state.lifecycle.isAtRest,
@@ -356,12 +349,19 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
     final key = _stage1Key();
     if (key == null || _waitsForRest(key)) return;
     final program = _program;
-    if (program == null ||
-        program != _gCodeProcessingService.currentFile ||
-        !_gCodeProcessingService.hasValidFile) {
+    if (program == null || program != _gCodeProcessingService.currentFile) {
       return;
     }
-    _runStage1(mayStartStage2: mayStartStage2);
+    final awaited = _awaitedParse;
+    if (!_gCodeProcessingService.hasValidFile) {
+      // A parse is in flight. The one awaited is worth waiting for until an
+      // input calls for another parse, or for none.
+      if (awaited == null) return;
+      if (key.envelope != null && awaited.startModes == key.startModes) return;
+    }
+    _runStage1(
+      mayStartStage2: mayStartStage2 && (awaited?.mayStartStage2 ?? true),
+    );
   }
 
   /// Asks the controller for its modal state on [occasion], when the
@@ -406,6 +406,10 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
       // checked.
       case GCodeProcessingCompleted(:final key) when key == _stage1Memo?.parse:
         break;
+      // The program is read already, so only its shape is new.
+      case GCodeProcessingCompleted(:final key)
+          when identical(key.program, _program):
+        _reconcileStage1();
       case GCodeProcessingCompleted():
         _resetAndValidate();
       case GCodeProcessingFailed(:final file):
@@ -476,11 +480,11 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
         machineFreeToRun: _isMachineConnectedAndIdle(),
       );
 
-  void _onExecutionStateChanged(Change<ProgramExecutionState> change) {
+  void _onExecutionStateChanged(Change<ProgramRunState> change) {
     final execState = change.nextState;
-    if (execState is ProgramExecutionStarting ||
-        execState is ProgramExecutionRunning ||
-        execState is ProgramExecutionToolChange) {
+    if (execState is ProgramRunStarting ||
+        execState is ProgramRunning ||
+        execState is ProgramRunToolChange) {
       if (_cancelValidation()) _settleOnStage1();
     }
 
@@ -559,6 +563,8 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
     if (program == null) return;
     if (_stage1 == null) {
       _reconcileStage1(mayStartStage2: false);
+      // The check that follows the awaited parse settles the state.
+      if (_awaitedParse != null) return;
       if (_stage1 == null) {
         _settleOnFileFindings();
         _syncConditionTasks();
@@ -590,12 +596,10 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
   void _runStage1({bool mayStartStage2 = true}) {
     if (isClosed) return;
 
-    final parsedData = _gCodeProcessingService.currentParsedData;
     final requested = _stage1Key();
     // A processor that has moved on to another program holds that
     // program's parse; its events bring the program here.
-    if (parsedData == null ||
-        requested == null ||
+    if (requested == null ||
         requested.program != _gCodeProcessingService.currentFile) {
       return;
     }
@@ -604,6 +608,7 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
     // A Stage 2 run reads the result this one replaces. Cancelling it
     // spares the controller; the key check alone keeps its verdict out.
     _cancelValidation();
+    _awaitedParse = null;
 
     final envelope = requested.envelope;
     if (envelope == null) {
@@ -627,6 +632,19 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
       return;
     }
 
+    // The processor parses a program in the power-on modes. One that
+    // assumes the controller's other modes is parsed again in them, and the
+    // scene draws that parse too, so both read the moves the controller
+    // will make.
+    final startModes = requested.startModes;
+    _heldStartModes = startModes;
+    final path = _parseIn(program, startModes);
+    if (path == null) {
+      _awaitParse(program, startModes, mayStartStage2: mayStartStage2);
+      return;
+    }
+    final parse = _gCodeProcessingService.currentParseKey;
+
     _emitValidated(
       PreRunValidationRunning(program: program, activeStage: .envelope),
     );
@@ -635,22 +653,6 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
     // Use real WCO from the machine so work coordinates convert to machine
     // coordinates correctly. Fall back to zero when WCO is unavailable.
     final wco = requested.wco ?? Point.xyz(0, 0, 0);
-
-    // The processor parses a program in the power-on modes. One that
-    // assumes the controller's other modes is parsed again in them, and the
-    // scene draws that parse too, so both read the moves the controller
-    // will make.
-    final startModes = requested.startModes;
-    _heldStartModes = startModes;
-    _gCodeProcessingService.reparse(
-      startDistanceMode: startModes.distance,
-      startUnits: startModes.units,
-    );
-    // A parse that failed leaves none, and the failed processing it reports
-    // makes the program unreadable.
-    final path = _gCodeProcessingService.currentParsedData;
-    final parse = _gCodeProcessingService.currentParseKey;
-    if (path == null || parse == null) return;
 
     // The parse in the start modes tells whether the shape reads a start
     // position, so the key is read again from it.
@@ -684,22 +686,7 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
       start: start,
     );
 
-    // Convert envelope violations to ValidationErrors.
-    // lineIndex = file line (for overlay annotations).
-    // motionIndex = motion command index (for toolpath tinting).
-    final errors = envelopeReport.violations
-        .map(
-          (v) => ValidationError(
-            lineIndex: v.lineNumber - 1,
-            motionIndex: v.segmentIndex,
-            commandText: 'line ${v.lineNumber}',
-            errorCode: -1,
-            severity: .blocking,
-            stage: .envelope,
-            description: _formatEnvelopeViolation(v),
-          ),
-        )
-        .toList();
+    final errors = envelopeFindings(envelopeReport.violations);
 
     // The characters need only the file, and no override lifts them, so
     // they travel with the envelope findings and hold Stage 2 back.
@@ -736,6 +723,27 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
       _syncConditionTasks();
       _log.fine('Stage 1 passed, waiting for connected+idle for Stage 2');
     }
+  }
+
+  /// Asks the processor for the parse of [program] in [startModes], and
+  /// holds Stage 1 until it reports one. The result held before is for
+  /// other modes and is dropped, so modes that return before the parse ends
+  /// are checked again. A parse that fails makes the program unreadable.
+  void _awaitParse(
+    GCodeFile program,
+    StartModes startModes, {
+    required bool mayStartStage2,
+  }) {
+    _stage1Memo = null;
+    _awaitedParse = (startModes: startModes, mayStartStage2: mayStartStage2);
+    _emitValidated(
+      PreRunValidationRunning(program: program, activeStage: .envelope),
+    );
+    _log.fine('Stage 1 waits for the parse in its start modes');
+    _gCodeProcessingService.reparse(
+      startDistanceMode: startModes.distance,
+      startUnits: startModes.units,
+    );
   }
 
   /// Whether any Stage 2 controller-level check is wired
@@ -871,6 +879,7 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
   /// cancelled.
   void _forgetProgram() {
     _cancelValidation();
+    _awaitedParse = null;
     _heldStartModes = null;
     _program = null;
     _refusedCharacters = const [];
@@ -928,126 +937,33 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
     if (repository == null) return;
 
     final current = state;
-    final report = switch (current) {
-      PreRunValidationCompleted() => current.report,
-      PreRunValidationRunning() => current.partialReport,
-      PreRunValidationIdle() ||
-      PreRunValidationReading() ||
-      PreRunValidationUnreadable() => ValidationReport.empty,
-    };
+    final report = reportOf(current);
     if (!identical(report, _findingTasksReport)) {
       _findingTasksReport = report;
-      _findingTasks = _validationTasks(report);
+      _findingTasks = findingTasks(report);
     }
-    repository.replaceConditionTasks(.programValidation, [
-      if (current case PreRunValidationUnreadable(:final file))
-        UserTaskFactory.validationProgramUnreadable(filename: file.filename),
-      if (_validationOutdated.read(_link?.openLinkGeneration) ?? false)
-        UserTaskFactory.validationServiceOutdated(),
-      ..._findingTasks,
-      ..._implicitStateTasks(),
-    ], session: _systemLifecycleCubit.state.lifecycle.isOperational);
-  }
-
-  /// Returns the implicit-state tasks for the current analysis.
-  ///
-  /// When controller comparisons are available, the warning task narrows
-  /// to only unverified assumptions (fields `$G` cannot report). Confirmed
-  /// assumptions are dropped (no action needed) and conflicts are promoted
-  /// to a separate task. This avoids duplicating the same field in both
-  /// tasks.
-  List<UserTask> _implicitStateTasks() {
-    final filename = _gCodeProcessingService.currentFile?.filename;
-    final comparisons = _controllerComparisons();
-
-    if (comparisons == null) {
-      // Offline — show all assumptions as warnings.
-      return buildImplicitStateUserTasks(
-        warnings: _implicitWarnings,
-        filename: filename,
-      );
-    }
-
-    // Connected — split by comparison result.
-    return [
-      // Only unverified assumptions (feed rate, spindle speed).
-      ...buildImplicitStateUserTasks(
-        warnings: comparisons
-            .where((c) => c.severity == ComparisonSeverity.unverified)
-            .map((c) => c.warning)
-            .toList(),
-        filename: filename,
-        hasControllerState: true,
+    repository.replaceConditionTasks(
+      .programValidation,
+      conditionTasks(
+        state: current,
+        serviceOutdated:
+            _validationOutdated.read(_link?.openLinkGeneration) ?? false,
+        findings: _findingTasks,
+        // A modal state from before the link closed would confirm an
+        // assumption the controller no longer holds, so the cache answers
+        // null for it (§spec:derived-state).
+        implicitState: implicitStateTasks(
+          warnings: _implicitWarnings,
+          modalState: _factCache?.modalState,
+          filename: _gCodeProcessingService.currentFile?.filename,
+          controllerName: _systemLifecycleCubit.state.profileName,
+        ),
       ),
-      // Only conflicts.
-      ...buildControllerComparisonUserTasks(
-        comparisons: comparisons,
-        filename: filename,
-        controllerName: _systemLifecycleCubit.state.profileName,
-      ),
-    ];
-  }
-
-  /// Returns the tasks for the findings in [report].
-  List<UserTask> _validationTasks(ValidationReport report) {
-    final envelopeErrors = report.errors
-        .where((e) => e.stage == ValidationStage.envelope)
-        .toList();
-    final characterErrors = report.errors
-        .where((e) => e.stage == ValidationStage.characters)
-        .toList();
-    // Controller-level parser/interpreter findings share one task: grblHAL
-    // `$C` check mode and the LinuxCNC RS274 interpreter both validate the
-    // program against the controller's own semantics
-    // (§spec:controller-interpreter-validation).
-    final parserErrors = report.errors
-        .where(
-          (e) =>
-              e.stage == ValidationStage.parser ||
-              e.stage == ValidationStage.interpreter,
-        )
-        .toList();
-
-    return [
-      if (characterErrors.isNotEmpty)
-        UserTaskFactory.validationRefusedCharacters(findings: characterErrors),
-      if (envelopeErrors.isNotEmpty)
-        UserTaskFactory.validationEnvelopeViolation(violations: envelopeErrors),
-      if (parserErrors.isNotEmpty)
-        UserTaskFactory.validationParserError(errors: parserErrors),
-    ];
+      session: _systemLifecycleCubit.state.lifecycle.isOperational,
+    );
   }
 
   // -- Helpers --
-
-  /// Format a segment violation into an actionable description that includes
-  /// the violated bound direction (above max / below min), the actual
-  /// coordinate, and the envelope boundary value.
-  static String _formatEnvelopeViolation(SegmentViolation v) {
-    final parts = <String>[];
-    for (final axis in v.violatedAxes) {
-      final axisName = axis.name.toUpperCase();
-      final direction = v.overageDirections[axis];
-      final actual = v.actualCoordinates[axis];
-      final boundary = v.boundaryValues[axis];
-      final overage = v.overageAmounts[axis];
-
-      if (direction != null && actual != null && boundary != null) {
-        final dirLabel = direction == BoundDirection.aboveMax
-            ? 'above max'
-            : 'below min';
-        parts.add(
-          '$axisName $dirLabel: ${actual.toStringAsFixed(3)}mm '
-          '(limit: ${boundary.toStringAsFixed(3)}mm, '
-          'over by ${overage?.toStringAsFixed(3) ?? "?"}mm)',
-        );
-      } else {
-        // Fallback for violations without direction info.
-        parts.add('$axisName: ${overage?.toStringAsFixed(3) ?? "?"}mm over');
-      }
-    }
-    return 'Exceeds work envelope: ${parts.join("; ")}';
-  }
 
   bool _isMachineConnectedAndIdle() {
     final lifecycle = _systemLifecycleCubit.state.lifecycle;
@@ -1068,20 +984,19 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
   MachineConfiguration? _currentConfiguration() {
     if (!_systemLifecycleCubit.state.lifecycle.isLinkOpen) return null;
     final configState = _machineConfigCubit.state;
-    if (configState case MachineConfigurationUpdated(:final configuration)) {
-      return configuration;
-    }
-    return null;
+    return switch (configState) {
+      MachineConfigurationUpdated(:final configuration) => configuration,
+      MachineConfigurationInitial() => null,
+    };
   }
 
   Point? _currentWco() {
     final coordState = _machineCoordinatesCubit.state;
-    if (coordState case MachineCoordinatesUpdated(
-      :final workCoordinateOffsets,
-    )) {
-      return workCoordinateOffsets;
-    }
-    return null;
+    return switch (coordState) {
+      MachineCoordinatesUpdated(:final workCoordinateOffsets) =>
+        workCoordinateOffsets,
+      MachineCoordinatesInitial() => null,
+    };
   }
 
   @override

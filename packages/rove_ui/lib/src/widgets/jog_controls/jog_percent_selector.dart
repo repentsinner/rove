@@ -37,7 +37,7 @@ class JogPercentSelector extends StatelessWidget {
       builder: (context, state) {
         final config = switch (state) {
           MachineConfigurationUpdated(:final configuration) => configuration,
-          _ => null,
+          MachineConfigurationInitial() => null,
         };
 
         // Match the selected preset by tolerance so float drift in the
@@ -76,14 +76,14 @@ class JogPercentSelector extends StatelessWidget {
   /// rebuild when one of the per-axis rates changes — selection state
   /// rebuilds via [DefaultJogControls]'s outer JoggingBloc subscription.
   (double?, double?, double?) _ratesOf(MachineConfigurationState state) {
-    if (state case MachineConfigurationUpdated(:final configuration)) {
-      return (
+    return switch (state) {
+      MachineConfigurationUpdated(:final configuration) => (
         configuration.xMaxRate,
         configuration.yMaxRate,
         configuration.zMaxRate,
-      );
-    }
-    return (null, null, null);
+      ),
+      MachineConfigurationInitial() => (null, null, null),
+    };
   }
 
   /// One percent preset. Carries the resolved-rates tooltip when the

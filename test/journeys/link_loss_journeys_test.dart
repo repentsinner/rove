@@ -99,7 +99,7 @@ void main() {
       case ProgramPacing.sender:
         expect(
           app.runEnd,
-          isA<ProgramExecutionInterrupted>().having(
+          isA<ProgramRunInterrupted>().having(
             (ended) => ended.lineReached,
             'lineReached',
             isNotNull,
@@ -170,7 +170,7 @@ void main() {
     // LinuxCNC reports the machine off for a frame on its way into the
     // emergency stop, after its interpreter has read the program to its
     // end, so a run end the app took for complete would show among them.
-    expect(app.runEnds, isNot(contains(isA<ProgramExecutionCompleted>())));
+    expect(app.runEnds, isNot(contains(isA<ProgramRunCompleted>())));
     expect(
       target.endedByStopUnderRun(app.runEnd!),
       isTrue,

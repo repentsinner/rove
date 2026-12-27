@@ -1,9 +1,9 @@
-part of 'program_execution_bloc.dart';
+part of 'program_run_bloc.dart';
 
 /// Events for the Program Execution BLoC
 @immutable
-sealed class ProgramExecutionEvent extends Equatable {
-  const ProgramExecutionEvent();
+sealed class ProgramRunEvent extends Equatable {
+  const ProgramRunEvent();
 
   @override
   List<Object?> get props => [];
@@ -15,27 +15,27 @@ sealed class ProgramExecutionEvent extends Equatable {
 /// the bloc against [PreRunValidationGate], whose override is owned reactively
 /// by [PreRunValidationCubit] — the start request carries no validation flag,
 /// so no start surface can diverge from the shared decision.
-final class ProgramExecutionStartRequested extends ProgramExecutionEvent {
-  const ProgramExecutionStartRequested();
+final class ProgramRunStartRequested extends ProgramRunEvent {
+  const ProgramRunStartRequested();
 }
 
 /// Pause program execution
-final class ProgramExecutionPauseRequested extends ProgramExecutionEvent {
-  const ProgramExecutionPauseRequested();
+final class ProgramRunPauseRequested extends ProgramRunEvent {
+  const ProgramRunPauseRequested();
 }
 
 /// Resume program execution
-final class ProgramExecutionResumeRequested extends ProgramExecutionEvent {
-  const ProgramExecutionResumeRequested();
+final class ProgramRunResumeRequested extends ProgramRunEvent {
+  const ProgramRunResumeRequested();
 }
 
 /// Stop program execution
-final class ProgramExecutionStopRequested extends ProgramExecutionEvent {
-  const ProgramExecutionStopRequested();
+final class ProgramRunStopRequested extends ProgramRunEvent {
+  const ProgramRunStopRequested();
 }
 
 /// Internal event: streaming progress update from the streaming service
-final class _StreamingProgressUpdated extends ProgramExecutionEvent {
+final class _StreamingProgressUpdated extends ProgramRunEvent {
   final StreamingProgress progress;
 
   const _StreamingProgressUpdated(this.progress);
@@ -46,7 +46,7 @@ final class _StreamingProgressUpdated extends ProgramExecutionEvent {
 
 /// Internal event: the feed stopped at a line of the run before the
 /// program's end.
-final class _ProgramFeedEnded extends ProgramExecutionEvent {
+final class _ProgramFeedEnded extends ProgramRunEvent {
   /// The line the feed stopped at, and why.
   final ProgramFeedEnded ending;
 
@@ -57,7 +57,7 @@ final class _ProgramFeedEnded extends ProgramExecutionEvent {
 }
 
 /// Line number update from machine real-time report (Ln: field)
-final class ProgramLineNumberUpdated extends ProgramExecutionEvent {
+final class ProgramLineNumberUpdated extends ProgramRunEvent {
   final int nWord;
 
   /// Whether execution is held with motion drained at [nWord], without the
@@ -82,18 +82,18 @@ final class ProgramLineNumberUpdated extends ProgramExecutionEvent {
 /// under it (§spec:execution-pacing).
 /// It carries no status: the handler reads the status as it stands when
 /// the event is handled.
-final class _RunStatusChanged extends ProgramExecutionEvent {
+final class _RunStatusChanged extends ProgramRunEvent {
   const _RunStatusChanged();
 }
 
 /// Operator confirmed tool change — send cycle start and resume streaming
-final class ProgramExecutionToolChangeConfirmed extends ProgramExecutionEvent {
-  const ProgramExecutionToolChangeConfirmed();
+final class ProgramRunToolChangeConfirmed extends ProgramRunEvent {
+  const ProgramRunToolChangeConfirmed();
 }
 
 /// Internal event: the machine reported its safety and activity, which
 /// the run's runner judges.
-final class _MachineStateChanged extends ProgramExecutionEvent {
+final class _MachineStateChanged extends ProgramRunEvent {
   final SafetyState safetyState;
   final ActivityState activityState;
 
@@ -107,13 +107,13 @@ final class _MachineStateChanged extends ProgramExecutionEvent {
 }
 
 /// Internal event: completion timeout expired
-final class _CompletionTimeoutExpired extends ProgramExecutionEvent {
+final class _CompletionTimeoutExpired extends ProgramRunEvent {
   const _CompletionTimeoutExpired();
 }
 
 /// The program on screen changed: the operator's selection, or on a
 /// controller-paced backend the program the controller reports open.
-final class _SelectionChanged extends ProgramExecutionEvent {
+final class _SelectionChanged extends ProgramRunEvent {
   final GCodeFile? program;
 
   const _SelectionChanged(this.program);
@@ -124,17 +124,17 @@ final class _SelectionChanged extends ProgramExecutionEvent {
 
 /// Internal event: the lifecycle reported the link closed
 /// (§spec:derived-state).
-final class _LinkClosed extends ProgramExecutionEvent {
+final class _LinkClosed extends ProgramRunEvent {
   const _LinkClosed();
 }
 
 /// Internal event: the controller showed the machine at rest, or the link
 /// closed, while a stop was in flight.
-final class _StopObserved extends ProgramExecutionEvent {
+final class _StopObserved extends ProgramRunEvent {
   const _StopObserved();
 }
 
 /// Internal event: a stop's window passed.
-final class _StopWindowElapsed extends ProgramExecutionEvent {
+final class _StopWindowElapsed extends ProgramRunEvent {
   const _StopWindowElapsed();
 }

@@ -11,8 +11,8 @@ import 'package:rove/di/injection.dart';
 import 'package:rove_application/rove_application.dart';
 import 'package:rove_application/testing.dart'
     show MachineMessageDistributor, MachineStateCubit;
-import 'package:rove_domain/rove_domain.dart';
 import 'package:rove_backend_linuxcnc/rove_backend_linuxcnc.dart';
+import 'package:rove_domain/rove_domain.dart';
 import 'package:rove_infrastructure/src/repositories/profile_repository_impl.dart';
 import 'package:rove_infrastructure/src/services/communication_coordination_service.dart';
 import 'package:rove_infrastructure/src/services/websocket_transport_service.dart';
@@ -384,7 +384,7 @@ class ScriptedApp {
   SystemLifecycleCubit get lifecycle => getIt<SystemLifecycleCubit>();
   ConnectionBloc get connection => getIt<ConnectionBloc>();
   JoggingBloc get jogging => getIt<JoggingBloc>();
-  ProgramExecutionBloc get execution => getIt<ProgramExecutionBloc>();
+  ProgramRunBloc get execution => getIt<ProgramRunBloc>();
   FileManagementBloc get files => getIt<FileManagementBloc>();
   UserTasksRepository get tasks => getIt<UserTasksRepository>();
 
@@ -417,16 +417,27 @@ class ScriptedApp {
 
   /// The operator starts the selected program.
   Future<void> startProgram() async {
-    execution.add(const ProgramExecutionStartRequested());
+    execution.add(const ProgramRunStartRequested());
     await settle();
     noteReplayStep('the operator started the program');
   }
 
-  /// Lets every reaction to the last step run.
+  /// Lets every reaction to the last step run. A program is parsed on
+  /// another isolate, whose end no count of event queue turns covers, so
+  /// this waits for a parse in flight. An app being torn down has given up
+  /// the locator, and waits for none.
   Future<void> settle() async {
     await pumpEventQueue();
     await Future<void>.delayed(_pollInterval);
     await pumpEventQueue();
+    if (!identical(_composed, this)) return;
+    final processing = getIt<GCodeProcessingService>();
+    final deadline = DateTime.now().add(_settleTimeout);
+    while (processing.isProcessing) {
+      if (DateTime.now().isAfter(deadline)) fail('Timed out parsing.');
+      await Future<void>.delayed(_pollInterval);
+      await pumpEventQueue();
+    }
   }
 
   /// Waits until [condition] holds, failing with [what] after the settle
@@ -498,7 +509,7 @@ void startAsTheShellDoes(GetIt getIt) {
     () => getIt<SettingsManagementCubit>(),
     () => getIt<GuidanceCubit>(),
     () => getIt<PreRunValidationCubit>(),
-    () => getIt<RunJobPanelCubit>(),
+    () => getIt<RunJobViewCubit>(),
     () => getIt<StatusBarViewCubit>(),
     () => getIt<DROViewCubit>(),
     () => getIt<HomingBloc>(),

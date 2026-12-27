@@ -6,8 +6,8 @@ import 'package:grblhal_protocol/grblhal_protocol.dart'
 import 'package:mocktail/mocktail.dart';
 import 'package:rove_application/rove_application.dart';
 import 'package:rove_application/testing.dart';
-import 'package:rove_domain/rove_domain.dart';
 import 'package:rove_backend_grblhal/src/grblhal_backend_parser.dart';
+import 'package:rove_domain/rove_domain.dart';
 import 'package:rove_infrastructure/src/repositories/user_tasks_repository_impl.dart';
 
 import '../utils/empty_alarm_error_metadata.dart';
@@ -239,7 +239,7 @@ void main() {
       () async {
         await receive(_idleUnhomed);
         await requestHoming();
-        timers.elapse(homing.homingTimeout);
+        timers.elapse(HomingBloc.defaultHomingTimeout);
         await pumpEventQueue();
         expect(
           homing.state,

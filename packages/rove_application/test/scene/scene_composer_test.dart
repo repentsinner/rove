@@ -83,9 +83,9 @@ class _OperationalLifecycleCubit extends MockSystemLifecycleCubit {
       SystemLifecycleState(SystemLifecycle.operational());
 }
 
-class MockProgramExecutionBloc extends Mock implements ProgramExecutionBloc {
+class MockProgramRunBloc extends Mock implements ProgramRunBloc {
   @override
-  Stream<ProgramExecutionState> get stream => const Stream.empty();
+  Stream<ProgramRunState> get stream => const Stream.empty();
 }
 
 /// Recording mock for SceneRendererBackend — tracks updateCategory calls.
@@ -1224,13 +1224,13 @@ void main() {
             configuration: MockMachineConfigurationCubit(),
             coordinates: MockMachineCoordinatesCubit(),
             lifecycle: MockSystemLifecycleCubit(),
-            execution: MockProgramExecutionBloc(),
+            execution: MockProgramRunBloc(),
           ),
           CubitSceneSnapshots(
             coordinates: MockMachineCoordinatesCubit(),
             routes: routes,
             lifecycle: _OperationalLifecycleCubit(),
-            execution: MockProgramExecutionBloc(),
+            execution: MockProgramRunBloc(),
             performance: MockScenePerformanceCubit(),
           ),
           MockCameraDirectorService(),

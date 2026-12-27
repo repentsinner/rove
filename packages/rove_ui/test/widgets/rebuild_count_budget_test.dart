@@ -106,7 +106,7 @@ class _EditorArea {
     );
     execution = StubSource(
       running
-          ? ProgramExecutionRunning(
+          ? ProgramRunning(
               programFile: file,
               totalCommands: _programLineCount,
               commandsSent: 0,
@@ -116,7 +116,7 @@ class _EditorArea {
               currentLineIndex: 0,
               programLines: lines,
             )
-          : const ProgramExecutionIdle(),
+          : const ProgramRunIdle(),
     );
   }
 
@@ -131,7 +131,7 @@ class _EditorArea {
   late final StubSource<SystemLifecycleState> lifecycle;
   final fixtures = StubSource<FixtureTableState>(FixtureTableState());
   late final StubSource<FileManagementState> files;
-  late final StubSource<ProgramExecutionState> execution;
+  late final StubSource<ProgramRunState> execution;
   final hints = StubSource<InlayHintSettings>(InlayHintSettings.defaults);
   final validation = StubSource<PreRunValidationState>(
     const PreRunValidationIdle(),
@@ -148,11 +148,11 @@ class _EditorArea {
     final lifecycleCubit = MockSystemLifecycleCubit();
     final fixtureCubit = MockFixtureTableCubit();
     final fileBloc = MockFileManagementBloc();
-    final executionBloc = MockProgramExecutionBloc();
+    final executionBloc = MockProgramRunBloc();
     final hintsCubit = MockInlayHintSettingsCubit();
     final validationCubit = MockPreRunValidationCubit();
     // FeedHoldOverlay reads start availability from the run panel.
-    final runJobCubit = MockRunJobPanelCubit();
+    final runJobCubit = MockRunJobViewCubit();
     StubSource<RunJobViewState>(
       const RunJobViewState(startRefusal: null),
     ).stub(runJobCubit);
@@ -173,7 +173,7 @@ class _EditorArea {
     );
     final overlayView = GCodeOverlayViewCubit(
       fileManagementBloc: fileBloc,
-      programExecutionBloc: executionBloc,
+      programRunBloc: executionBloc,
       inlayHintSettingsCubit: hintsCubit,
     );
     addTearDown(droView.close);
@@ -196,9 +196,9 @@ class _EditorArea {
           providers: [
             BlocProvider<SystemLifecycleCubit>.value(value: lifecycleCubit),
             BlocProvider<FileManagementBloc>.value(value: fileBloc),
-            BlocProvider<ProgramExecutionBloc>.value(value: executionBloc),
+            BlocProvider<ProgramRunBloc>.value(value: executionBloc),
             BlocProvider<PreRunValidationCubit>.value(value: validationCubit),
-            BlocProvider<RunJobPanelCubit>.value(value: runJobCubit),
+            BlocProvider<RunJobViewCubit>.value(value: runJobCubit),
             BlocProvider<DROViewCubit>.value(value: droView),
             BlocProvider<GCodeOverlayViewCubit>.value(value: overlayView),
           ],
@@ -239,7 +239,7 @@ Future<Map<String, int>> _programRunScenario(WidgetTester tester) async {
           executingLine: LineNumberUpdate(lineNumber: line + 1),
         ),
       );
-      final running = area.execution.current as ProgramExecutionRunning;
+      final running = area.execution.current as ProgramRunning;
       area.execution.emit(
         running.copyWith(
           commandsSent: report + 1,
@@ -349,7 +349,7 @@ class _PanelTelemetry {
   RunJobViewState _runJobAt(int report) => RunJobViewState(
     elapsedObserved: true,
     selectedFile: file,
-    programExecutionState: ProgramExecutionRunning(
+    programRunState: ProgramRunning(
       programFile: file,
       totalCommands: _programLineCount,
       commandsSent: report + 1,
@@ -378,7 +378,7 @@ class _PanelTelemetry {
     final performanceCubit = MockMachinePerformanceCubit();
     final lifecycleCubit = MockSystemLifecycleCubit();
     final profileBloc = MockProfileManagementBloc();
-    final runJobCubit = MockRunJobPanelCubit();
+    final runJobCubit = MockRunJobViewCubit();
     final machineStateCubit = MockMachineStatePanelCubit();
     coordinates.stub(coordinatesCubit);
     performance.stub(performanceCubit);
@@ -394,7 +394,7 @@ class _PanelTelemetry {
       machinePerformanceCubit: performanceCubit,
       lifecycleCubit: lifecycleCubit,
       profileBloc: profileBloc,
-      runJobPanelCubit: runJobCubit,
+      runJobViewCubit: runJobCubit,
       machineStatePanelCubit: machineStateCubit,
     );
     await tester.pump();

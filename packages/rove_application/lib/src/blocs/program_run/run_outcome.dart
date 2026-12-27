@@ -1,6 +1,6 @@
 import 'package:rove_domain/rove_domain.dart';
 
-import 'program_execution_bloc.dart';
+import 'program_run_bloc.dart';
 
 /// The journal subject of every run outcome. The next run's start closes
 /// the last one's.
@@ -20,23 +20,19 @@ const runOutcomeTaskId = 'run_outcome';
 /// task already reports, as a controller-paced run's does, goes to History
 /// alone, so the operator does not acknowledge one stop twice.
 OperatorEvent? runOutcomeOf(
-  ProgramExecutionState ended, {
+  ProgramRunState ended, {
   bool abortReported = false,
 }) => switch (ended) {
-  ProgramExecutionCompleted(:final programFile) => _outcome(
+  ProgramRunCompleted(:final programFile) => _outcome(
     'Completed ${programFile.filename}',
   ),
-  ProgramExecutionStopped(:final programFile, :final lineReached) => _outcome(
+  ProgramRunStopped(:final programFile, :final lineReached) => _outcome(
     'Stopped ${programFile?.filename ?? 'the program'}'
     '${_atLine(lineReached)}',
     line: lineReached,
     task: (type: UserTaskType.info, title: 'Run Stopped'),
   ),
-  ProgramExecutionError(
-    :final programFile,
-    eStopped: true,
-    :final lineReached,
-  ) =>
+  ProgramRunError(:final programFile, eStopped: true, :final lineReached) =>
     _outcome(
       'Ended ${programFile.filename} on an emergency stop'
       '${_atLine(lineReached)}',
@@ -46,11 +42,7 @@ OperatorEvent? runOutcomeOf(
           : (type: UserTaskType.error, title: 'Run Ended on E-stop'),
       deliver: !abortReported,
     ),
-  ProgramExecutionError(
-    :final programFile,
-    machineOff: true,
-    :final lineReached,
-  ) =>
+  ProgramRunError(:final programFile, machineOff: true, :final lineReached) =>
     _outcome(
       'Ended ${programFile.filename} when the machine turned off'
       '${_atLine(lineReached)}',
@@ -60,11 +52,7 @@ OperatorEvent? runOutcomeOf(
           : (type: UserTaskType.error, title: 'Run Ended: Machine Off'),
       deliver: !abortReported,
     ),
-  ProgramExecutionError(
-    :final programFile,
-    :final alarmCode,
-    :final lineReached,
-  ) =>
+  ProgramRunError(:final programFile, :final alarmCode, :final lineReached) =>
     _outcome(
       'Failed ${programFile.filename}: '
       '${alarmCode != null ? 'alarm $alarmCode' : 'the controller aborted it'}'
@@ -72,13 +60,12 @@ OperatorEvent? runOutcomeOf(
       line: lineReached,
       task: (type: UserTaskType.error, title: 'Run Failed'),
     ),
-  ProgramExecutionInterrupted(:final programFile, :final lineReached) =>
-    _outcome(
-      'Interrupted ${programFile.filename} when its link closed'
-      '${_atLine(lineReached)}',
-      line: lineReached,
-      task: (type: UserTaskType.error, title: 'Run Interrupted'),
-    ),
+  ProgramRunInterrupted(:final programFile, :final lineReached) => _outcome(
+    'Interrupted ${programFile.filename} when its link closed'
+    '${_atLine(lineReached)}',
+    line: lineReached,
+    task: (type: UserTaskType.error, title: 'Run Interrupted'),
+  ),
   _ => null,
 };
 

@@ -72,25 +72,26 @@ class ZReferenceChainCubit extends Cubit<ZReferenceChainState> {
   }
 
   void _onCoordinatesChanged(MachineCoordinatesState coordState) {
-    if (coordState is! MachineCoordinatesUpdated) {
-      // The coordinates are link-keyed, so they hold nothing while the
-      // link is closed, and the chain's history was of that link.
-      // owns: the work offset the chain was validated against, its own record
-      _validatedWcoZ = null;
-      _emitChain(const ZReferenceChain());
-      return;
+    switch (coordState) {
+      case MachineCoordinatesInitial():
+        // The coordinates are link-keyed, so they hold nothing while the
+        // link is closed, and the chain's history was of that link.
+        // owns: the work offset the chain was validated against, its own record
+        _validatedWcoZ = null;
+        _emitChain(const ZReferenceChain());
+      case MachineCoordinatesUpdated(:final workCoordinateOffsets):
+        final wcoZ = workCoordinateOffsets?.z;
+        // A status report that leaves the work offset as it was changes
+        // nothing the chain or the envelope reads.
+        if (wcoZ == _validatedWcoZ) return;
+        if (wcoZ == null) {
+          _emitChain(state.chain);
+          return;
+        }
+        // owns: the work offset the chain was validated against, its own record
+        _validatedWcoZ = wcoZ;
+        _emitChain(state.chain.withWcsZOriginValid(DateTime.now()));
     }
-    final wcoZ = coordState.workCoordinateOffsets?.z;
-    // A status report that leaves the work offset as it was changes
-    // nothing the chain or the envelope reads.
-    if (wcoZ == _validatedWcoZ) return;
-    if (wcoZ == null) {
-      _emitChain(state.chain);
-      return;
-    }
-    // owns: the work offset the chain was validated against, its own record
-    _validatedWcoZ = wcoZ;
-    _emitChain(state.chain.withWcsZOriginValid(DateTime.now()));
   }
 
   /// Whether [lifecycleState] has the machine changing tools. A closed link
@@ -135,11 +136,11 @@ class ZReferenceChainCubit extends Cubit<ZReferenceChainState> {
     final wcoZ = switch (_coordinatesCubit.state) {
       MachineCoordinatesUpdated(:final workCoordinateOffsets) =>
         workCoordinateOffsets?.z,
-      _ => null,
+      MachineCoordinatesInitial() => null,
     };
     final configuration = switch (_configurationCubit.state) {
       MachineConfigurationUpdated(:final configuration) => configuration,
-      _ => null,
+      MachineConfigurationInitial() => null,
     };
     emit(
       ZReferenceChainState(

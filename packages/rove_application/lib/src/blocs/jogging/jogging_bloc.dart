@@ -14,7 +14,7 @@ import '../../use_cases/hold_jog_use_case.dart';
 import '../event_journal/event_journal.dart';
 import '../machine_configuration_cubit.dart';
 import '../machine_coordinates_cubit.dart';
-import '../program_execution/program_execution_bloc.dart';
+import '../program_run/program_run_bloc.dart';
 import '../system_lifecycle/system_lifecycle_cubit.dart';
 
 part 'jogging_event.dart';
@@ -36,7 +36,7 @@ class JoggingBloc extends Bloc<JoggingEvent, JoggingState> {
   final MachineConfigurationCubit _configurationCubit;
   final MachineCoordinatesCubit _machineCoordinatesCubit;
   final EventJournal _journal;
-  final ProgramExecutionBloc _programExecutionBloc;
+  final ProgramRunBloc _programRunBloc;
 
   /// Whether a jog is active. This bloc claims it from the decision to
   /// send a jog until the send completes; the link's record owns the rest.
@@ -50,7 +50,7 @@ class JoggingBloc extends Bloc<JoggingEvent, JoggingState> {
     required MachineConfigurationCubit configurationCubit,
     required MachineCoordinatesCubit machineCoordinatesCubit,
     required EventJournal eventJournal,
-    required ProgramExecutionBloc programExecutionBloc,
+    required ProgramRunBloc programRunBloc,
     required JogActivity jogActivity,
   }) : _discreteJogUseCase = discreteJogUseCase,
        _jogActivity = jogActivity,
@@ -60,7 +60,7 @@ class JoggingBloc extends Bloc<JoggingEvent, JoggingState> {
        _configurationCubit = configurationCubit,
        _machineCoordinatesCubit = machineCoordinatesCubit,
        _journal = eventJournal,
-       _programExecutionBloc = programExecutionBloc,
+       _programRunBloc = programRunBloc,
        super(
          JoggingState.forFacts(
            systemLifecycleCubit.state.lifecycle,
@@ -87,10 +87,10 @@ class JoggingBloc extends Bloc<JoggingEvent, JoggingState> {
     // machine state, the run's phase, and the jog activity (§spec:jogging).
     _factSources = [
       _systemLifecycleCubit.stream.listen((_) => _onFactChanged()),
-      _programExecutionBloc.stream.listen((_) => _onFactChanged()),
+      _programRunBloc.stream.listen((_) => _onFactChanged()),
       // The run phase includes a start past the gate, which no execution
       // state shows. Its start verdict changes with it both ways.
-      _programExecutionBloc.startRefusalChanges.listen((_) => _onFactChanged()),
+      _programRunBloc.startRefusalChanges.listen((_) => _onFactChanged()),
       _jogActivity.changes.listen((_) => _onFactChanged()),
     ];
     _lastAvailability = _canJog();
@@ -116,16 +116,19 @@ class JoggingBloc extends Bloc<JoggingEvent, JoggingState> {
 
   /// Emits [jogAvailable] each time it changes, so the jog controls
   /// rebuild on a run's end, a jog's rest, and the machine state alike.
+  // ignore: avoid_public_bloc_methods
   Stream<bool> get jogAvailableChanges => _availabilityChanges.stream;
 
   /// Whether a jog may start now (§spec:jogging): the jog controls are
   /// enabled exactly when this holds, and a request refused by it reports
   /// a task.
+  // ignore: avoid_public_bloc_methods
   bool get jogAvailable => _canJog();
 
   /// Runs [send], a jog the operator typed in the console, under the rule
   /// and the claim the jog controls use (§spec:jogging). Completes false
   /// without sending when the rule refuses a jog.
+  // ignore: avoid_public_bloc_methods
   Future<bool> sendTypedJog(Future<bool> Function() send) async {
     if (!_canJog()) {
       _log.warning('Typed jog refused: the machine or a run excludes it');
@@ -158,14 +161,14 @@ class JoggingBloc extends Bloc<JoggingEvent, JoggingState> {
   /// reports one.
   Point? get _machinePosition => switch (_machineCoordinatesCubit.state) {
     MachineCoordinatesUpdated(:final machinePosition) => machinePosition,
-    _ => null,
+    MachineCoordinatesInitial() => null,
   };
 
   /// The machine definition, or null before the controller reports its
   /// configuration.
   MachineDefinition? get _definition => switch (_configurationCubit.state) {
     MachineConfigurationUpdated(:final definition) => definition,
-    _ => null,
+    MachineConfigurationInitial() => null,
   };
 
   /// Whether a jog may start (§spec:jogging): the machine reports `canJog`,
@@ -174,7 +177,7 @@ class JoggingBloc extends Bloc<JoggingEvent, JoggingState> {
     machineCanJog: _systemLifecycleCubit.state.lifecycle.capabilities.contains(
       MachineCapability.canJog,
     ),
-    runExcludesJog: _programExecutionBloc.runExcludesJog,
+    runExcludesJog: _programRunBloc.runExcludesJog,
     unansweredRunLines: _jogActivity.unansweredRunLines,
   );
 
@@ -192,11 +195,11 @@ class JoggingBloc extends Bloc<JoggingEvent, JoggingState> {
   /// Get the work envelope from machine configuration, or null if unavailable.
   WorkEnvelope? get _workEnvelope {
     final configState = _configurationCubit.state;
-    if (configState case MachineConfigurationUpdated(:final configuration)) {
-      return WorkEnvelope.fromConfiguration(configuration);
-    }
-
-    return null;
+    return switch (configState) {
+      MachineConfigurationUpdated(:final configuration) =>
+        WorkEnvelope.fromConfiguration(configuration),
+      MachineConfigurationInitial() => null,
+    };
   }
 
   Future<void> _onDiscreteRequested(
@@ -407,7 +410,7 @@ class JoggingBloc extends Bloc<JoggingEvent, JoggingState> {
   /// reports none.
   Point? get _workPosition => switch (_machineCoordinatesCubit.state) {
     MachineCoordinatesUpdated(:final workPosition) => workPosition,
-    _ => null,
+    MachineCoordinatesInitial() => null,
   };
 
   /// Publishes a jog the work envelope refused, with [summary] as the

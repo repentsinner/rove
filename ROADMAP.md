@@ -1,75 +1,5 @@
 # Development Roadmap
 
-## Line cursor as a function §road:line-cursor-function
-
-Spec: §spec:layered-design.
-
-### Line cursor decision §road:line-cursor-decision
-
-Move the choice of the line a run's cursor stands on to
-`ProgramExecutionPolicy`: a function of the current line, the reported
-line, how the run reads it and whether execution is held. Today
-`ProgramExecutionBloc` repeats the choice for the running, paused,
-tool-change and aborting states (`_onLineNumberUpdated`), and makes it
-again for a stop in flight. §spec:layered-design. Closes section.
-
-**Verify:** Run `bash tools/ci/mutation.sh rove_domain`: the gate covers
-the function and the survivors are at or below the baseline. Run the
-program execution journeys on both simulators: they pass unchanged.
-
-## Sealed fact states §road:sealed-fact-states
-
-Spec: §spec:fsm-type-safety.
-
-### Sealed machine fact states §road:seal-machine-fact-states
-
-Seal `MachineConfigurationState`, `MachineCoordinatesState`,
-`MachinePerformanceState`, `MachineSafetyState` and
-`MachineSystemInfoState`, each `abstract` today, where it has more
-than one shape, and consume each with an exhaustive `switch`
-(`packages/rove_application/lib/src/blocs/`). §spec:fsm-type-safety.
-Closes section.
-
-**Verify:** Run `tools/ci/analyze.sh`: it passes. Add a subclass to one
-of the sealed states on a scratch branch: every `switch` over it fails to
-compile until it handles the new shape.
-
-## Run state as a function §road:run-state-function
-
-Spec: §spec:layered-design, §spec:seam-correctness-testing.
-
-### Run state transition §road:run-state-transition
-
-Extract from `ProgramExecutionBloc` the choice of the state that follows
-a run status (`_applyRunStatus` and the methods it calls) as a pure
-function of the current state, the status, the run's plan and the time.
-The bloc keeps the subscriptions, the timers and the published tasks, and
-acts on what the function returns. Test the function over every pairing
-of a state and a status. Depends on §road:line-cursor-decision.
-§spec:layered-design, §spec:seam-correctness-testing. Closes section.
-
-**Verify:** Run the decision tables: every pairing of a run state and a
-run status yields one result. Run `bash tools/ci/mutation.sh`: the gate
-covers the extracted functions and the survivors are at or below the
-baseline. Run the program execution journeys on both simulators: they
-pass unchanged.
-
-## Execution control surface §road:execution-control-surface
-
-Spec: §spec:program-execution, §spec:linuxcnc-program-execution.
-
-### Rename ProgramExecutionState → interpreter state §road:rename-program-execution-state
-
-`ProgramExecutionState`/`ProgramExecutionBloc` names read like "the
-machine is executing/moving," but they are the program-streaming and
-interpreter lifecycle — the conflation that caused motion controls to be
-wrongly bound to them. Rename the type/bloc (and the residual
-`executionState` field on `GCodeOverlayViewState`) to an
-interpreter/program-state vocabulary distinct from the motion executor
-(`ActivityState`). Mechanical, cross-cutting rename across
-`rove_application`, `rove_ui`, and tests — no behavior change.
-§spec:program-execution.
-
 ## Defects the simulators exposed §road:simulator-exposed-defects
 
 Spec: §spec:simulator-journeys, §spec:grblhal-message-routing,
@@ -157,53 +87,6 @@ session once it is read: History reports it stopped. Raise an error
 while two sessions are connected: both report it. Stop the grblHAL
 sim's replies without ending its process: the job fails.
 
-## Off-isolate program parsing §road:off-isolate-program-parsing
-
-### Parse programs off the UI isolate §road:parse-programs-off-ui-isolate
-
-Run the G-code processor's parse of a loaded program, and its parse
-again in the controller's start modes, on a background isolate whose
-result reaches the UI isolate without a copy, such as through
-`Isolate.exit`, so neither a load nor a mode change runs the parser on
-the UI isolate (`gcode_processor.dart`, `pre_run_validation_cubit.dart`).
-§spec:frame-budget. Closes section.
-
-**Verify:** Load the reference program in profile mode: no frame goes
-over budget while it loads. Select a program that assumes inches on a
-controller in G20: the toolpath and the run time estimate update without
-a stall.
-
-## Bloc lint §road:bloc-lint-gate
-
-Spec: §spec:code-quality-static-analysis.
-
-### Bloc lint in CI §road:bloc-lint
-
-Run `bloc_lint` with its recommended rules in `tools/ci/lint.sh`.
-Confirm first that the pinned release supports the repository's SDK,
-and how it runs: its documentation runs it as `bloc lint .`, apart
-from `dart analyze`. §spec:code-quality-static-analysis. Closes section.
-
-**Verify:** Run `tools/ci/lint.sh`: it passes. Add a public method to a
-bloc on a scratch branch: `bloc_lint` fails.
-
-## Validation report as functions §road:validation-report-functions
-
-Spec: §spec:layered-design, §spec:pre-run-validation.
-
-### Findings and their tasks §road:validation-findings-tasks
-
-Extract from `PreRunValidationCubit` the findings made of an envelope
-report (`_runStage1`, `_formatEnvelopeViolation`) and the choice of the
-tasks that follow from the findings, the file's assumptions and the
-controller's state (`_syncConditionTasks` and the methods it calls) as
-pure functions, each with its own tests. The cubit keeps its memos, its
-subscriptions and the publishing of the tasks. §spec:layered-design.
-Closes section.
-
-**Verify:** Run the functions' tests and the existing
-`PreRunValidationCubit` tests: the cubit's pass unchanged.
-
 ## Override-despite-errors blocked by stale program FSM §road:override-despite-errors-fsm
 
 Spec: §spec:program-execution, §spec:controller-interpreter-validation.
@@ -211,12 +94,12 @@ Spec: §spec:program-execution, §spec:controller-interpreter-validation.
 "Override — run despite errors" lets an operator start a job past blocking
 pre-run validation findings, but it clears only the validation term of the
 start gate (`PreRunValidationGate.startBlocked` in
-`ProgramExecutionBloc._onStartRequested`). When validation fails because the
+`ProgramRunBloc._onStartRequested`). When validation fails because the
 controller interpreter aborts on a fault — a tool absent from the tool table,
 a move outside the work envelope — the program-execution FSM latches in a
 terminal non-Idle state (the LinuxCNC interpreter-abort-reported-as-complete
-behavior), so the earlier guard `state is! ProgramExecutionIdle && state is!
-ProgramExecutionInitial` rejects cycle-start with "Cannot perform start
+behavior), so the earlier guard `state is! ProgramRunIdle && state is!
+ProgramRunInitial` rejects cycle-start with "Cannot perform start
 program in current execution state." The operator checks the override,
 presses Start, and gets an opaque invalid-state error instead of a running
 job — the affordance fails exactly when it is offered.
@@ -491,7 +374,7 @@ Spec: §spec:single-block-step.
 Add the StepHold state and its transitions to the execution state
 machine, and a step mode to the sender-paced runner that withholds each
 next line until the one it dispatched has executed and the machine is
-idle (`program_execution_state.dart`, `program_execution_bloc.dart`,
+idle (`program_run_state.dart`, `program_run_bloc.dart`,
 `sender_paced_program_runner.dart`). StepHold is exempt from the rule
 that ends a run on an idle report. §spec:single-block-step.
 
@@ -834,7 +717,7 @@ the orchestrator advances. `rove_application`. Depends on
 `ToolChangeOrchestrator` use case that streams motion phases through
 the existing command streaming service, emits/clears per-phase
 UserTasks, advances `currentPhaseIndex`, and reports completion back
-to `ProgramExecutionBloc` which issues `CycleStartCommand` to resume
+to `ProgramRunBloc` which issues `CycleStartCommand` to resume
 program streaming. `rove_application`. Depends on
 §road:program-execution-workflow-state.
 

@@ -61,8 +61,8 @@ class FeedHoldOverlay extends StatelessWidget {
                 // A new slice hands in a new selector, which BlocSelector
                 // re-applies to the current execution state.
                 return BlocSelector<
-                  ProgramExecutionBloc,
-                  ProgramExecutionState,
+                  ProgramRunBloc,
+                  ProgramRunState,
                   _ControlSlice
                 >(
                   selector: (exec) => _sliceOf(
@@ -81,7 +81,7 @@ class FeedHoldOverlay extends StatelessWidget {
                     // verdict, the one every start control shares
                     // (§spec:state-management).
                     final startRefusal = context.select(
-                      (RunJobPanelCubit cubit) => cubit.state.startRefusal,
+                      (RunJobViewCubit cubit) => cubit.state.startRefusal,
                     );
                     final visual = _resolveVisual(
                       context.workbenchTheme,
@@ -132,8 +132,8 @@ class FeedHoldOverlay extends StatelessWidget {
         icon: Symbols.play_circle_rounded,
         color: ct.warningForeground,
         tooltip: 'Confirm Tool Change',
-        onPressed: (context) => context.read<ProgramExecutionBloc>().add(
-          const ProgramExecutionToolChangeConfirmed(),
+        onPressed: (context) => context.read<ProgramRunBloc>().add(
+          const ProgramRunToolChangeConfirmed(),
         ),
       );
     }
@@ -148,8 +148,8 @@ class FeedHoldOverlay extends StatelessWidget {
         tooltip: a.mode == RunControlMode.resumeController
             ? 'Resume controller (not started from Rove)'
             : 'Resume',
-        onPressed: (context) => context.read<ProgramExecutionBloc>().add(
-          const ProgramExecutionResumeRequested(),
+        onPressed: (context) => context.read<ProgramRunBloc>().add(
+          const ProgramRunResumeRequested(),
         ),
       );
     }
@@ -158,8 +158,8 @@ class FeedHoldOverlay extends StatelessWidget {
         icon: Symbols.pause_circle_rounded,
         color: ct.warningForeground,
         tooltip: 'Feed Hold',
-        onPressed: (context) => context.read<ProgramExecutionBloc>().add(
-          const ProgramExecutionPauseRequested(),
+        onPressed: (context) => context.read<ProgramRunBloc>().add(
+          const ProgramRunPauseRequested(),
         ),
       );
     }
@@ -185,8 +185,8 @@ class FeedHoldOverlay extends StatelessWidget {
       color: refusal == null ? ct.warningForeground : null,
       tooltip: refusal ?? 'Start Job',
       onPressed: refusal == null
-          ? (context) => context.read<ProgramExecutionBloc>().add(
-              const ProgramExecutionStartRequested(),
+          ? (context) => context.read<ProgramRunBloc>().add(
+              const ProgramRunStartRequested(),
             )
           : null,
     );

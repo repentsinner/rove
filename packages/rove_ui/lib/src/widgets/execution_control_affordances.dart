@@ -21,7 +21,7 @@ enum RunControlMode {
 ///
 /// The mode comes from the **motion executor** ([ActivityState]), what the
 /// machine is physically doing, with the program/interpreter FSM
-/// ([ProgramExecutionState]) consulted only for the pre-motion "starting"
+/// ([ProgramRunState]) consulted only for the pre-motion "starting"
 /// transient and terminal reset (§spec:program-execution). Pause/feed-hold,
 /// Resume, and Stop therefore track motion, not the interpreter: a LinuxCNC
 /// interpreter abort keeps motion executing through the read-ahead drain
@@ -59,7 +59,7 @@ class ExecutionControlAffordances {
 /// and the controller offers [MachineCapability.canPause].
 ExecutionControlAffordances resolveExecutionControls({
   required ActivityState? activity,
-  required ProgramExecutionState exec,
+  required ProgramRunState exec,
   required Set<MachineCapability> capabilities,
 }) {
   final routes = runControlRoutes(
@@ -74,13 +74,13 @@ ExecutionControlAffordances resolveExecutionControls({
   // Program transients: a start awaiting the controller can still be
   // stopped; a stop in flight shows as Stopping until the controller
   // shows the machine at rest.
-  if (exec is ProgramExecutionStarting) {
+  if (exec is ProgramRunStarting) {
     return ExecutionControlAffordances(
       canStop: canStop,
       mode: RunControlMode.starting,
     );
   }
-  if (exec is ProgramExecutionStopping) {
+  if (exec is ProgramRunStopping) {
     return const ExecutionControlAffordances(mode: RunControlMode.stopping);
   }
 

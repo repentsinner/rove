@@ -1,5 +1,5 @@
 import 'package:cnc_machine_domain/cnc_machine_domain.dart'
-    show UserTasksRepository;
+    show GCodeProcessingService, UserTasksRepository;
 import 'package:injectable/injectable.dart';
 import 'package:rove_application/rove_application.dart';
 
@@ -48,27 +48,29 @@ abstract class PresentationModule {
   @lazySingleton
   GCodeOverlayViewCubit gCodeOverlayViewCubit(
     FileManagementBloc fileManagementBloc,
-    ProgramExecutionBloc programExecutionBloc,
+    ProgramRunBloc programRunBloc,
     InlayHintSettingsCubit inlayHintSettingsCubit,
   ) => GCodeOverlayViewCubit(
     fileManagementBloc: fileManagementBloc,
-    programExecutionBloc: programExecutionBloc,
+    programRunBloc: programRunBloc,
     inlayHintSettingsCubit: inlayHintSettingsCubit,
   );
 
   @lazySingleton
-  RunJobPanelCubit runJobPanelCubit(
+  RunJobViewCubit runJobViewCubit(
     FileManagementBloc fileManagementBloc,
-    ProgramExecutionBloc programExecutionBloc,
+    ProgramRunBloc programRunBloc,
     SystemLifecycleCubit systemLifecycleCubit,
     MachineConfigurationCubit machineConfigurationCubit,
     SceneManager sceneManager,
-  ) => RunJobPanelCubit(
+    GCodeProcessingService gCodeProcessingService,
+  ) => RunJobViewCubit(
     fileManagementBloc: fileManagementBloc,
-    programExecutionBloc: programExecutionBloc,
+    programRunBloc: programRunBloc,
     systemLifecycleCubit: systemLifecycleCubit,
     machineConfigurationCubit: machineConfigurationCubit,
     sceneManager: sceneManager,
+    programParses: gCodeProcessingService.events,
   );
 
   /// The History panel's view model (§spec:event-journal).

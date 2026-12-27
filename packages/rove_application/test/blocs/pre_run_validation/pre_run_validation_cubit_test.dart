@@ -21,7 +21,7 @@ class MockSystemLifecycleCubit extends Mock implements SystemLifecycleCubit {}
 class MockMachineConfigurationCubit extends Mock
     implements MachineConfigurationCubit {}
 
-class MockProgramExecutionBloc extends Mock implements ProgramExecutionBloc {}
+class MockProgramRunBloc extends Mock implements ProgramRunBloc {}
 
 class MockEnvelopeViolationChecker extends Mock
     implements EnvelopeViolationChecker {}
@@ -128,7 +128,7 @@ void main() {
   late MockSystemLifecycleCubit mockLifecycleCubit;
   late MockMachineConfigurationCubit mockConfigCubit;
   late MockMachineCoordinatesCubit mockCoordinatesCubit;
-  late MockProgramExecutionBloc mockExecutionBloc;
+  late MockProgramRunBloc mockExecutionBloc;
   late MockEnvelopeViolationChecker mockEnvelopeChecker;
   late MockCheckModeValidationService mockCheckModeService;
   late MockInterpreterValidationService mockInterpreterService;
@@ -137,7 +137,7 @@ void main() {
   late StreamController<GCodeProcessingEvent> gcodeEventController;
   late StreamController<SystemLifecycleState> lifecycleController;
   late StreamController<MachineConfigurationState> configController;
-  late StreamController<ProgramExecutionState> executionController;
+  late StreamController<ProgramRunState> executionController;
 
   late FakeGCodePath fakePath;
   late FakeGCodeFile fakeFile;
@@ -160,7 +160,7 @@ void main() {
     mockLifecycleCubit = MockSystemLifecycleCubit();
     mockConfigCubit = MockMachineConfigurationCubit();
     mockCoordinatesCubit = MockMachineCoordinatesCubit();
-    mockExecutionBloc = MockProgramExecutionBloc();
+    mockExecutionBloc = MockProgramRunBloc();
     mockEnvelopeChecker = MockEnvelopeViolationChecker();
     mockCheckModeService = MockCheckModeValidationService();
     mockInterpreterService = MockInterpreterValidationService();
@@ -169,7 +169,7 @@ void main() {
     gcodeEventController = StreamController<GCodeProcessingEvent>.broadcast();
     lifecycleController = StreamController<SystemLifecycleState>.broadcast();
     configController = StreamController<MachineConfigurationState>.broadcast();
-    executionController = StreamController<ProgramExecutionState>.broadcast();
+    executionController = StreamController<ProgramRunState>.broadcast();
 
     fakePath = FakeGCodePath();
     fakeFile = FakeGCodeFile();
@@ -204,9 +204,7 @@ void main() {
     when(
       () => mockExecutionBloc.stream,
     ).thenAnswer((_) => executionController.stream);
-    when(
-      () => mockExecutionBloc.state,
-    ).thenReturn(const ProgramExecutionInitial());
+    when(() => mockExecutionBloc.state).thenReturn(const ProgramRunInitial());
 
     when(() => mockCheckModeService.cancel()).thenAnswer((_) async {});
   });
@@ -230,7 +228,7 @@ void main() {
       systemLifecycleCubit: mockLifecycleCubit,
       machineConfigCubit: mockConfigCubit,
       machineCoordinatesCubit: mockCoordinatesCubit,
-      programExecutionBloc: mockExecutionBloc,
+      programRunBloc: mockExecutionBloc,
       envelopeChecker: mockEnvelopeChecker,
       controllerValidators: {
         ProgramPacing.sender: ?_checkMode(checkModeService),
@@ -596,10 +594,7 @@ void main() {
 
       // Now simulate job start
       executionController.add(
-        ProgramExecutionStarting(
-          programFile: fakeFile,
-          startTime: DateTime.now(),
-        ),
+        ProgramRunStarting(programFile: fakeFile, startTime: DateTime.now()),
       );
       await Future<void>.delayed(Duration.zero);
 
@@ -637,10 +632,7 @@ void main() {
         ),
       );
       executionController.add(
-        ProgramExecutionStarting(
-          programFile: fakeFile,
-          startTime: DateTime.now(),
-        ),
+        ProgramRunStarting(programFile: fakeFile, startTime: DateTime.now()),
       );
       await Future<void>.delayed(Duration.zero);
 

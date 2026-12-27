@@ -26,9 +26,9 @@ class MockMachineConfigurationCubit extends Mock
     implements MachineConfigurationCubit {}
 
 void main() {
-  /// @spec §spec:program-execution — ProgramExecutionBloc manages run/pause/stop workflows
-  group('ProgramExecutionBloc', () {
-    late ProgramExecutionBloc programExecutionBloc;
+  /// @spec §spec:program-execution — ProgramRunBloc manages run/pause/stop workflows
+  group('ProgramRunBloc', () {
+    late ProgramRunBloc programRunBloc;
     late MockProgramExecutionUseCase mockProgramExecutionUseCase;
     late MockUserTasksRepository mockProblemsRepository;
     late EventJournal journal;
@@ -41,7 +41,7 @@ void main() {
     /// Publishes a run failure, as the bloc does when a command is refused.
     void publishRunFailure() => journal.publish(
       OperatorEvent(
-        subject: ProgramExecutionBloc.runSubject,
+        subject: ProgramRunBloc.runSubject,
         source: UserTaskSource.programExecution,
         summary: 'Start failed: not ready',
         attention: UserTaskFactory.programExecutionStartFailed('not ready'),
@@ -114,7 +114,7 @@ void main() {
       ).thenReturn(const MachineConfigurationInitial());
       when(() => mockProgramExecutionUseCase.reset()).thenReturn(null);
 
-      programExecutionBloc = ProgramExecutionBloc(
+      programRunBloc = ProgramRunBloc(
         machineCoordinatesCubit: NoMachinePosition(),
         programExecutionUseCase: mockProgramExecutionUseCase,
         userTasksRepository: mockProblemsRepository,
@@ -128,20 +128,20 @@ void main() {
     });
 
     tearDown(() {
-      programExecutionBloc.close();
+      programRunBloc.close();
     });
 
-    test('initial state is ProgramExecutionInitial', () {
-      expect(programExecutionBloc.state, isA<ProgramExecutionInitial>());
+    test('initial state is ProgramRunInitial', () {
+      expect(programRunBloc.state, isA<ProgramRunInitial>());
     });
 
-    group('ProgramExecutionStartRequested', () {
+    group('ProgramRunStartRequested', () {
       test(
         'reports problem when trying to start from non-idle state',
         () async {
           // Arrange
-          programExecutionBloc.emit(
-            ProgramExecutionRunning(
+          programRunBloc.emit(
+            ProgramRunning(
               programFile: GCodeFile(
                 filename: 'test.gcode',
                 content: 'G0 X0 Y0',
@@ -155,7 +155,7 @@ void main() {
           );
 
           // Act
-          programExecutionBloc.add(const ProgramExecutionStartRequested());
+          programRunBloc.add(const ProgramRunStartRequested());
 
           // Allow event to be processed
           await Future<void>.delayed(const Duration(milliseconds: 10));
@@ -182,10 +182,10 @@ void main() {
           () => mockProgramExecutionUseCase.startProgram(),
         ).thenAnswer((_) async => Result.success(startResult));
 
-        programExecutionBloc.emit(const ProgramExecutionIdle());
+        programRunBloc.emit(const ProgramRunIdle());
 
         // Act
-        programExecutionBloc.add(const ProgramExecutionStartRequested());
+        programRunBloc.add(const ProgramRunStartRequested());
 
         // Allow event to be processed
         await Future<void>.delayed(const Duration(milliseconds: 10));
@@ -193,8 +193,8 @@ void main() {
         // Assert
         verify(() => mockProgramExecutionUseCase.startProgram()).called(1);
         expect(
-          programExecutionBloc.state,
-          isA<ProgramExecutionRunning>().having(
+          programRunBloc.state,
+          isA<ProgramRunning>().having(
             (s) => s.totalCommands,
             'totalCommands',
             equals(1),
@@ -216,10 +216,10 @@ void main() {
           () => mockProgramExecutionUseCase.startProgram(),
         ).thenAnswer((_) async => const Result.failure(error));
 
-        programExecutionBloc.emit(const ProgramExecutionIdle());
+        programRunBloc.emit(const ProgramRunIdle());
 
         // Act
-        programExecutionBloc.add(const ProgramExecutionStartRequested());
+        programRunBloc.add(const ProgramRunStartRequested());
 
         // Allow event to be processed
         await Future<void>.delayed(const Duration(milliseconds: 10));
@@ -230,15 +230,15 @@ void main() {
       });
     });
 
-    group('ProgramExecutionPauseRequested', () {
+    group('ProgramRunPauseRequested', () {
       test(
         'reports problem when trying to pause from non-running state',
         () async {
           // Arrange - start with idle state
-          programExecutionBloc.emit(const ProgramExecutionIdle());
+          programRunBloc.emit(const ProgramRunIdle());
 
           // Act
-          programExecutionBloc.add(const ProgramExecutionPauseRequested());
+          programRunBloc.add(const ProgramRunPauseRequested());
 
           // Allow event to be processed
           await Future<void>.delayed(const Duration(milliseconds: 10));
@@ -253,8 +253,8 @@ void main() {
         // Arrange
         final testFile = GCodeFile(filename: 'test.gcode', content: 'G0 X0 Y0');
 
-        programExecutionBloc.emit(
-          ProgramExecutionRunning(
+        programRunBloc.emit(
+          ProgramRunning(
             programFile: testFile,
             totalCommands: 1,
             commandsSent: 0,
@@ -274,7 +274,7 @@ void main() {
         ).thenReturn(const RunPaused());
 
         // Act
-        programExecutionBloc.add(const ProgramExecutionPauseRequested());
+        programRunBloc.add(const ProgramRunPauseRequested());
 
         // Allow event to be processed
         await Future<void>.delayed(const Duration(milliseconds: 10));
@@ -282,8 +282,8 @@ void main() {
         // Assert
         verify(() => mockProgramExecutionUseCase.pauseProgram()).called(1);
         expect(
-          programExecutionBloc.state,
-          isA<ProgramExecutionPaused>().having(
+          programRunBloc.state,
+          isA<ProgramRunPaused>().having(
             (s) => s.totalCommands,
             'totalCommands',
             equals(1),
@@ -296,9 +296,9 @@ void main() {
     // @spec §spec:derived-state — a run's failures close with its record,
     // which ends once another program is on screen.
     group("the end of a run's record", () {
-      blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+      blocTest<ProgramRunBloc, ProgramRunState>(
         "closes the run's failures",
-        build: () => ProgramExecutionBloc(
+        build: () => ProgramRunBloc(
           machineCoordinatesCubit: NoMachinePosition(),
           programExecutionUseCase: mockProgramExecutionUseCase,
           userTasksRepository: mockProblemsRepository,
@@ -312,13 +312,13 @@ void main() {
             GCodeFile(filename: 'other.gcode', content: 'G0 X5'),
           ),
         ),
-        seed: () => ProgramExecutionStopped(
+        seed: () => ProgramRunStopped(
           programFile: GCodeFile(filename: 'ran.gcode', content: 'G0 X1'),
           elapsedTime: const Duration(seconds: 10),
           lineReached: 1,
         ),
         setUp: publishRunFailure,
-        expect: () => [isA<ProgramExecutionIdle>()],
+        expect: () => [isA<ProgramRunIdle>()],
         verify: (_) => expect(attentionTasks(journal.state.entries), isEmpty),
       );
     });
@@ -336,7 +336,7 @@ void main() {
 
       tearDown(() => lifecycleController.close());
 
-      ProgramExecutionBloc buildBloc() => ProgramExecutionBloc(
+      ProgramRunBloc buildBloc() => ProgramRunBloc(
         machineCoordinatesCubit: NoMachinePosition(),
         programExecutionUseCase: mockProgramExecutionUseCase,
         userTasksRepository: mockProblemsRepository,
@@ -350,31 +350,31 @@ void main() {
 
       // Idle→Initial is not a valid program transition, so reaching Initial
       // here proves the teardown bypasses the FSM as designed.
-      blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+      blocTest<ProgramRunBloc, ProgramRunState>(
         'resets to Initial when the link closes',
         build: buildBloc,
-        seed: () => const ProgramExecutionIdle(),
+        seed: () => const ProgramRunIdle(),
         act: (_) {
           publishRunFailure();
           lifecycleController.add(
             SystemLifecycleState(SystemLifecycle.disconnected()),
           );
         },
-        expect: () => [isA<ProgramExecutionInitial>()],
+        expect: () => [isA<ProgramRunInitial>()],
         verify: (_) {
           verify(() => mockProgramExecutionUseCase.reset()).called(1);
           expect(attentionTasks(journal.state.entries), isEmpty);
         },
       );
 
-      blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+      blocTest<ProgramRunBloc, ProgramRunState>(
         'ignores operational frames (no false disconnect)',
         build: buildBloc,
-        seed: () => const ProgramExecutionIdle(),
+        seed: () => const ProgramRunIdle(),
         act: (_) => lifecycleController.add(
           SystemLifecycleState(SystemLifecycle.operational()),
         ),
-        expect: () => const <ProgramExecutionState>[],
+        expect: () => const <ProgramRunState>[],
         verify: (_) {
           verifyNever(() => mockProgramExecutionUseCase.reset());
         },

@@ -72,80 +72,6 @@ class UserTasksCubit extends Cubit<List<UserTask>> {
     );
   }
 
-  /// Get current user tasks list
-  List<UserTask> get userTasks => state;
-
-  /// Check if there are any user tasks
-  bool get hasUserTasks => state.isNotEmpty;
-
-  /// Get user tasks by type
-  List<UserTask> get errors => state.where((t) => t.type == .error).toList();
-  List<UserTask> get warnings =>
-      state.where((t) => t.type == .warning).toList();
-  List<UserTask> get guidanceTasks =>
-      state.where((t) => t.type == .guidance).toList();
-
-  /// Get count of user tasks by type (for status bar)
-  int get errorCount => errors.length;
-  int get warningCount => warnings.length;
-  int get guidanceCount => guidanceTasks.length;
-  int get totalCount => state.length;
-
-  /// Check if there are specific types
-  bool get hasErrors => errorCount > 0;
-  bool get hasWarnings => warningCount > 0;
-  bool get hasGuidanceTasks => guidanceCount > 0;
-
-  /// Get user tasks sorted by type (already sorted by service, but useful for UI)
-  List<UserTask> get sortedUserTasks =>
-      List.from(state); // Service already sorts them
-
-  /// Get user tasks from a specific source
-  List<UserTask> getUserTasksForSource(UserTaskSource source) {
-    return state.where((p) => p.source == source).toList();
-  }
-
-  /// Check if a specific user task ID exists
-  bool hasUserTask(String userTaskId) {
-    return state.any((t) => t.id == userTaskId);
-  }
-
-  /// Get a specific user task by ID
-  UserTask? getUserTask(String userTaskId) {
-    for (final t in state) {
-      if (t.id == userTaskId) return t;
-    }
-
-    return null;
-  }
-
-  /// Get summary text for display
-  String get summaryText {
-    if (!hasUserTasks) return 'No user tasks detected';
-
-    final parts = <String>[];
-    if (hasErrors) {
-      parts.add('$errorCount error${errorCount == 1 ? '' : 's'}');
-    }
-    if (hasWarnings) {
-      parts.add('$warningCount warning${warningCount == 1 ? '' : 's'}');
-    }
-    if (hasGuidanceTasks) {
-      parts.add('$guidanceCount guidance${guidanceCount == 1 ? '' : ' tasks'}');
-    }
-
-    return parts.join(', ');
-  }
-
-  /// Get icon for current state
-  String get statusIcon {
-    if (hasErrors) return '❌';
-    if (hasWarnings) return '⚠️';
-    if (hasGuidanceTasks) return 'ℹ️';
-
-    return '✅';
-  }
-
   /// Dismisses the task with [taskId] at the operator's request. An event
   /// task is acknowledged in the journal; for a condition task, the
   /// repository owns what a dismissal means (§spec:user-tasks).
@@ -172,8 +98,5 @@ class UserTasksCubit extends Cubit<List<UserTask>> {
   }
 
   @override
-  String toString() {
-    return 'UserTasksCubit{tasks: ${state.length}, '
-        'errors: $errorCount, warnings: $warningCount, guidance: $guidanceCount}';
-  }
+  String toString() => 'UserTasksCubit{tasks: ${state.length}}';
 }

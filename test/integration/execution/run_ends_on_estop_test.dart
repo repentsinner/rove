@@ -17,7 +17,7 @@ const _eStop = SafetyEStop(recovery: EStopRecovery.reset);
 void main() {
   setUpAll(ScriptedRun.registerFallbacks);
 
-  final isEStopped = isA<ProgramExecutionError>()
+  final isEStopped = isA<ProgramRunError>()
       .having((s) => s.eStopped, 'eStopped', isTrue)
       .having((s) => s.alarmCode, 'alarmCode', isNull);
 
@@ -31,12 +31,12 @@ void main() {
       ScriptedRun.run(backend: backend, program: _program, (run) {
         run.connect();
         if (backend == ControllerBackend.grblHal) {
-          run.request(const ProgramExecutionStartRequested());
+          run.request(const ProgramRunStartRequested());
         } else {
           run.reportLoadedProgram();
         }
         run.report(_executing);
-        expect(run.state, isA<ProgramExecutionRunning>());
+        expect(run.state, isA<ProgramRunning>());
         body(run);
       });
     });
@@ -61,7 +61,7 @@ void main() {
           ..report(const ActivityIdle());
 
         expect(run.ended, isEStopped);
-        expect(run.state, isA<ProgramExecutionIdle>());
+        expect(run.state, isA<ProgramRunIdle>());
         // A controller-paced run reports the stop through its abort task;
         // a sender-paced one through the outcome's own.
         expect(
@@ -77,11 +77,11 @@ void main() {
 
     testRun('an e-stop ends a paused program in error', backend, (run) {
       if (backend == ControllerBackend.grblHal) {
-        run.request(const ProgramExecutionPauseRequested());
+        run.request(const ProgramRunPauseRequested());
       } else {
         run.report(const ActivityHolding(phase: HoldPhase.complete));
       }
-      expect(run.state, isA<ProgramExecutionPaused>());
+      expect(run.state, isA<ProgramRunPaused>());
 
       run.report(const ActivityIdle(), safety: _eStop);
 
@@ -116,7 +116,7 @@ void main() {
 
       run.reportLoadedProgram();
 
-      expect(run.state, isNot(isA<ProgramExecutionRunning>()));
+      expect(run.state, isNot(isA<ProgramRunning>()));
     },
   );
 
@@ -125,11 +125,11 @@ void main() {
     ControllerBackend.linuxCnc,
     (run) {
       run.reportControllerError('Requested tool 2 not found');
-      expect(run.state, isA<ProgramExecutionAborting>());
+      expect(run.state, isA<ProgramRunAborting>());
 
       run.report(const ActivityIdle(), safety: _eStop);
 
-      expect(run.ended, isA<ProgramExecutionError>());
+      expect(run.ended, isA<ProgramRunError>());
     },
   );
 }

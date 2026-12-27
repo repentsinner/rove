@@ -6,8 +6,8 @@ import 'package:gcode_core/gcode_core.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:rove_application/rove_application.dart';
 import 'package:rove_application/testing.dart';
-import 'package:rove_domain/rove_domain.dart';
 import 'package:rove_backend_grblhal/src/grbl_origin_router.dart';
+import 'package:rove_domain/rove_domain.dart';
 import 'package:rove_infrastructure/src/repositories/file_repository_impl.dart';
 import 'package:rove_infrastructure/src/repositories/gcode_processor_repository_impl.dart';
 import 'package:rove_infrastructure/src/repositories/user_tasks_repository_impl.dart';
@@ -118,12 +118,15 @@ void main() {
   /// Replaces the parser of the processor, for a test of a parser that
   /// throws. Null parses with the real parser.
   GCodePath Function(String content)? parseOverride;
+
+  /// Holds each parse until it completes, or null while each ends at once.
+  Completer<void>? parseHold;
   late GCodeProcessor processor;
   late FileManagementUseCase fileUseCase;
   late UserTasksRepositoryImpl tasks;
   late MachineConfigurationCubit configuration;
   late PreRunValidationGate gate;
-  late ProgramExecutionBloc bloc;
+  late ProgramRunBloc bloc;
   late PreRunValidationCubit validation;
   late _RecordingRunner runner;
   late MockMachineCoordinatesCubit coordinates;
@@ -136,13 +139,16 @@ void main() {
   setUp(() {
     files = _HeldFileRepository();
     parseOverride = null;
+    parseHold = null;
     processor = GCodeProcessor(
-      parse: (content, distance, units) =>
-          parseOverride?.call(content) ??
-          GCodeParser(
-            startDistanceMode: distance,
-            startUnits: units,
-          ).parseString(content),
+      parse: (content, distance, units) async {
+        await parseHold?.future;
+        return parseOverride?.call(content) ??
+            GCodeParser(
+              startDistanceMode: distance,
+              startUnits: units,
+            ).parseString(content);
+      },
     );
     fileUseCase = FileManagementUseCase(
       fileRepository: files,
@@ -204,7 +210,7 @@ void main() {
     when(() => coordinates.stream).thenAnswer((_) => const Stream.empty());
 
     gate = PreRunValidationGate();
-    bloc = ProgramExecutionBloc(
+    bloc = ProgramRunBloc(
       programExecutionUseCase: ProgramExecutionUseCase(
         communicationRepository: communication,
         fileRepository: files,
@@ -230,7 +236,7 @@ void main() {
       systemLifecycleCubit: lifecycle,
       machineConfigCubit: configuration,
       machineCoordinatesCubit: coordinates,
-      programExecutionBloc: bloc,
+      programRunBloc: bloc,
       envelopeChecker: EnvelopeViolationChecker(),
       userTasksRepository: tasks,
       preRunValidationGate: gate,
@@ -261,7 +267,7 @@ void main() {
   /// null when the start was refused.
   Future<GCodeFile?> start() async {
     final before = runner.started.length;
-    bloc.add(const ProgramExecutionStartRequested());
+    bloc.add(const ProgramRunStartRequested());
     await pumpEventQueue();
     return runner.started.length > before ? runner.started.last : null;
   }
@@ -408,7 +414,7 @@ void main() {
     addTearDown(hints.close);
     final overlay = GCodeOverlayViewCubit(
       fileManagementBloc: fileBloc,
-      programExecutionBloc: bloc,
+      programRunBloc: bloc,
       inlayHintSettingsCubit: hints,
     );
     addTearDown(overlay.close);
@@ -421,11 +427,11 @@ void main() {
     validation.setOverride(true);
     await pumpEventQueue();
     runner.accepts = true;
-    bloc.add(const ProgramExecutionStartRequested());
+    bloc.add(const ProgramRunStartRequested());
     await pumpEventQueue();
 
     final verdict = validation.state as PreRunValidationCompleted;
-    expect(bloc.state, isA<ProgramExecutionRunning>());
+    expect(bloc.state, isA<ProgramRunning>());
     expect(verdict.report.hasBlockingErrors, isTrue);
     // Identity, because the overlay keys its error index by identity: a
     // start path that copied the program would leave the run unmarked.
@@ -472,6 +478,25 @@ void main() {
     await pumpEventQueue();
 
     expect(files.selectedFile, b);
+    expect(processor.currentFile, b);
+    expect(validation.state.program, b);
+    expect(await start(), b);
+  });
+
+  test('a selection made while an older one is still being parsed '
+      'supersedes it', () async {
+    final hold = Completer<void>();
+    parseHold = hold;
+    final older = fileUseCase.selectFile(SelectFileRequest(file: a));
+    await pumpEventQueue();
+    parseHold = null;
+
+    await fileUseCase.selectFile(SelectFileRequest(file: b));
+    hold.complete();
+    final result = await older;
+    await pumpEventQueue();
+
+    expect(result.value, isA<SelectFileSuperseded>());
     expect(processor.currentFile, b);
     expect(validation.state.program, b);
     expect(await start(), b);

@@ -124,8 +124,8 @@ class FileManagementUseCase {
   /// ensuring identical behavior while providing clean domain interfaces.
   ///
   /// A newer selection or clear made while this one waits on the repository
-  /// supersedes it: the file is not processed, and the result is
-  /// [SelectFileSuperseded].
+  /// or on the parse supersedes it: the result is [SelectFileSuperseded],
+  /// and a file still waiting on the repository is not processed.
   Future<Result<SelectFileResult, FileError>> selectFile(
     SelectFileRequest request,
   ) async {
@@ -147,6 +147,9 @@ class FileManagementUseCase {
     // Process the selected file with G-code processor
     try {
       final success = await _gCodeProcessorRepository.processFile(request.file);
+      if (selection != _selection) {
+        return Result.success(SelectFileSuperseded(selectedFile: request.file));
+      }
       if (!success) {
         return Result.success(
           SelectFileProcessingError(

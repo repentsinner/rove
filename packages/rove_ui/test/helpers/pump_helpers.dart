@@ -33,14 +33,14 @@ class _FixedFileBloc extends Fake implements FileManagementBloc {
   Stream<FileManagementState> get stream => const Stream.empty();
 }
 
-class _FixedExecutionBloc extends Fake implements ProgramExecutionBloc {
+class _FixedExecutionBloc extends Fake implements ProgramRunBloc {
   _FixedExecutionBloc(this.state);
 
   @override
-  final ProgramExecutionState state;
+  final ProgramRunState state;
 
   @override
-  Stream<ProgramExecutionState> get stream => const Stream.empty();
+  Stream<ProgramRunState> get stream => const Stream.empty();
 }
 
 class _FixedHintsCubit extends Fake implements InlayHintSettingsCubit {
@@ -57,14 +57,14 @@ class _FixedHintsCubit extends Fake implements InlayHintSettingsCubit {
 /// these source states, so widget tests render what the app would.
 GCodeOverlayViewState projectOverlayView({
   FileManagementState? fileState,
-  ProgramExecutionState? executionState,
+  ProgramRunState? executionState,
   InlayHintSettings? hintSettings,
   int? revealLine,
 }) {
   final cubit = GCodeOverlayViewCubit(
     fileManagementBloc: _FixedFileBloc(fileState ?? FileManagementState()),
-    programExecutionBloc: _FixedExecutionBloc(
-      executionState ?? const ProgramExecutionIdle(),
+    programRunBloc: _FixedExecutionBloc(
+      executionState ?? const ProgramRunIdle(),
     ),
     inlayHintSettingsCubit: _FixedHintsCubit(
       hintSettings ?? InlayHintSettings.defaults,
@@ -168,7 +168,7 @@ Future<WidgetTestHarness> pumpWithProviders(
   MockFixtureTableCubit? fixtureTableCubit,
   MockRouteManagementCubit? routeManagementCubit,
   MockFileManagementBloc? fileManagementBloc,
-  MockProgramExecutionBloc? programExecutionBloc,
+  MockProgramRunBloc? programRunBloc,
   MockMachinePerformanceCubit? machinePerformanceCubit,
   MockMachinePowerCubit? machinePowerCubit,
   MockMachineSafetyCubit? machineSafetyCubit,
@@ -177,7 +177,7 @@ Future<WidgetTestHarness> pumpWithProviders(
   MockOverrideService? overrideService,
   MockInlayHintSettingsCubit? inlayHintSettingsCubit,
   MockPreRunValidationCubit? preRunValidationCubit,
-  MockRunJobPanelCubit? runJobPanelCubit,
+  MockRunJobViewCubit? runJobViewCubit,
   MockMachineStatePanelCubit? machineStatePanelCubit,
   MockGCodeOverlayViewCubit? gCodeOverlayViewCubit,
   SlotRegistry? slotRegistry,
@@ -195,7 +195,7 @@ Future<WidgetTestHarness> pumpWithProviders(
   final fixtures = fixtureTableCubit ?? MockFixtureTableCubit();
   final routes = routeManagementCubit ?? MockRouteManagementCubit();
   final files = fileManagementBloc ?? MockFileManagementBloc();
-  final execution = programExecutionBloc ?? MockProgramExecutionBloc();
+  final execution = programRunBloc ?? MockProgramRunBloc();
   final perf = machinePerformanceCubit ?? MockMachinePerformanceCubit();
   final power = machinePowerCubit ?? MockMachinePowerCubit();
   final safety = machineSafetyCubit ?? MockMachineSafetyCubit();
@@ -204,7 +204,7 @@ Future<WidgetTestHarness> pumpWithProviders(
   final overrideSvc = overrideService ?? MockOverrideService();
   final inlayHints = inlayHintSettingsCubit ?? MockInlayHintSettingsCubit();
   final validation = preRunValidationCubit ?? MockPreRunValidationCubit();
-  final runJob = runJobPanelCubit ?? MockRunJobPanelCubit();
+  final runJob = runJobViewCubit ?? MockRunJobViewCubit();
   final machineStatePanel =
       machineStatePanelCubit ?? MockMachineStatePanelCubit();
   final gCodeOverlayView = gCodeOverlayViewCubit ?? MockGCodeOverlayViewCubit();
@@ -248,8 +248,8 @@ Future<WidgetTestHarness> pumpWithProviders(
     when(() => files.state).thenReturn(FileManagementState());
     when(() => files.stream).thenAnswer((_) => const Stream.empty());
   }
-  if (programExecutionBloc == null) {
-    when(() => execution.state).thenReturn(const ProgramExecutionIdle());
+  if (programRunBloc == null) {
+    when(() => execution.state).thenReturn(const ProgramRunIdle());
     when(() => execution.stream).thenAnswer((_) => const Stream.empty());
   }
   if (machinePerformanceCubit == null) {
@@ -272,15 +272,15 @@ Future<WidgetTestHarness> pumpWithProviders(
     when(() => validation.state).thenReturn(const PreRunValidationIdle());
     when(() => validation.stream).thenAnswer((_) => const Stream.empty());
   }
-  // Derive RunJobPanelCubit default state from the individual mocks, with
+  // Derive RunJobViewCubit default state from the individual mocks, with
   // the start verdict the execution bloc's policy gives for them.
-  if (runJobPanelCubit == null) {
+  if (runJobViewCubit == null) {
     final lcState = lc.state;
     final lifecycle = lcState.lifecycle;
     when(() => runJob.state).thenReturn(
       RunJobViewState(
         selectedFile: files.state.selectedFile,
-        programExecutionState: execution.state,
+        programRunState: execution.state,
         capabilities: lifecycle.capabilities,
         startRefusal: ProgramExecutionPolicy.refuseStart(
           phase: runPhaseOf(execution.state),
@@ -364,12 +364,12 @@ Future<WidgetTestHarness> pumpWithProviders(
           BlocProvider<FixtureTableCubit>.value(value: fixtures),
           BlocProvider<RouteManagementCubit>.value(value: routes),
           BlocProvider<FileManagementBloc>.value(value: files),
-          BlocProvider<ProgramExecutionBloc>.value(value: execution),
+          BlocProvider<ProgramRunBloc>.value(value: execution),
           BlocProvider<MachinePerformanceCubit>.value(value: perf),
           BlocProvider<MachinePowerCubit>.value(value: power),
           BlocProvider<InlayHintSettingsCubit>.value(value: inlayHints),
           BlocProvider<PreRunValidationCubit>.value(value: validation),
-          BlocProvider<RunJobPanelCubit>.value(value: runJob),
+          BlocProvider<RunJobViewCubit>.value(value: runJob),
           BlocProvider<MachineStatePanelCubit>.value(value: machineStatePanel),
           BlocProvider<GCodeOverlayViewCubit>.value(value: gCodeOverlayView),
           BlocProvider<MachineSafetyCubit>.value(value: safety),
@@ -408,7 +408,7 @@ Future<WidgetTestHarness> pumpWithProviders(
     fixtureTableCubit: fixtures,
     routeManagementCubit: routes,
     fileManagementBloc: files,
-    programExecutionBloc: execution,
+    programRunBloc: execution,
     machinePerformanceCubit: perf,
     machineSafetyCubit: safety,
     communicationService: commDirect,
@@ -439,7 +439,7 @@ class WidgetTestHarness {
   final MockFixtureTableCubit fixtureTableCubit;
   final MockRouteManagementCubit routeManagementCubit;
   final MockFileManagementBloc fileManagementBloc;
-  final MockProgramExecutionBloc programExecutionBloc;
+  final MockProgramRunBloc programRunBloc;
   final MockMachinePerformanceCubit machinePerformanceCubit;
   final MockMachineSafetyCubit machineSafetyCubit;
   final MockCommunicationService communicationService;
@@ -459,7 +459,7 @@ class WidgetTestHarness {
     required this.fixtureTableCubit,
     required this.routeManagementCubit,
     required this.fileManagementBloc,
-    required this.programExecutionBloc,
+    required this.programRunBloc,
     required this.machinePerformanceCubit,
     required this.machineSafetyCubit,
     required this.communicationService,

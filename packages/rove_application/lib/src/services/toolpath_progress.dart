@@ -1,7 +1,7 @@
 import 'package:gcode_core/gcode_core.dart';
 import 'package:vector_math/vector_math_64.dart' as vm;
 
-import '../blocs/program_execution/execution_cursor.dart';
+import '../blocs/program_run/execution_cursor.dart';
 import 'timed_path_ahead.dart';
 
 /// The toolpath's execution progress: the cursor and the end of the

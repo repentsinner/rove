@@ -56,9 +56,8 @@ const Duration _runTimeout = Duration(seconds: 60);
 /// The Progress the run panel shows while a run executes: the move's
 /// progress, or the line-based progress without it.
 double? _shownProgress(RunJobViewState state) =>
-    switch (state.programExecutionState) {
-      final ProgramExecutionRunning running =>
-        state.moveProgress ?? running.progress,
+    switch (state.programRunState) {
+      final ProgramRunning running => state.moveProgress ?? running.progress,
       _ => null,
     };
 
@@ -79,7 +78,7 @@ Future<({List<double> emitted, List<double> read})> _watchRun(
   try {
     await app.startProgram();
     final deadline = DateTime.now().add(_runTimeout);
-    while (app.execution.state is ProgramExecutionRunning) {
+    while (app.execution.state is ProgramRunning) {
       if (DateTime.now().isAfter(deadline)) fail('The run did not end');
       final shown = _shownProgress(app.runJob.state);
       final after = await app.target.oracle.report();
@@ -194,7 +193,7 @@ void main() {
     switch (target.pacing) {
       case ProgramPacing.controller:
         await app.waitFor(
-          (app) => app.execution.state is ProgramExecutionRunning,
+          (app) => app.execution.state is ProgramRunning,
           'the run to show again',
         );
         final report = await target.oracle.report();
@@ -204,7 +203,7 @@ void main() {
           reason: 'the run goes on at the controller: $report',
         );
       case ProgramPacing.sender:
-        expect(app.runEnd, isA<ProgramExecutionInterrupted>());
+        expect(app.runEnd, isA<ProgramRunInterrupted>());
         expect(runPhaseOf(app.execution.state), RunPhase.notRunning);
     }
     expect(app.runJob.state.elapsedObserved, isFalse);

@@ -9,9 +9,8 @@ import 'package:rove_domain/rove_domain.dart';
 import 'package:rove_presentation/rove_presentation.dart';
 import 'package:rove_ui/rove_ui.dart';
 
-class MockProgramExecutionBloc
-    extends MockBloc<ProgramExecutionEvent, ProgramExecutionState>
-    implements ProgramExecutionBloc {}
+class MockProgramRunBloc extends MockBloc<ProgramRunEvent, ProgramRunState>
+    implements ProgramRunBloc {}
 
 class MockFileManagementBloc
     extends MockBloc<FileManagementEvent, FileManagementState>
@@ -23,8 +22,8 @@ class MockSystemLifecycleCubit extends MockCubit<SystemLifecycleState>
 class MockPreRunValidationCubit extends MockCubit<PreRunValidationState>
     implements PreRunValidationCubit {}
 
-class MockRunJobPanelCubit extends MockCubit<RunJobViewState>
-    implements RunJobPanelCubit {}
+class MockRunJobViewCubit extends MockCubit<RunJobViewState>
+    implements RunJobViewCubit {}
 
 final _wbTheme = WorkbenchTheme.fromVscodeColorMap(
   const VscodeColorMap(name: 'Test', baseType: 'vs-dark', colors: {}),
@@ -34,20 +33,20 @@ final _testTheme = ThemeData(extensions: <ThemeExtension>[_wbTheme]);
 
 void main() {
   group('FeedHoldOverlay', () {
-    late MockProgramExecutionBloc mockExecutionBloc;
+    late MockProgramRunBloc mockExecutionBloc;
     late MockFileManagementBloc mockFileBloc;
     late MockSystemLifecycleCubit mockLifecycleCubit;
     late MockPreRunValidationCubit mockValidationCubit;
-    late MockRunJobPanelCubit mockRunJobCubit;
+    late MockRunJobViewCubit mockRunJobCubit;
 
     final testFile = GCodeFile(filename: 'test.nc', content: 'G0 X0\n');
 
     setUp(() {
-      mockExecutionBloc = MockProgramExecutionBloc();
+      mockExecutionBloc = MockProgramRunBloc();
       mockFileBloc = MockFileManagementBloc();
       mockLifecycleCubit = MockSystemLifecycleCubit();
       mockValidationCubit = MockPreRunValidationCubit();
-      mockRunJobCubit = MockRunJobPanelCubit();
+      mockRunJobCubit = MockRunJobViewCubit();
       // A start is available: the machine can run a program, no jog moves.
       whenListen(
         mockRunJobCubit,
@@ -70,13 +69,13 @@ void main() {
         theme: _testTheme,
         home: MultiBlocProvider(
           providers: [
-            BlocProvider<ProgramExecutionBloc>.value(value: mockExecutionBloc),
+            BlocProvider<ProgramRunBloc>.value(value: mockExecutionBloc),
             BlocProvider<FileManagementBloc>.value(value: mockFileBloc),
             BlocProvider<SystemLifecycleCubit>.value(value: mockLifecycleCubit),
             BlocProvider<PreRunValidationCubit>.value(
               value: mockValidationCubit,
             ),
-            BlocProvider<RunJobPanelCubit>.value(value: mockRunJobCubit),
+            BlocProvider<RunJobViewCubit>.value(value: mockRunJobCubit),
           ],
           child: const Scaffold(body: FeedHoldOverlay()),
         ),
@@ -91,7 +90,7 @@ void main() {
     Future<void> pumpFab(
       WidgetTester tester, {
       required ActivityState activity,
-      ProgramExecutionState exec = const ProgramExecutionIdle(),
+      ProgramRunState exec = const ProgramRunIdle(),
       GCodeFile? file,
       Set<MachineCapability> capabilities = const {
         MachineCapability.canPause,
@@ -106,7 +105,7 @@ void main() {
       );
       whenListen(
         mockExecutionBloc,
-        const Stream<ProgramExecutionState>.empty(),
+        const Stream<ProgramRunState>.empty(),
         initialState: exec,
       );
       whenListen(
@@ -196,7 +195,7 @@ void main() {
       await tester.tap(find.byType(IconButton));
 
       verify(
-        () => mockExecutionBloc.add(const ProgramExecutionStartRequested()),
+        () => mockExecutionBloc.add(const ProgramRunStartRequested()),
       ).called(1);
     });
 
@@ -223,7 +222,7 @@ void main() {
       await tester.tap(find.byType(IconButton));
 
       verify(
-        () => mockExecutionBloc.add(const ProgramExecutionPauseRequested()),
+        () => mockExecutionBloc.add(const ProgramRunPauseRequested()),
       ).called(1);
     });
 
@@ -236,7 +235,7 @@ void main() {
       await pumpFab(
         tester,
         activity: const ActivityExecuting(context: ExecutionContext.program),
-        exec: ProgramExecutionAborting(
+        exec: ProgramRunAborting(
           programFile: testFile,
           startTime: DateTime.now(),
           controllerMessage: 'Requested tool 2 not found in the tool table',
@@ -286,7 +285,7 @@ void main() {
       await pumpFab(
         tester,
         activity: const ActivityExecuting(context: ExecutionContext.program),
-        exec: ProgramExecutionStopping(
+        exec: ProgramRunStopping(
           programFile: testFile,
           stopTime: DateTime.now(),
         ),
@@ -304,7 +303,7 @@ void main() {
       await pumpFab(
         tester,
         activity: const ActivityHolding(phase: HoldPhase.complete),
-        exec: ProgramExecutionPaused(
+        exec: ProgramRunPaused(
           programFile: testFile,
           totalCommands: 1,
           commandsSent: 1,
@@ -345,7 +344,7 @@ void main() {
       await tester.tap(find.byType(IconButton));
 
       verify(
-        () => mockExecutionBloc.add(const ProgramExecutionResumeRequested()),
+        () => mockExecutionBloc.add(const ProgramRunResumeRequested()),
       ).called(1);
     });
 
@@ -354,7 +353,7 @@ void main() {
       await pumpFab(
         tester,
         activity: const ActivityIdle(),
-        exec: ProgramExecutionStarting(
+        exec: ProgramRunStarting(
           programFile: testFile,
           startTime: DateTime.now(),
         ),
@@ -395,8 +394,7 @@ void main() {
       await tester.tap(find.byType(IconButton));
 
       verify(
-        () =>
-            mockExecutionBloc.add(const ProgramExecutionToolChangeConfirmed()),
+        () => mockExecutionBloc.add(const ProgramRunToolChangeConfirmed()),
       ).called(1);
     });
 
@@ -404,7 +402,7 @@ void main() {
       await pumpFab(
         tester,
         activity: const ActivityIdle(),
-        exec: ProgramExecutionCompleted(
+        exec: ProgramRunCompleted(
           programFile: testFile,
           totalCommands: 10,
           startTime: DateTime.now(),

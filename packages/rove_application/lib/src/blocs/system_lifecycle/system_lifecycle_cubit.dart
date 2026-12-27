@@ -196,6 +196,7 @@ class SystemLifecycleCubit extends Cubit<SystemLifecycleState> {
   /// The refreshes of cached controller facts. A consumer that reads a
   /// fact the controller owns owes a refresh here, or waits for one
   /// (§spec:derived-state).
+  // ignore: prefer_void_public_cubit_methods
   ControllerFactRefresh get factRefresh => _factRefresh;
 
   // -- Public commands (UI-facing) --

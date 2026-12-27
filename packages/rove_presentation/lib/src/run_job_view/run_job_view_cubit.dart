@@ -8,17 +8,17 @@ import 'run_job_view_state.dart';
 
 /// View-model cubit for the Run Job panel.
 ///
-/// Subscribes to [FileManagementBloc], [ProgramExecutionBloc],
+/// Subscribes to [FileManagementBloc], [ProgramRunBloc],
 /// [SystemLifecycleCubit] and [MachineConfigurationCubit] for what the
 /// panel shows. Emits a single [RunJobViewState] so the widget needs only
 /// one [BlocBuilder].
 ///
 /// The start gate is the execution bloc's, which publishes each change of
-/// its verdict ([ProgramExecutionBloc.startRefusalChanges]), so this cubit
+/// its verdict ([ProgramRunBloc.startRefusalChanges]), so this cubit
 /// keeps no list of the facts the gate reads.
-class RunJobPanelCubit extends Cubit<RunJobViewState> {
+class RunJobViewCubit extends Cubit<RunJobViewState> {
   final FileManagementBloc _fileBloc;
-  final ProgramExecutionBloc _executionBloc;
+  final ProgramRunBloc _executionBloc;
   final SystemLifecycleCubit _lifecycleCubit;
   final MachineConfigurationCubit _configCubit;
 
@@ -38,23 +38,25 @@ class RunJobPanelCubit extends Cubit<RunJobViewState> {
   static const moveProgressInterval = Duration(milliseconds: 250);
 
   StreamSubscription<FileManagementState>? _fileSub;
-  StreamSubscription<ProgramExecutionState>? _execSub;
+  StreamSubscription<ProgramRunState>? _execSub;
   StreamSubscription<SystemLifecycleState>? _lifecycleSub;
   StreamSubscription<MachineConfigurationState>? _configSub;
   StreamSubscription<StartRefusal?>? _startRefusalSub;
+  StreamSubscription<void>? _parseSub;
 
-  RunJobPanelCubit({
+  RunJobViewCubit({
     required FileManagementBloc fileManagementBloc,
-    required ProgramExecutionBloc programExecutionBloc,
+    required ProgramRunBloc programRunBloc,
     required SystemLifecycleCubit systemLifecycleCubit,
     required MachineConfigurationCubit machineConfigurationCubit,
     SceneManager? sceneManager,
+    Stream<void>? programParses,
     Stream<void> Function()? progressTicks,
   }) : _fileBloc = fileManagementBloc,
        _scene = sceneManager,
        _progressTicks =
            progressTicks ?? (() => Stream<void>.periodic(moveProgressInterval)),
-       _executionBloc = programExecutionBloc,
+       _executionBloc = programRunBloc,
        _lifecycleCubit = systemLifecycleCubit,
        _configCubit = machineConfigurationCubit,
        super(const RunJobViewState()) {
@@ -69,6 +71,9 @@ class RunJobPanelCubit extends Cubit<RunJobViewState> {
     _execSub = _executionBloc.stream.listen((_) => _recompute());
     _lifecycleSub = _lifecycleCubit.stream.listen((_) => _recompute());
     _configSub = _configCubit.stream.listen((_) => _recompute());
+    // The estimate reads the loaded program's parse, which ends after the
+    // selection or the mode change that called for it.
+    _parseSub = programParses?.listen((_) => _recompute());
   }
 
   void _recompute() {
@@ -76,13 +81,13 @@ class RunJobPanelCubit extends Cubit<RunJobViewState> {
     final execState = _executionBloc.state;
     final lifecycle = _lifecycleCubit.state.lifecycle;
 
-    final executing = execState is ProgramExecutionRunning;
+    final executing = execState is ProgramRunning;
     _followMove(executing: executing);
 
     emit(
       RunJobViewState(
         selectedFile: fileState.selectedFile,
-        programExecutionState: execState,
+        programRunState: execState,
         capabilities: lifecycle.capabilities,
         // The verdict that refuses a start request, read from the bloc
         // that refuses it (§spec:state-management).
@@ -94,7 +99,7 @@ class RunJobPanelCubit extends Cubit<RunJobViewState> {
         // program it runs, which on a controller-paced backend can differ
         // from the selection.
         estimatedTotalTime: _executionBloc.timeProfileFor(switch (execState) {
-          ProgramExecutionRunning(:final programFile) => programFile,
+          ProgramRunning(:final programFile) => programFile,
           _ => fileState.selectedFile,
         })?.totalTime,
         // Read from the run's owner, which watched the run, so the panel
@@ -131,6 +136,7 @@ class RunJobPanelCubit extends Cubit<RunJobViewState> {
     _configSub?.cancel();
     _startRefusalSub?.cancel();
     _tickSub?.cancel();
+    _parseSub?.cancel();
     return super.close();
   }
 }

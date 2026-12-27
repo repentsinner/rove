@@ -109,21 +109,20 @@ class MockSystemLifecycleCubit extends Mock implements SystemLifecycleCubit {
   void dispose() => _controller.close();
 }
 
-class MockProgramExecutionBloc extends Mock implements ProgramExecutionBloc {
+class MockProgramRunBloc extends Mock implements ProgramRunBloc {
   @override
-  Stream<ProgramExecutionState> get stream => const Stream.empty();
+  Stream<ProgramRunState> get stream => const Stream.empty();
 }
 
 /// Program-execution bloc mock with a controllable state stream, for driving
 /// SceneManager's execution-cursor mapping.
-class StreamingProgramExecutionBloc extends Mock
-    implements ProgramExecutionBloc {
-  final _controller = StreamController<ProgramExecutionState>.broadcast();
+class StreamingProgramRunBloc extends Mock implements ProgramRunBloc {
+  final _controller = StreamController<ProgramRunState>.broadcast();
 
   @override
-  Stream<ProgramExecutionState> get stream => _controller.stream;
+  Stream<ProgramRunState> get stream => _controller.stream;
 
-  void emitState(ProgramExecutionState state) => _controller.add(state);
+  void emitState(ProgramRunState state) => _controller.add(state);
 
   void dispose() => _controller.close();
 }
@@ -199,7 +198,7 @@ void main() {
           configuration: mockMachineConfigurationCubit,
           coordinates: mockMachineCoordinatesCubit,
           lifecycle: mockSystemLifecycleCubit,
-          execution: MockProgramExecutionBloc(),
+          execution: MockProgramRunBloc(),
           zReferenceChain: mockZReferenceChainCubit,
           profiles: profiles,
         ),
@@ -207,7 +206,7 @@ void main() {
           coordinates: mockMachineCoordinatesCubit,
           routes: mockRouteManagementCubit,
           lifecycle: mockSystemLifecycleCubit,
-          execution: MockProgramExecutionBloc(),
+          execution: MockProgramRunBloc(),
           performance: MockScenePerformanceCubit(),
         ),
         mockCameraDirectorService,
@@ -815,14 +814,14 @@ void main() {
           configuration: MockMachineConfigurationCubit(),
           coordinates: coordinates,
           lifecycle: lifecycle,
-          execution: MockProgramExecutionBloc(),
+          execution: MockProgramRunBloc(),
           zReferenceChain: zChain,
         ),
         CubitSceneSnapshots(
           coordinates: coordinates,
           routes: routes,
           lifecycle: lifecycle,
-          execution: MockProgramExecutionBloc(),
+          execution: MockProgramRunBloc(),
           performance: MockScenePerformanceCubit(),
         ),
         MockCameraDirectorService(),
@@ -873,7 +872,7 @@ void main() {
   /// line rather than freezing (the regression this fixes).
   group('SceneManager aborting-phase cursor tracking', () {
     late SceneManager sceneManager;
-    late StreamingProgramExecutionBloc execBloc;
+    late StreamingProgramRunBloc execBloc;
     late MockRouteManagementCubit mockRouteManagementCubit;
     late MockMachineConfigurationCubit mockMachineConfigurationCubit;
     late MockMachineCoordinatesCubit mockMachineCoordinatesCubit;
@@ -892,7 +891,7 @@ void main() {
       lineCount: 10,
     );
 
-    ProgramExecutionRunning running(int? line) => ProgramExecutionRunning(
+    ProgramRunning running(int? line) => ProgramRunning(
       programFile: testFile,
       totalCommands: 10,
       commandsSent: 0,
@@ -904,7 +903,7 @@ void main() {
       totalMotionCommands: totalMotionCommands,
     );
 
-    ProgramExecutionAborting aborting(int? line) => ProgramExecutionAborting(
+    ProgramRunAborting aborting(int? line) => ProgramRunAborting(
       programFile: testFile,
       startTime: DateTime(2026),
       currentLineIndex: line,
@@ -915,7 +914,7 @@ void main() {
     );
 
     setUp(() async {
-      execBloc = StreamingProgramExecutionBloc();
+      execBloc = StreamingProgramRunBloc();
       mockRouteManagementCubit = MockRouteManagementCubit();
       mockMachineConfigurationCubit = MockMachineConfigurationCubit();
       mockMachineCoordinatesCubit = MockMachineCoordinatesCubit();
@@ -1007,7 +1006,7 @@ void main() {
       final progress = <double?>[];
       for (var line = 0; line < 5; line++) {
         execBloc.emitState(
-          ProgramExecutionRunning(
+          ProgramRunning(
             programFile: camFile,
             totalCommands: 5,
             commandsSent: 0,

@@ -11,8 +11,8 @@ import '../blocs/machine_performance_cubit.dart';
 import '../blocs/machine_safety_cubit.dart';
 import '../blocs/pre_run_validation/pre_run_validation_cubit.dart';
 import '../blocs/pre_run_validation/pre_run_validation_state.dart';
-import '../blocs/program_execution/execution_cursor.dart';
-import '../blocs/program_execution/program_execution_bloc.dart';
+import '../blocs/program_run/execution_cursor.dart';
+import '../blocs/program_run/program_run_bloc.dart';
 import '../blocs/route_management/route_management_cubit.dart';
 import '../blocs/route_management/route_management_state.dart';
 import '../blocs/system_lifecycle/system_lifecycle_cubit.dart';
@@ -154,25 +154,28 @@ class MachineCoordinatesSceneContributor
     Point? machinePosition;
     vm.Vector3? workCoordinateOffset;
 
-    if (state case final MachineCoordinatesUpdated coordsUpdated) {
-      final mPos = coordsUpdated.machinePosition;
-      final wPos = coordsUpdated.workPosition;
+    switch (state) {
+      case final MachineCoordinatesUpdated coordsUpdated:
+        final mPos = coordsUpdated.machinePosition;
+        final wPos = coordsUpdated.workPosition;
 
-      if (mPos != null) {
-        machinePosition = Point.xyz(mPos.x, mPos.y, mPos.z);
-      }
+        if (mPos != null) {
+          machinePosition = Point.xyz(mPos.x, mPos.y, mPos.z);
+        }
 
-      // Derive WCO from explicit offsets or by computing MPos - WPos
-      final wco = coordsUpdated.workCoordinateOffsets;
-      if (wco != null) {
-        workCoordinateOffset = vm.Vector3(wco.x, wco.y, wco.z);
-      } else if (mPos != null && wPos != null) {
-        workCoordinateOffset = vm.Vector3(
-          mPos.x - wPos.x,
-          mPos.y - wPos.y,
-          mPos.z - wPos.z,
-        );
-      }
+        // Derive WCO from explicit offsets or by computing MPos - WPos
+        final wco = coordsUpdated.workCoordinateOffsets;
+        if (wco != null) {
+          workCoordinateOffset = vm.Vector3(wco.x, wco.y, wco.z);
+        } else if (mPos != null && wPos != null) {
+          workCoordinateOffset = vm.Vector3(
+            mPos.x - wPos.x,
+            mPos.y - wPos.y,
+            mPos.z - wPos.z,
+          );
+        }
+      case MachineCoordinatesInitial():
+        break;
     }
 
     return MachineCoordinatesPatch(
@@ -213,13 +216,13 @@ class LifecycleSceneContributor
 
 /// The execution cursor from the program execution bloc.
 class ProgramExecutionSceneContributor
-    extends _StreamSceneContributor<ProgramExecutionState> {
+    extends _StreamSceneContributor<ProgramRunState> {
   ProgramExecutionSceneContributor(this._bloc);
 
-  final ProgramExecutionBloc _bloc;
+  final ProgramRunBloc _bloc;
 
   @override
-  Stream<ProgramExecutionState> get states => _bloc.stream;
+  Stream<ProgramRunState> get states => _bloc.stream;
 
   @override
   String get source => 'Program execution';
@@ -231,7 +234,7 @@ class ProgramExecutionSceneContributor
   // where committed motion is still draining and the visualizer keeps
   // following the machine to its resting line rather than freezing.
   @override
-  ScenePatch translate(ProgramExecutionState state) => ExecutionPatch(
+  ScenePatch translate(ProgramRunState state) => ExecutionPatch(
     cursor: resolveExecutionCursor(state),
     clearsProgress: !state.keepsRun,
     runPhase: runPhaseOf(state),
@@ -240,19 +243,19 @@ class ProgramExecutionSceneContributor
   );
 
   /// The program the run in [state] executes, or null with no run.
-  static GCodeFile? _runProgram(ProgramExecutionState state) => switch (state) {
+  static GCodeFile? _runProgram(ProgramRunState state) => switch (state) {
     // A stop sent with no run of Rove's names no program.
-    ProgramExecutionStarting(:final GCodeFile? programFile) ||
-    ProgramExecutionRunning(:final GCodeFile? programFile) ||
-    ProgramExecutionPaused(:final GCodeFile? programFile) ||
-    ProgramExecutionToolChange(:final GCodeFile? programFile) ||
-    ProgramExecutionAborting(:final GCodeFile? programFile) ||
-    ProgramExecutionError(:final GCodeFile? programFile) ||
-    ProgramExecutionInterrupted(:final GCodeFile? programFile) ||
-    ProgramExecutionCompleted(:final GCodeFile? programFile) ||
-    ProgramExecutionStopping(:final GCodeFile? programFile) ||
-    ProgramExecutionStopped(:final GCodeFile? programFile) => programFile,
-    ProgramExecutionInitial() || ProgramExecutionIdle() => null,
+    ProgramRunStarting(:final GCodeFile? programFile) ||
+    ProgramRunning(:final GCodeFile? programFile) ||
+    ProgramRunPaused(:final GCodeFile? programFile) ||
+    ProgramRunToolChange(:final GCodeFile? programFile) ||
+    ProgramRunAborting(:final GCodeFile? programFile) ||
+    ProgramRunError(:final GCodeFile? programFile) ||
+    ProgramRunInterrupted(:final GCodeFile? programFile) ||
+    ProgramRunCompleted(:final GCodeFile? programFile) ||
+    ProgramRunStopping(:final GCodeFile? programFile) ||
+    ProgramRunStopped(:final GCodeFile? programFile) => programFile,
+    ProgramRunInitial() || ProgramRunIdle() => null,
   };
 }
 
@@ -372,7 +375,7 @@ class SpindleActivitySceneContributor implements SceneInputContributor {
   SpindleActivity _activity() {
     final projection = switch (_safety.state) {
       MachineSafetyUpdated(:final projection) => projection,
-      _ => null,
+      MachineSafetyInitial() => null,
     };
     if (projection == null) return SpindleActivity.unknown;
     return SpindleActivity(
@@ -387,7 +390,7 @@ class SpindleActivitySceneContributor implements SceneInputContributor {
         )
             when programmedSpindleRpm > 0 =>
           actual / programmedSpindleRpm,
-        _ => 1,
+        MachinePerformanceUpdated() || MachinePerformanceInitial() => 1,
       },
     );
   }
@@ -407,7 +410,7 @@ class CubitSceneSnapshots implements SceneSnapshots {
     required MachineCoordinatesCubit coordinates,
     required RouteManagementCubit routes,
     required SystemLifecycleCubit lifecycle,
-    required ProgramExecutionBloc execution,
+    required ProgramRunBloc execution,
     required MachinePerformanceCubit performance,
   }) : _coordinates = coordinates,
        _routes = routes,
@@ -418,7 +421,7 @@ class CubitSceneSnapshots implements SceneSnapshots {
   final MachineCoordinatesCubit _coordinates;
   final RouteManagementCubit _routes;
   final SystemLifecycleCubit _lifecycle;
-  final ProgramExecutionBloc _execution;
+  final ProgramRunBloc _execution;
   final MachinePerformanceCubit _performance;
 
   @override
@@ -428,13 +431,15 @@ class CubitSceneSnapshots implements SceneSnapshots {
   @override
   int get feedOverridePercent => switch (_performance.state) {
     MachinePerformanceUpdated(:final overrides?) => overrides.feedOverride,
-    _ => fullOverridePercent,
+    MachinePerformanceUpdated() ||
+    MachinePerformanceInitial() => fullOverridePercent,
   };
 
   @override
   int get rapidOverridePercent => switch (_performance.state) {
     MachinePerformanceUpdated(:final overrides?) => overrides.rapidsOverride,
-    _ => fullOverridePercent,
+    MachinePerformanceUpdated() ||
+    MachinePerformanceInitial() => fullOverridePercent,
   };
 
   @override
@@ -444,7 +449,7 @@ class CubitSceneSnapshots implements SceneSnapshots {
   String? get wcsLabel => switch (_coordinates.state) {
     MachineCoordinatesUpdated(:final workCoordinateSystem) =>
       workCoordinateSystem?.gCodeName,
-    _ => null,
+    MachineCoordinatesInitial() => null,
   };
 
   @override
@@ -463,7 +468,7 @@ List<SceneInputContributor> cubitSceneContributors({
   required MachineConfigurationCubit configuration,
   required MachineCoordinatesCubit coordinates,
   required SystemLifecycleCubit lifecycle,
-  required ProgramExecutionBloc execution,
+  required ProgramRunBloc execution,
   PreRunValidationCubit? validation,
   ZReferenceChainCubit? zReferenceChain,
   ProfileRepository? profiles,

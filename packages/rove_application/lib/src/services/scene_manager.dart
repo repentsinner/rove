@@ -9,7 +9,7 @@ import 'package:rove_domain/rove_domain.dart';
 import 'package:tech_vis_renderer/tech_vis_renderer.dart';
 import 'package:vector_math/vector_math_64.dart' as vm;
 
-import '../blocs/program_execution/execution_cursor.dart';
+import '../blocs/program_run/execution_cursor.dart';
 import 'callout_stack.dart';
 import 'camera_director_service.dart';
 import 'held_model_bounds.dart';

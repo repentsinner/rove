@@ -23,11 +23,12 @@ import '../machine_performance_cubit.dart';
 import '../system_lifecycle/system_lifecycle_cubit.dart';
 import '../system_lifecycle/system_lifecycle_state.dart';
 import 'run_outcome.dart';
+import 'run_state_transition.dart';
 
-part 'program_execution_event.dart';
-part 'program_execution_state.dart';
+part 'program_run_event.dart';
+part 'program_run_state.dart';
 
-final _log = Logger('ProgramExecutionBloc');
+final _log = Logger('ProgramRunBloc');
 
 /// BLoC for program execution.
 ///
@@ -36,8 +37,7 @@ final _log = Logger('ProgramExecutionBloc');
 /// states and the operator's tasks, without knowing who paces the run.
 /// What is its own it decides itself: the start gate and a stop in
 /// flight.
-class ProgramExecutionBloc
-    extends Bloc<ProgramExecutionEvent, ProgramExecutionState> {
+class ProgramRunBloc extends Bloc<ProgramRunEvent, ProgramRunState> {
   final ProgramExecutionUseCase _programExecutionUseCase;
   final UserTasksRepository _userTasksRepository;
   final EventJournal _journal;
@@ -59,7 +59,7 @@ class ProgramExecutionBloc
   final MachineCoordinatesCubit _machineCoordinatesCubit;
 
   /// The machine position where the run this bloc started began, held
-  /// while the state keeps the run ([ProgramExecutionState.keepsRun]).
+  /// while the state keeps the run ([ProgramRunState.keepsRun]).
   Point? _runStart;
 
   /// The position the start gate read, set only while the start it passed
@@ -79,23 +79,24 @@ class ProgramExecutionBloc
   /// Whether the app has observed the run in progress whole, so its elapsed
   /// time is a value the app measured (§spec:derived-state, evidence an
   /// event states). False with no run in progress.
+  // ignore: avoid_public_bloc_methods
   bool get runObservedWhole => _runObservedWhole && _inProgress(state);
 
   /// Whether [state] is a run in progress, as opposed to one that has
   /// ended or not begun.
-  static bool _inProgress(ProgramExecutionState state) => switch (state) {
-    ProgramExecutionStarting() ||
-    ProgramExecutionRunning() ||
-    ProgramExecutionPaused() ||
-    ProgramExecutionToolChange() ||
-    ProgramExecutionAborting() => true,
-    ProgramExecutionInitial() ||
-    ProgramExecutionIdle() ||
-    ProgramExecutionStopping() ||
-    ProgramExecutionStopped() ||
-    ProgramExecutionInterrupted() ||
-    ProgramExecutionError() ||
-    ProgramExecutionCompleted() => false,
+  static bool _inProgress(ProgramRunState state) => switch (state) {
+    ProgramRunStarting() ||
+    ProgramRunning() ||
+    ProgramRunPaused() ||
+    ProgramRunToolChange() ||
+    ProgramRunAborting() => true,
+    ProgramRunInitial() ||
+    ProgramRunIdle() ||
+    ProgramRunStopping() ||
+    ProgramRunStopped() ||
+    ProgramRunInterrupted() ||
+    ProgramRunError() ||
+    ProgramRunCompleted() => false,
   };
 
   /// The machine position, in machine coordinates, where the run the
@@ -106,6 +107,7 @@ class ProgramExecutionBloc
   /// the scene and validation place the program from one value. A run
   /// projected from the controller on reconnect began where no one
   /// recorded, so its start is unknown.
+  // ignore: avoid_public_bloc_methods
   Point? get runStartPosition => _runStart;
   final TimerFactory _timerFactory;
 
@@ -125,37 +127,23 @@ class ProgramExecutionBloc
   /// What the start of the run in progress returned: the plan of the run
   /// it began, which the state takes once the run's status shows it under
   /// way. Held while the state keeps the run
-  /// ([ProgramExecutionState.keepsRun]).
+  /// ([ProgramRunState.keepsRun]).
   StartProgramResult? _started;
 
   /// The run time profile (§spec:execution-time-estimation), held with the
-  /// program and machine definition it was built from. [timeProfileFor]
-  /// reads it.
-  final RunTimeProfileMemo _timeProfile = RunTimeProfileMemo();
+  /// program, parse and machine definition it was built from.
+  /// [timeProfileFor] reads it.
+  final RunTimeProfileMemo _timeProfile;
 
-  /// The controller-reported executing line (`motion_line`, 1-based), read
-  /// from [MachinePerformanceCubit], which holds it as a fact of the open
-  /// link (§spec:derived-state). A run first shown already under way (one
-  /// its runner took up on reconnect) seeds the cursor from it. Null when
-  /// the controller reports none, and while the link is closed.
-  int? get _reportedLine => switch (_machinePerformanceCubit.state) {
-    MachinePerformanceUpdated(:final lineNumber) => lineNumber,
-    _ => null,
-  };
-
-  /// Whether the controller reports execution held with motion drained at
-  /// [_reportedLine], read from its owner as [_reportedLine] is.
-  bool get _reportedLineHeld => switch (_machinePerformanceCubit.state) {
-    MachinePerformanceUpdated(:final lineHeld) => lineHeld,
-    _ => false,
-  };
-
-  /// Whether the controller reported its optional-stop switch on with the
-  /// last executing line.
-  bool get _reportedOptionalStop => switch (_machinePerformanceCubit.state) {
-    MachinePerformanceUpdated(:final optionalStop) => optionalStop,
-    _ => false,
-  };
+  /// The executing line the controller reports, read from
+  /// [MachinePerformanceCubit], which holds it as a fact of the open link
+  /// (§spec:derived-state). A run first shown already under way (one its
+  /// runner took up on reconnect) seeds the cursor from it.
+  LineNumberUpdate get _reportedLine =>
+      switch (_machinePerformanceCubit.state) {
+        MachinePerformanceUpdated(:final executingLine) => executingLine,
+        MachinePerformanceInitial() => const LineNumberUpdate(lineNumber: null),
+      };
 
   /// Line indices of streaming errors already reported as UserTasks.
   /// Prevents duplicate reporting when the cumulative error list is
@@ -164,9 +152,9 @@ class ProgramExecutionBloc
 
   /// Timeout duration after streaming completes before surfacing a UserTask.
   /// Configurable via constructor for testability.
-  final Duration completionTimeout;
+  final Duration _completionTimeout;
 
-  ProgramExecutionBloc({
+  ProgramRunBloc({
     required ProgramExecutionUseCase programExecutionUseCase,
     required UserTasksRepository userTasksRepository,
     required EventJournal eventJournal,
@@ -179,9 +167,12 @@ class ProgramExecutionBloc
     required MachineCoordinatesCubit machineCoordinatesCubit,
     StatusReportWatchdog? watchdog,
     Stream<GCodeFile?>? selectionChanges,
+    GCodeProcessingService? gCodeProcessingService,
     TimerFactory timerFactory = const DefaultTimerFactory(),
-    this.completionTimeout = const Duration(seconds: 30),
-  }) : _programExecutionUseCase = programExecutionUseCase,
+    Duration completionTimeout = const Duration(seconds: 30),
+  }) : _timeProfile = RunTimeProfileMemo(gCodeProcessingService),
+       _completionTimeout = completionTimeout,
+       _programExecutionUseCase = programExecutionUseCase,
        _userTasksRepository = userTasksRepository,
        _journal = eventJournal,
        _machinePerformanceCubit = machinePerformanceCubit,
@@ -193,17 +184,17 @@ class ProgramExecutionBloc
        _machineCoordinatesCubit = machineCoordinatesCubit,
        _timerFactory = timerFactory,
        _watchdog = watchdog,
-       super(const ProgramExecutionInitial()) {
-    on<ProgramExecutionStartRequested>(_onStartRequested);
-    on<ProgramExecutionPauseRequested>(_onPauseRequested);
-    on<ProgramExecutionResumeRequested>(_onResumeRequested);
-    on<ProgramExecutionStopRequested>(_onStopRequested);
+       super(const ProgramRunInitial()) {
+    on<ProgramRunStartRequested>(_onStartRequested);
+    on<ProgramRunPauseRequested>(_onPauseRequested);
+    on<ProgramRunResumeRequested>(_onResumeRequested);
+    on<ProgramRunStopRequested>(_onStopRequested);
     on<_StreamingProgressUpdated>(_onProgressUpdated);
     on<_ProgramFeedEnded>(_onProgramFeedEnded);
     on<ProgramLineNumberUpdated>(_onLineNumberUpdated);
     on<_RunStatusChanged>(_onRunStatusChanged);
     on<_MachineStateChanged>(_onMachineStateChanged);
-    on<ProgramExecutionToolChangeConfirmed>(_onToolChangeConfirmed);
+    on<ProgramRunToolChangeConfirmed>(_onToolChangeConfirmed);
     on<_CompletionTimeoutExpired>(_onCompletionTimeoutExpired);
     on<_LinkClosed>(_onLinkClosed);
     on<_StopObserved>(_onStopObserved);
@@ -228,22 +219,23 @@ class ProgramExecutionBloc
   /// time it recomputes, for the selected program and for the program a
   /// run holds (§spec:memoized-derivations). A run state carries no
   /// profile, because a definition that arrives during the run would not
-  /// reach a copy. Null when [program] is absent, the rapid rate is
-  /// unknown, or the program has no motion.
+  /// reach a copy. Null when [program] is absent or still being parsed, the
+  /// rapid rate is unknown, or the program has no motion.
+  // ignore: avoid_public_bloc_methods
   ExecutionTimeProfile? timeProfileFor(GCodeFile? program) => _timeProfile
       .profileFor(program, switch (_machineConfigurationCubit.state) {
         MachineConfigurationUpdated(:final definition) => definition,
-        _ => null,
+        MachineConfigurationInitial() => null,
       });
 
   /// Whether [next] is a valid transition from [current].
   ///
-  /// Exhaustive switch on sealed [ProgramExecutionState] — adding a new
+  /// Exhaustive switch on sealed [ProgramRunState] — adding a new
   /// subtype without updating this function is a compile error.
   @visibleForTesting
   static bool isValidTransition(
-    ProgramExecutionState current,
-    ProgramExecutionState next,
+    ProgramRunState current,
+    ProgramRunState next,
   ) => switch (current) {
     // Initial/Idle → Running/Paused: a run its runner took up from the
     // controller (§spec:execution-pacing) — a reconnect onto an
@@ -252,72 +244,71 @@ class ProgramExecutionBloc
     // → Stopping from a state with no run: a Stop sent to the controller
     // for motion no run of Rove's owns (§spec:program-execution "Run
     // Control Routing").
-    ProgramExecutionInitial() =>
-      next is ProgramExecutionIdle ||
-          next is ProgramExecutionStarting ||
-          next is ProgramExecutionRunning ||
-          next is ProgramExecutionPaused ||
-          next is ProgramExecutionStopping,
-    ProgramExecutionIdle() =>
-      next is ProgramExecutionStarting ||
-          next is ProgramExecutionRunning ||
-          next is ProgramExecutionPaused ||
-          next is ProgramExecutionStopping,
+    ProgramRunInitial() =>
+      next is ProgramRunIdle ||
+          next is ProgramRunStarting ||
+          next is ProgramRunning ||
+          next is ProgramRunPaused ||
+          next is ProgramRunStopping,
+    ProgramRunIdle() =>
+      next is ProgramRunStarting ||
+          next is ProgramRunning ||
+          next is ProgramRunPaused ||
+          next is ProgramRunStopping,
     // Starting → Idle: a start the controller refused
     // (§spec:execution-pacing) returns to a startable state. Starting → Paused:
     // a start the controller confirmed but immediately holds. Starting →
     // Error: an e-stop ends the start.
-    ProgramExecutionStarting() =>
-      next is ProgramExecutionRunning ||
-          next is ProgramExecutionPaused ||
-          next is ProgramExecutionStopping ||
-          next is ProgramExecutionIdle ||
-          next is ProgramExecutionError ||
-          next is ProgramExecutionInterrupted,
-    ProgramExecutionRunning() =>
-      next is ProgramExecutionRunning ||
-          next is ProgramExecutionPaused ||
-          next is ProgramExecutionToolChange ||
-          next is ProgramExecutionStopping ||
-          next is ProgramExecutionCompleted ||
-          next is ProgramExecutionAborting ||
-          next is ProgramExecutionError ||
-          next is ProgramExecutionInterrupted,
+    ProgramRunStarting() =>
+      next is ProgramRunning ||
+          next is ProgramRunPaused ||
+          next is ProgramRunStopping ||
+          next is ProgramRunIdle ||
+          next is ProgramRunError ||
+          next is ProgramRunInterrupted,
+    ProgramRunning() =>
+      next is ProgramRunning ||
+          next is ProgramRunPaused ||
+          next is ProgramRunToolChange ||
+          next is ProgramRunStopping ||
+          next is ProgramRunCompleted ||
+          next is ProgramRunAborting ||
+          next is ProgramRunError ||
+          next is ProgramRunInterrupted,
     // Aborting → Stopping: Stop is honoured while committed motion drains.
-    ProgramExecutionAborting() =>
-      next is ProgramExecutionAborting ||
-          next is ProgramExecutionStopping ||
-          next is ProgramExecutionError ||
-          next is ProgramExecutionInterrupted,
-    ProgramExecutionToolChange() =>
-      next is ProgramExecutionToolChange ||
-          next is ProgramExecutionRunning ||
-          next is ProgramExecutionStopping ||
-          next is ProgramExecutionError ||
-          next is ProgramExecutionInterrupted,
-    ProgramExecutionPaused() =>
-      next is ProgramExecutionPaused ||
-          next is ProgramExecutionRunning ||
-          next is ProgramExecutionStopping ||
-          next is ProgramExecutionError ||
-          next is ProgramExecutionInterrupted,
-    ProgramExecutionStopping() => next is ProgramExecutionStopped,
+    ProgramRunAborting() =>
+      next is ProgramRunAborting ||
+          next is ProgramRunStopping ||
+          next is ProgramRunError ||
+          next is ProgramRunInterrupted,
+    ProgramRunToolChange() =>
+      next is ProgramRunToolChange ||
+          next is ProgramRunning ||
+          next is ProgramRunStopping ||
+          next is ProgramRunError ||
+          next is ProgramRunInterrupted,
+    ProgramRunPaused() =>
+      next is ProgramRunPaused ||
+          next is ProgramRunning ||
+          next is ProgramRunStopping ||
+          next is ProgramRunError ||
+          next is ProgramRunInterrupted,
+    ProgramRunStopping() => next is ProgramRunStopped,
     // Stopped → Stopped: the controller confirms a stop after its window.
-    ProgramExecutionStopped() =>
-      next is ProgramExecutionIdle ||
-          next is ProgramExecutionStopped ||
-          next is ProgramExecutionStopping,
-    ProgramExecutionCompleted() =>
-      next is ProgramExecutionIdle || next is ProgramExecutionStopping,
-    ProgramExecutionError() =>
-      next is ProgramExecutionIdle || next is ProgramExecutionStopping,
-    ProgramExecutionInterrupted() =>
-      next is ProgramExecutionIdle || next is ProgramExecutionStopping,
+    ProgramRunStopped() =>
+      next is ProgramRunIdle ||
+          next is ProgramRunStopped ||
+          next is ProgramRunStopping,
+    ProgramRunCompleted() =>
+      next is ProgramRunIdle || next is ProgramRunStopping,
+    ProgramRunError() => next is ProgramRunIdle || next is ProgramRunStopping,
+    ProgramRunInterrupted() =>
+      next is ProgramRunIdle || next is ProgramRunStopping,
   };
 
   void _emitValidated(
-    Emitter<ProgramExecutionState> emit,
-    ProgramExecutionState nextState,
+    Emitter<ProgramRunState> emit,
+    ProgramRunState nextState,
   ) {
     if (isValidTransition(state, nextState)) {
       emit(nextState);
@@ -326,11 +317,11 @@ class ProgramExecutionBloc
     }
     assert(
       false,
-      'Invalid ProgramExecutionBloc transition: '
+      'Invalid ProgramRunBloc transition: '
       '${state.runtimeType} → ${nextState.runtimeType}',
     );
     _log.warning(
-      'Invalid ProgramExecutionBloc transition: '
+      'Invalid ProgramRunBloc transition: '
       '${state.runtimeType} → ${nextState.runtimeType}',
     );
   }
@@ -338,11 +329,11 @@ class ProgramExecutionBloc
   /// Whether [next] ends the run: completed, stopped and confirmed, failed,
   /// or interrupted. A stop the controller has not confirmed is still a
   /// run in progress, because the machine may still be moving.
-  static bool _endsRun(ProgramExecutionState next) => switch (next) {
-    ProgramExecutionCompleted() ||
-    ProgramExecutionError() ||
-    ProgramExecutionInterrupted() ||
-    ProgramExecutionStopped(confirmed: true) => true,
+  static bool _endsRun(ProgramRunState next) => switch (next) {
+    ProgramRunCompleted() ||
+    ProgramRunError() ||
+    ProgramRunInterrupted() ||
+    ProgramRunStopped(confirmed: true) => true,
     _ => false,
   };
 
@@ -350,10 +341,7 @@ class ProgramExecutionBloc
   /// (§spec:derived-state, run outcomes). The outcome is an event, so no
   /// state holds it: the panel shows the owner's program counter, and a
   /// start runs from the top.
-  void _settleEnded(
-    Emitter<ProgramExecutionState> emit,
-    ProgramExecutionState ended,
-  ) {
+  void _settleEnded(Emitter<ProgramRunState> emit, ProgramRunState ended) {
     final outcome = runOutcomeOf(
       ended,
       abortReported: _journal.holdsTask(UserTaskIds.programExecutionAborted),
@@ -365,9 +353,9 @@ class ProgramExecutionBloc
     // leaves the run where a first connection finds it, as the link-close
     // path does for every other phase.
     emit(
-      ended is ProgramExecutionInterrupted
-          ? const ProgramExecutionInitial()
-          : const ProgramExecutionIdle(),
+      ended is ProgramRunInterrupted
+          ? const ProgramRunInitial()
+          : const ProgramRunIdle(),
     );
   }
 
@@ -394,6 +382,7 @@ class ProgramExecutionBloc
   /// Whether the run excludes a jog (§spec:jogging): from the moment a
   /// start passes the gate, when who paces its run is not yet known, and
   /// then as the run's runner says.
+  // ignore: avoid_public_bloc_methods
   bool get runExcludesJog =>
       _startPending || _programExecutionUseCase.runExcludesJog;
 
@@ -417,6 +406,7 @@ class ProgramExecutionBloc
   /// activity, the selection, and the validation gate
   /// (§spec:state-management). The facts are watched while the stream has
   /// a listener.
+  // ignore: avoid_public_bloc_methods
   Stream<StartRefusal?> get startRefusalChanges => _startRefusalChanges.stream;
 
   void _watchStartFacts() {
@@ -456,6 +446,7 @@ class ProgramExecutionBloc
   /// a control is enabled exactly when its request would start
   /// (§spec:state-management). The validation override is a decision
   /// [PreRunValidationCubit] owns and publishes to the gate.
+  // ignore: avoid_public_bloc_methods
   StartRefusal? get startRefusal => ProgramExecutionPolicy.refuseStart(
     // The phase includes a start already past the gate, so a second
     // request while the first awaits its program is refused.
@@ -483,8 +474,8 @@ class ProgramExecutionBloc
   );
 
   Future<void> _onStartRequested(
-    ProgramExecutionStartRequested event,
-    Emitter<ProgramExecutionState> emit,
+    ProgramRunStartRequested event,
+    Emitter<ProgramRunState> emit,
   ) async {
     // The start gate: the policy decides, and this handler reports the
     // refusal.
@@ -548,7 +539,7 @@ class ProgramExecutionBloc
   /// Starts the program once [_onStartRequested] has passed the gate, as a
   /// run that began at [start].
   Future<void> _startAfterGate(
-    Emitter<ProgramExecutionState> emit,
+    Emitter<ProgramRunState> emit,
     Point? start,
   ) async {
     final result = await _programExecutionUseCase.startProgram();
@@ -564,7 +555,7 @@ class ProgramExecutionBloc
       _gateStarting = true;
       _emitValidated(
         emit,
-        ProgramExecutionStarting(
+        ProgramRunStarting(
           programFile: startResult.plan.program,
           startTime: now,
         ),
@@ -616,12 +607,12 @@ class ProgramExecutionBloc
 
   void _onProgressUpdated(
     _StreamingProgressUpdated event,
-    Emitter<ProgramExecutionState> emit,
+    Emitter<ProgramRunState> emit,
   ) {
     final currentState = state;
 
     switch (currentState) {
-      case ProgramExecutionRunning():
+      case ProgramRunning():
         final enrichedErrors = _enrichErrors(event.progress.errors);
         _emitValidated(
           emit,
@@ -630,21 +621,21 @@ class ProgramExecutionBloc
             commandsAcknowledged: event.progress.commandsAcknowledged,
             streamingErrors: enrichedErrors,
             lastUpdate: DateTime.now(),
-            currentLineIndex: _resolveLineIndex(
+            currentLineIndex: ProgramExecutionPolicy.furthestLineIndex(
               event.progress.executingLineIndex,
-              currentState.currentLineIndex,
+              current: currentState.currentLineIndex,
             ),
           ),
         );
         _reportNewStreamingErrors(enrichedErrors);
 
-      case ProgramExecutionToolChange():
+      case ProgramRunToolChange():
         // Streaming is paused, but replies to lines read before the change
         // still arrive, and the progress display shows them. No rule reads
         // these counts: the link's record owns the unanswered lines.
-        final lineIndex = _resolveLineIndex(
+        final lineIndex = ProgramExecutionPolicy.furthestLineIndex(
           event.progress.executingLineIndex,
-          currentState.currentLineIndex,
+          current: currentState.currentLineIndex,
         );
         if (lineIndex == currentState.currentLineIndex &&
             event.progress.commandsSent == currentState.commandsSent &&
@@ -654,7 +645,7 @@ class ProgramExecutionBloc
         }
         _emitValidated(
           emit,
-          ProgramExecutionToolChange(
+          ProgramRunToolChange(
             programFile: currentState.programFile,
             totalCommands: currentState.totalCommands,
             commandsSent: event.progress.commandsSent,
@@ -674,36 +665,6 @@ class ProgramExecutionBloc
       default:
         return;
     }
-  }
-
-  /// The file line index [event] puts the cursor on, or null when its line
-  /// is unmapped.
-  ///
-  /// A hold the backend reports without its line moves the cursor from the
-  /// executing motion line to the holding command after it
-  /// (§spec:program-execution, held line).
-  static int? _executingLineIndex(
-    ProgramLineNumberUpdated event, {
-    required ReportedLines reportedLines,
-    required List<String> programLines,
-    required Map<int, int> commandToMotionIndex,
-  }) {
-    final lineIndex = reportedLines.fileLineIndex(event.nWord);
-    if (lineIndex == null || !event.held) return lineIndex;
-    return ProgramExecutionPolicy.heldLineIndex(
-      motionLineIndex: lineIndex,
-      programLines: programLines,
-      motionIndexByFileLine: commandToMotionIndex,
-      optionalStop: event.optionalStop,
-    );
-  }
-
-  /// Returns [candidate] if it advances beyond [current], otherwise [current].
-  /// Prevents stale drain-inference or Ln: reports from regressing the cursor.
-  int? _resolveLineIndex(int? candidate, int? current) {
-    if (candidate == null) return current;
-    if (current == null) return candidate;
-    return candidate > current ? candidate : current;
   }
 
   /// Report streaming errors as UserTasks, skipping already-reported ones.
@@ -743,15 +704,15 @@ class ProgramExecutionBloc
     }).toList();
   }
 
-  /// Ends the run in [ProgramExecutionError] at the line the feed stopped
+  /// Ends the run in [ProgramRunError] at the line the feed stopped
   /// at, and reports the abort task. The feed has already stopped, and
   /// the program is not complete, so the run is not left to end as an
   /// ordinary stop when the machine goes idle.
   void _onProgramFeedEnded(
     _ProgramFeedEnded event,
-    Emitter<ProgramExecutionState> emit,
+    Emitter<ProgramRunState> emit,
   ) {
-    final run = _runInProgress(state);
+    final run = runInProgress(state);
     if (run == null) return;
 
     final ending = event.ending;
@@ -766,7 +727,7 @@ class ProgramExecutionBloc
     );
     _emitValidated(
       emit,
-      ProgramExecutionError(
+      ProgramRunError(
         programFile: run.programFile,
         lineReached: ending.lineIndex,
         // A refused line is among the run's streaming errors already.
@@ -782,13 +743,13 @@ class ProgramExecutionBloc
   }
 
   Future<void> _onPauseRequested(
-    ProgramExecutionPauseRequested event,
-    Emitter<ProgramExecutionState> emit,
+    ProgramRunPauseRequested event,
+    Emitter<ProgramRunState> emit,
   ) async {
     final currentState = state;
 
     // Only allow pausing from running state
-    if (currentState is! ProgramExecutionRunning) {
+    if (currentState is! ProgramRunning) {
       _publishRunFailure(
         UserTaskFactory.programExecutionInvalidState('pause program'),
       );
@@ -809,8 +770,8 @@ class ProgramExecutionBloc
   }
 
   Future<void> _onResumeRequested(
-    ProgramExecutionResumeRequested event,
-    Emitter<ProgramExecutionState> emit,
+    ProgramRunResumeRequested event,
+    Emitter<ProgramRunState> emit,
   ) async {
     final currentState = state;
     final route = _controlRoutes(currentState).resume;
@@ -826,7 +787,7 @@ class ProgramExecutionBloc
 
       return;
     }
-    if (route == ControlRoute.run && currentState is ProgramExecutionRunning) {
+    if (route == ControlRoute.run && currentState is ProgramRunning) {
       // The controller holds a run that reads running: release the hold,
       // and the run goes on as it was.
       final result = await _programExecutionUseCase.resumeProgram();
@@ -838,7 +799,7 @@ class ProgramExecutionBloc
 
       return;
     }
-    if (route != ControlRoute.run || currentState is! ProgramExecutionPaused) {
+    if (route != ControlRoute.run || currentState is! ProgramRunPaused) {
       _publishRunFailure(
         UserTaskFactory.programExecutionInvalidState('resume program'),
       );
@@ -859,8 +820,8 @@ class ProgramExecutionBloc
   }
 
   Future<void> _onStopRequested(
-    ProgramExecutionStopRequested event,
-    Emitter<ProgramExecutionState> emit,
+    ProgramRunStopRequested event,
+    Emitter<ProgramRunState> emit,
   ) async {
     final currentState = state;
     final route = _controlRoutes(currentState).stop;
@@ -879,7 +840,7 @@ class ProgramExecutionBloc
       case ControlRoute.run:
         break;
     }
-    final run = route == ControlRoute.run ? _runInProgress(currentState) : null;
+    final run = route == ControlRoute.run ? runInProgress(currentState) : null;
     final now = DateTime.now();
 
     _stopSending = true;
@@ -901,7 +862,7 @@ class ProgramExecutionBloc
     _cancelCompletionTimer();
     // The run went on while the stop was written, so the line it reached
     // is read from the state as it stands, not as the request found it.
-    final written = run == null ? null : _runInProgress(state);
+    final written = run == null ? null : runInProgress(state);
     _pendingStop = (
       programFile: run?.programFile,
       elapsedTime: run == null ? Duration.zero : now.difference(run.startTime),
@@ -912,7 +873,7 @@ class ProgramExecutionBloc
     );
     _emitValidated(
       emit,
-      ProgramExecutionStopping(programFile: run?.programFile, stopTime: now),
+      ProgramRunStopping(programFile: run?.programFile, stopTime: now),
     );
     _stopWindowTimer?.cancel();
     _stopWindowTimer = Timer(
@@ -934,7 +895,7 @@ class ProgramExecutionBloc
   /// Where a Stop and a Resume go now ([runControlRoutes]), reading a stop
   /// still being written as in flight.
   ({ControlRoute stop, ControlRoute resume}) _controlRoutes(
-    ProgramExecutionState execution,
+    ProgramRunState execution,
   ) {
     final lifecycle = _systemLifecycleCubit.state.lifecycle;
     return _stopSending
@@ -969,7 +930,7 @@ class ProgramExecutionBloc
     int? lineReached,
     ReportedLines reportedLines,
     int errorCount,
-    ProgramExecutionState? restore,
+    ProgramRunState? restore,
   })?
   _pendingStop;
   Timer? _stopWindowTimer;
@@ -982,16 +943,13 @@ class ProgramExecutionBloc
 
   /// Ends the stop in flight: at rest when [confirmed], otherwise as a stop
   /// the controller may have missed, which a later report of rest confirms.
-  void _settleStop(
-    Emitter<ProgramExecutionState> emit, {
-    required bool confirmed,
-  }) {
+  void _settleStop(Emitter<ProgramRunState> emit, {required bool confirmed}) {
     final pending = _pendingStop;
     final current = state;
     if (pending == null) return;
     final awaitingConfirmation =
-        current is ProgramExecutionStopped && !current.confirmed;
-    if (current is! ProgramExecutionStopping && !awaitingConfirmation) {
+        current is ProgramRunStopped && !current.confirmed;
+    if (current is! ProgramRunStopping && !awaitingConfirmation) {
       _clearPendingStop();
       return;
     }
@@ -1001,7 +959,7 @@ class ProgramExecutionBloc
       _log.warning('Stop not confirmed: the controller still reports motion');
       _emitValidated(
         emit,
-        ProgramExecutionStopped(
+        ProgramRunStopped(
           programFile: pending.programFile,
           elapsedTime: pending.elapsedTime,
           lineReached: pending.lineReached,
@@ -1021,7 +979,7 @@ class ProgramExecutionBloc
     }
     _emitValidated(
       emit,
-      ProgramExecutionStopped(
+      ProgramRunStopped(
         programFile: pending.programFile,
         elapsedTime: pending.elapsedTime,
         lineReached: pending.lineReached,
@@ -1030,14 +988,12 @@ class ProgramExecutionBloc
     );
   }
 
-  void _onStopObserved(
-    _StopObserved event,
-    Emitter<ProgramExecutionState> emit,
-  ) => _settleStop(emit, confirmed: true);
+  void _onStopObserved(_StopObserved event, Emitter<ProgramRunState> emit) =>
+      _settleStop(emit, confirmed: true);
 
   void _onStopWindowElapsed(
     _StopWindowElapsed event,
-    Emitter<ProgramExecutionState> emit,
+    Emitter<ProgramRunState> emit,
   ) {
     final lifecycle = _systemLifecycleCubit.state.lifecycle;
     _settleStop(
@@ -1058,14 +1014,14 @@ class ProgramExecutionBloc
 
   /// Ends the last run's record and returns to Idle: a start over a
   /// finished run and a change of program end it.
-  void _endRecord(Emitter<ProgramExecutionState> emit) {
+  void _endRecord(Emitter<ProgramRunState> emit) {
     _cleanupStreaming();
     _cancelCompletionTimer();
     _clearPendingStop();
     _reportedStreamingErrorLines.clear();
     _programExecutionUseCase.reset();
     _closeRunFailures("Ended the last run's record");
-    if (state is! ProgramExecutionIdle) emit(const ProgramExecutionIdle());
+    if (state is! ProgramRunIdle) emit(const ProgramRunIdle());
   }
 
   /// Ends the last run's record once the program on screen is not the
@@ -1075,7 +1031,7 @@ class ProgramExecutionBloc
   /// it is the run's decision, not the record's.
   void _onSelectionChanged(
     _SelectionChanged event,
-    Emitter<ProgramExecutionState> emit,
+    Emitter<ProgramRunState> emit,
   ) {
     final phase = runPhaseOf(state);
     if (phase != RunPhase.ended && phase != RunPhase.interrupted) return;
@@ -1086,14 +1042,13 @@ class ProgramExecutionBloc
   }
 
   /// The program a finished or interrupted run ran.
-  static GCodeFile? _programOfRecord(ProgramExecutionState state) =>
-      switch (state) {
-        ProgramExecutionStopped(:final programFile) => programFile,
-        ProgramExecutionCompleted(:final programFile) ||
-        ProgramExecutionError(:final programFile) ||
-        ProgramExecutionInterrupted(:final programFile) => programFile,
-        _ => null,
-      };
+  static GCodeFile? _programOfRecord(ProgramRunState state) => switch (state) {
+    ProgramRunStopped(:final programFile) => programFile,
+    ProgramRunCompleted(:final programFile) ||
+    ProgramRunError(:final programFile) ||
+    ProgramRunInterrupted(:final programFile) => programFile,
+    _ => null,
+  };
 
   /// Leaves no run in progress on a closed link (§spec:derived-state,
   /// "Observable behavior at the link boundary").
@@ -1101,9 +1056,9 @@ class ProgramExecutionBloc
   /// The runners decide what becomes of a run: one ends as interrupted,
   /// and one the controller still holds clears. The state follows the
   /// status they leave. A closed link is a teardown outside the program
-  /// state machine, so a cleared run emits [ProgramExecutionInitial]
+  /// state machine, so a cleared run emits [ProgramRunInitial]
   /// directly, the seed a fresh bloc starts from.
-  void _onLinkClosed(_LinkClosed event, Emitter<ProgramExecutionState> emit) {
+  void _onLinkClosed(_LinkClosed event, Emitter<ProgramRunState> emit) {
     // An outcome its runner reported while the link was open is shown as
     // it stands, and not cleared with the link.
     final standing = _programExecutionUseCase.runStatus;
@@ -1114,12 +1069,12 @@ class ProgramExecutionBloc
     final current = state;
     // The seed state has nothing to clear, and a closed link reports more
     // than once.
-    if (current is ProgramExecutionInitial) {
+    if (current is ProgramRunInitial) {
       if (interrupted) _programExecutionUseCase.runEnded();
       return;
     }
 
-    final run = _runInProgress(current);
+    final run = runInProgress(current);
     _cleanupStreaming();
     _cancelCompletionTimer();
     _reportedStreamingErrorLines.clear();
@@ -1130,7 +1085,7 @@ class ProgramExecutionBloc
       _log.warning('Link closed during a run — run interrupted');
       _emitValidated(
         emit,
-        ProgramExecutionInterrupted(
+        ProgramRunInterrupted(
           programFile: run.programFile,
           elapsedTime: DateTime.now().difference(run.startTime),
           lineReached: run.lineReached,
@@ -1139,186 +1094,101 @@ class ProgramExecutionBloc
       );
       return;
     }
-    emit(const ProgramExecutionInitial());
+    emit(const ProgramRunInitial());
   }
-
-  /// The facts an outcome keeps of the run in progress in [execution], or
-  /// null when no run is in progress.
-  static ({
-    GCodeFile programFile,
-    DateTime startTime,
-    int? lineReached,
-    int errorCount,
-  })?
-  _runInProgress(ProgramExecutionState execution) => switch (execution) {
-    ProgramExecutionStarting(:final programFile, :final startTime) => (
-      programFile: programFile,
-      startTime: startTime,
-      lineReached: null,
-      errorCount: 0,
-    ),
-    ProgramExecutionRunning(
-      :final programFile,
-      :final startTime,
-      :final currentLineIndex,
-      :final streamingErrors,
-    ) ||
-    ProgramExecutionPaused(
-      :final programFile,
-      :final startTime,
-      :final currentLineIndex,
-      :final streamingErrors,
-    ) ||
-    ProgramExecutionToolChange(
-      :final programFile,
-      :final startTime,
-      :final currentLineIndex,
-      :final streamingErrors,
-    ) ||
-    ProgramExecutionAborting(
-      :final programFile,
-      :final startTime,
-      :final currentLineIndex,
-      :final streamingErrors,
-    ) => (
-      programFile: programFile,
-      startTime: startTime,
-      lineReached: currentLineIndex,
-      errorCount: streamingErrors.length,
-    ),
-    ProgramExecutionInitial() ||
-    ProgramExecutionIdle() ||
-    ProgramExecutionStopping() ||
-    ProgramExecutionStopped() ||
-    ProgramExecutionCompleted() ||
-    ProgramExecutionError() ||
-    ProgramExecutionInterrupted() => null,
-  };
 
   void _onLineNumberUpdated(
     ProgramLineNumberUpdated event,
-    Emitter<ProgramExecutionState> emit,
+    Emitter<ProgramRunState> emit,
   ) {
     final currentState = state;
 
-    // Accept Ln: updates in Running, ToolChange, and Paused states.
-    // The distributor fires the status change (which may transition the
-    // bloc to Paused) before the Ln: field from the same realtime report.
-    // Without handling Paused here, every Ln: arriving with a Hold report
-    // is dropped and currentLineIndex stays null.
+    // The distributor fires the status change, which may pause the run or
+    // start its abort, before the line of the same report, so every state
+    // of a run under way takes the line. An abort's cursor follows the
+    // committed motion to its resting line
+    // (§spec:linuxcnc-program-execution).
+    final int? lineIndex;
     switch (currentState) {
-      case ProgramExecutionRunning():
-        final lineIndex = _executingLineIndex(
-          event,
-          reportedLines: currentState.reportedLines,
-          programLines: currentState.programLines,
-          commandToMotionIndex: currentState.commandToMotionIndex,
+      case ProgramRunning(
+            :final currentLineIndex,
+            :final reportedLines,
+            :final programLines,
+            :final commandToMotionIndex,
+          ) ||
+          ProgramRunToolChange(
+            :final currentLineIndex,
+            :final reportedLines,
+            :final programLines,
+            :final commandToMotionIndex,
+          ) ||
+          ProgramRunAborting(
+            :final currentLineIndex,
+            :final reportedLines,
+            :final programLines,
+            :final commandToMotionIndex,
+          ) ||
+          ProgramRunPaused(
+            :final currentLineIndex,
+            :final reportedLines,
+            :final programLines,
+            :final commandToMotionIndex,
+          ):
+        lineIndex = ProgramExecutionPolicy.cursorAfterReport(
+          current: currentLineIndex,
+          reported: event.nWord,
+          reportedLines: reportedLines,
+          held: event.held,
+          optionalStop: event.optionalStop,
+          programLines: programLines,
+          motionIndexByFileLine: commandToMotionIndex,
         );
-        if (lineIndex == null) {
-          _log.fine('No mapping for reported line ${event.nWord}');
-          return;
-        }
-        // Ln: is primary during active motion (§spec:alarm-management). Reject stale reports
-        // that would regress the cursor behind the current position.
-        final current = currentState.currentLineIndex;
-        if (current != null && lineIndex <= current) return;
-        _emitValidated(
-          emit,
-          currentState.copyWith(
-            currentLineIndex: lineIndex,
-            lastUpdate: DateTime.now(),
-          ),
-        );
-
-      case ProgramExecutionToolChange():
-        final lineIndex = _executingLineIndex(
-          event,
-          reportedLines: currentState.reportedLines,
-          programLines: currentState.programLines,
-          commandToMotionIndex: currentState.commandToMotionIndex,
-        );
-        if (lineIndex == null) {
-          _log.fine('No mapping for reported line ${event.nWord}');
-          return;
-        }
-        final current = currentState.currentLineIndex;
-        if (current != null && lineIndex <= current) return;
-        _emitValidated(
-          emit,
-          ProgramExecutionToolChange(
-            programFile: currentState.programFile,
-            totalCommands: currentState.totalCommands,
-            commandsSent: currentState.commandsSent,
-            commandsAcknowledged: currentState.commandsAcknowledged,
-            streamingErrors: currentState.streamingErrors,
-            startTime: currentState.startTime,
-            currentLineIndex: lineIndex,
-            reportedLines: currentState.reportedLines,
-            programLines: currentState.programLines,
-            commandToMotionIndex: currentState.commandToMotionIndex,
-            totalMotionCommands: currentState.totalMotionCommands,
-            targetToolNumber: currentState.targetToolNumber,
-            preChangePosition: currentState.preChangePosition,
-          ),
-        );
-
-      case ProgramExecutionAborting():
-        // Keep tracking the executing line through the committed-motion drain
-        // so the cursor follows the machine to its resting line
-        // (§spec:linuxcnc-program-execution).
-        final lineIndex = _executingLineIndex(
-          event,
-          reportedLines: currentState.reportedLines,
-          programLines: currentState.programLines,
-          commandToMotionIndex: currentState.commandToMotionIndex,
-        );
-        if (lineIndex == null) {
-          _log.fine('No mapping for reported line ${event.nWord}');
-          return;
-        }
-        final current = currentState.currentLineIndex;
-        if (current != null && lineIndex <= current) return;
-        _emitValidated(
-          emit,
-          currentState.copyWith(currentLineIndex: lineIndex),
-        );
-
-      case ProgramExecutionPaused():
-        final lineIndex = _executingLineIndex(
-          event,
-          reportedLines: currentState.reportedLines,
-          programLines: currentState.programLines,
-          commandToMotionIndex: currentState.commandToMotionIndex,
-        );
-        if (lineIndex == null) {
-          _log.fine('No mapping for reported line ${event.nWord}');
-          return;
-        }
-        final current = currentState.currentLineIndex;
-        if (current != null && lineIndex <= current) return;
-        _emitValidated(
-          emit,
-          ProgramExecutionPaused(
-            programFile: currentState.programFile,
-            totalCommands: currentState.totalCommands,
-            commandsSent: currentState.commandsSent,
-            commandsAcknowledged: currentState.commandsAcknowledged,
-            streamingErrors: currentState.streamingErrors,
-            startTime: currentState.startTime,
-            currentLineIndex: lineIndex,
-            reportedLines: currentState.reportedLines,
-            programLines: currentState.programLines,
-            commandToMotionIndex: currentState.commandToMotionIndex,
-            totalMotionCommands: currentState.totalMotionCommands,
-          ),
-        );
-
-      case ProgramExecutionStopping():
+        if (lineIndex == currentLineIndex) return;
+      case ProgramRunStopping():
         _followStop(event);
-
+        return;
       default:
         return;
     }
+
+    _emitValidated(emit, switch (currentState) {
+      ProgramRunning() => currentState.copyWith(
+        currentLineIndex: lineIndex,
+        lastUpdate: DateTime.now(),
+      ),
+      ProgramRunAborting() => currentState.copyWith(
+        currentLineIndex: lineIndex,
+      ),
+      ProgramRunToolChange() => ProgramRunToolChange(
+        programFile: currentState.programFile,
+        totalCommands: currentState.totalCommands,
+        commandsSent: currentState.commandsSent,
+        commandsAcknowledged: currentState.commandsAcknowledged,
+        streamingErrors: currentState.streamingErrors,
+        startTime: currentState.startTime,
+        currentLineIndex: lineIndex,
+        reportedLines: currentState.reportedLines,
+        programLines: currentState.programLines,
+        commandToMotionIndex: currentState.commandToMotionIndex,
+        totalMotionCommands: currentState.totalMotionCommands,
+        targetToolNumber: currentState.targetToolNumber,
+        preChangePosition: currentState.preChangePosition,
+      ),
+      ProgramRunPaused() => ProgramRunPaused(
+        programFile: currentState.programFile,
+        totalCommands: currentState.totalCommands,
+        commandsSent: currentState.commandsSent,
+        commandsAcknowledged: currentState.commandsAcknowledged,
+        streamingErrors: currentState.streamingErrors,
+        startTime: currentState.startTime,
+        currentLineIndex: lineIndex,
+        reportedLines: currentState.reportedLines,
+        programLines: currentState.programLines,
+        commandToMotionIndex: currentState.commandToMotionIndex,
+        totalMotionCommands: currentState.totalMotionCommands,
+      ),
+      _ => currentState,
+    });
   }
 
   /// Moves the line a stop in flight will name on to the line [event]
@@ -1326,8 +1196,10 @@ class ProgramExecutionBloc
   void _followStop(ProgramLineNumberUpdated event) {
     final pending = _pendingStop;
     if (pending == null || pending.restore != null) return;
-    final lineIndex = pending.reportedLines.fileLineIndex(event.nWord);
-    final reached = _resolveLineIndex(lineIndex, pending.lineReached);
+    final reached = ProgramExecutionPolicy.furthestLineIndex(
+      pending.reportedLines.fileLineIndex(event.nWord),
+      current: pending.lineReached,
+    );
     if (reached == pending.lineReached) return;
     _pendingStop = (
       programFile: pending.programFile,
@@ -1342,12 +1214,12 @@ class ProgramExecutionBloc
   /// How the run in [execution] reads the line numbers the controller
   /// reports. With no run there is no line to name, so the reading is not
   /// used.
-  static ReportedLines _reportedLinesOf(ProgramExecutionState execution) =>
+  static ReportedLines _reportedLinesOf(ProgramRunState execution) =>
       switch (execution) {
-        ProgramExecutionRunning(:final reportedLines) ||
-        ProgramExecutionPaused(:final reportedLines) ||
-        ProgramExecutionToolChange(:final reportedLines) ||
-        ProgramExecutionAborting(:final reportedLines) => reportedLines,
+        ProgramRunning(:final reportedLines) ||
+        ProgramRunPaused(:final reportedLines) ||
+        ProgramRunToolChange(:final reportedLines) ||
+        ProgramRunAborting(:final reportedLines) => reportedLines,
         _ => const ReportedLines.ofFile(),
       };
 
@@ -1361,7 +1233,7 @@ class ProgramExecutionBloc
   /// state those facts describe.
   void _onMachineStateChanged(
     _MachineStateChanged event,
-    Emitter<ProgramExecutionState> emit,
+    Emitter<ProgramRunState> emit,
   ) {
     _programExecutionUseCase.observeMachine(
       safety: event.safetyState,
@@ -1376,512 +1248,190 @@ class ProgramExecutionBloc
   /// changes nothing.
   void _onRunStatusChanged(
     _RunStatusChanged event,
-    Emitter<ProgramExecutionState> emit,
+    Emitter<ProgramRunState> emit,
   ) => _applyRunStatus(emit, _programExecutionUseCase.runStatus);
 
   /// Shows [status], the run's status as its runner reports it, in the
   /// state and the operator's tasks (§spec:execution-pacing).
   ///
-  /// The status is a standing fact, so applying one the state already
-  /// shows changes nothing. [at] is the moment a run first shown under way
-  /// began, when the caller knows it.
+  /// [runStateTransition] decides the states that follow. [at] is the
+  /// moment a run first shown under way began, when the caller knows it.
   void _applyRunStatus(
-    Emitter<ProgramExecutionState> emit,
+    Emitter<ProgramRunState> emit,
     RunStatus status, {
     DateTime? at,
   }) {
-    switch (status) {
-      case RunNotRunning() || RunStarting():
-        return;
-      case RunInterrupted():
-        // Shown in the step that reports the closed link to the runners
-        // ([_onLinkClosed]), which is the only way a run ends so.
-        return;
-      case RunRunning(:final finishing):
-        _showRunUnderWay(emit, running: true, at: at);
-        if (finishing) _showFeedFinished(emit);
-      case RunPaused():
-        _showRunUnderWay(emit, running: false, at: at);
-      case RunToolChange():
-        if (!_inProgress(state)) return;
-        if (state is! ProgramExecutionToolChange) {
-          _catchUpToRunning(emit, at: at);
-        }
-        final current = state;
-        if (current is ProgramExecutionRunning) {
-          _enterToolChange(emit, current);
-        }
-      case RunAborting():
-        if (!_inProgress(state)) return;
-        _catchUpToRunning(emit, at: at);
-        final current = state;
-        if (current is ProgramExecutionRunning) {
-          _enterAborting(emit, current, status);
-        }
-      case RunFailed():
-        if (_answeredAsEnded()) return;
-        _failOnHalt(emit, status);
-      case RunAborted(haltedBy: final halt?):
-        if (_answeredAsEnded()) return;
-        _abortOnHalt(emit, status, halt);
-      case RunAborted():
-        if (_answeredAsEnded()) return;
-        _catchUpToRunning(emit, at: at);
-        final current = state;
-        if (current is ProgramExecutionAborting) {
-          _finalizeAbort(emit, current);
-        } else if (current is ProgramExecutionRunning) {
-          _failAtRest(emit, current, status);
-        }
-      case RunCompleted():
-        if (_answeredAsEnded()) return;
-        _catchUpToRunning(emit, at: at);
-        final current = state;
-        if (current is ProgramExecutionRunning) _complete(emit, current);
-      case RunStopped():
-        if (_answeredAsEnded()) return;
-        _stopAfterExternalReset(emit, state);
-      case RunStartRefused(:final message):
-        if (_answeredAsEnded()) return;
-        if (state is ProgramExecutionStarting) _refuseStart(emit, message);
-    }
-  }
-
-  /// Whether the outcome its runner reports is of a run this bloc no
-  /// longer shows. The bloc ended that run itself, so the runner's account
-  /// of it is answered and dropped.
-  bool _answeredAsEnded() {
-    if (_inProgress(state)) return false;
-    _programExecutionUseCase.runEnded();
-    return true;
-  }
-
-  /// Brings a state still behind a run that was running up to it.
-  ///
-  /// A runner can change its status twice between two reads of it: release
-  /// a hold and finish, or confirm a start and abort. What follows a
-  /// running run is shown from the running state.
-  void _catchUpToRunning(Emitter<ProgramExecutionState> emit, {DateTime? at}) {
-    switch (state) {
-      case ProgramExecutionStarting() ||
-          ProgramExecutionPaused() ||
-          ProgramExecutionToolChange():
-        _showRunUnderWay(emit, running: true, at: at);
-      default:
-        return;
-    }
-  }
-
-  /// Shows a run its runner reports under way: running when [running],
-  /// otherwise paused.
-  ///
-  /// A start takes the program data the start returned. With no start,
-  /// the run is one its runner took up from the controller, and it takes
-  /// the runner's plan. A run already shown follows the
-  /// runner between running and paused. Whichever it was, the state then
-  /// takes the runner's plan when that is of another program than the one
-  /// shown: a run first shown without its bytes takes them once the app
-  /// holds them, and keeps its start time and position.
-  void _showRunUnderWay(
-    Emitter<ProgramExecutionState> emit, {
-    required bool running,
-    DateTime? at,
-  }) {
-    final current = state;
-    final plan = _programExecutionUseCase.runPlan;
-    switch (current) {
-      case ProgramExecutionInitial() ||
-          ProgramExecutionIdle() ||
-          ProgramExecutionStarting():
-        // A start shows the plan it returned. With no start, the plan is
-        // the runner's, unless a start is past the gate: that start shows
-        // its own run when it returns, from the status it left.
-        final entered = current is ProgramExecutionStarting
-            ? _started?.plan
-            : (_startPending ? null : plan);
-        if (entered == null) return;
-        final run = _runningFromPlan(entered, at: at);
-        _emitValidated(emit, running ? run : _pausedFrom(run));
-      case ProgramExecutionRunning():
-        if (!running) _emitValidated(emit, _pausedFrom(current));
-      case ProgramExecutionPaused() || ProgramExecutionToolChange():
-        if (running) _emitValidated(emit, _runningFrom(current as _HeldRun));
-      case ProgramExecutionAborting() ||
-          ProgramExecutionStopping() ||
-          ProgramExecutionStopped() ||
-          ProgramExecutionCompleted() ||
-          ProgramExecutionError() ||
-          ProgramExecutionInterrupted():
-        return;
-    }
-    if (plan != null) _takeProgramData(emit, plan);
-  }
-
-  /// The state of a run of [plan] first shown under way.
-  ///
-  /// [at] is the moment the run began, given when the run is shown as its
-  /// start returns: it has executed nothing. Without it the run was
-  /// already going when its status arrived, as one its runner took up from
-  /// the controller or a start the controller confirmed later. Such a run
-  /// may be well into the program, so its cursor starts on the line the
-  /// controller reports.
-  ProgramExecutionRunning _runningFromPlan(
-    ProgramRunPlan plan, {
-    DateTime? at,
-  }) {
-    final startTime = at ?? DateTime.now();
-    return ProgramExecutionRunning(
-      programFile: plan.program,
-      totalCommands: plan.totalCommands,
-      commandsSent: 0,
-      commandsAcknowledged: 0,
-      startTime: startTime,
-      lastUpdate: startTime,
-      currentLineIndex: at == null
-          ? _seededLineIndex(
-              plan.reportedLines,
-              plan.programLines,
-              plan.commandToMotionIndex,
-            )
-          : null,
-      reportedLines: plan.reportedLines,
-      programLines: plan.programLines,
-      commandToMotionIndex: plan.commandToMotionIndex,
-      totalMotionCommands: plan.totalMotionCommands,
+    final transition = runStateTransition(
+      state,
+      status,
+      startedPlan: _started?.plan,
+      runnerPlan: _programExecutionUseCase.runPlan,
+      startPending: _startPending,
+      reportedLine: _reportedLine,
+      now: DateTime.now(),
+      at: at,
     );
+    if (transition.answersEndedRun) _programExecutionUseCase.runEnded();
+    for (final next in transition.states) {
+      _showRunState(emit, status, next);
+    }
   }
 
-  /// Replaces the program data of the run shown when [plan] is of another
-  /// program (§spec:execution-pacing, §spec:memoized-derivations).
-  void _takeProgramData(
-    Emitter<ProgramExecutionState> emit,
-    ProgramRunPlan plan,
+  /// Shows [next], a state that follows the run's [status], with what
+  /// entering it asks for: the progress feed and the completion window it
+  /// ends or opens, and the task the operator reads.
+  void _showRunState(
+    Emitter<ProgramRunState> emit,
+    RunStatus status,
+    ProgramRunState next,
   ) {
-    final current = state;
-    final shown = switch (current) {
-      ProgramExecutionRunning(:final programFile) ||
-      ProgramExecutionPaused(:final programFile) => programFile,
-      _ => null,
-    };
-    if (shown == null || identical(plan.program, shown)) return;
-
-    ProgramExecutionRunning withProgram(ProgramExecutionRunning run) =>
-        run.copyWith(
-          programFile: plan.program,
-          totalCommands: plan.totalCommands,
-          programLines: plan.programLines,
-          reportedLines: plan.reportedLines,
-          commandToMotionIndex: plan.commandToMotionIndex,
-          totalMotionCommands: plan.totalMotionCommands,
-          lastUpdate: DateTime.now(),
+    final previous = state;
+    switch (next) {
+      case ProgramRunning(streamingComplete: true)
+          when previous is ProgramRunning && !previous.streamingComplete:
+        // The controller holds all that is left of the program: the run
+        // waits on the machine coming to rest, and the completion window
+        // opens (§spec:operation-timeout).
+        _log.info(
+          'Streaming complete — waiting for machine to finish executing',
         );
-    _emitValidated(emit, switch (current) {
-      ProgramExecutionRunning() => withProgram(current),
-      ProgramExecutionPaused() => _pausedFrom(
-        withProgram(_runningFrom(current)),
-      ),
-      _ => current,
-    });
+        _emitValidated(emit, next);
+        _cleanupStreaming();
+        _startCompletionTimer();
+        return;
+      case ProgramRunToolChange():
+        _log.info('Machine entered Tool state — run waits on the tool change');
+      case ProgramRunAborting():
+        _endFeed();
+        _reportFault(next);
+      case ProgramRunStopping():
+        _log.info(
+          'Controller reset while ${previous.runtimeType} — stopping execution',
+        );
+        _endFeed();
+      case ProgramRunCompleted():
+        _cancelCompletionTimer();
+        _log.info('Machine returned to Idle — program execution complete');
+      case ProgramRunError():
+        _endFeed();
+        _reportEndedShort(previous, status, next);
+      case ProgramRunIdle():
+        if (status case RunStartRefused(:final message)) _refuseStart(message);
+      case ProgramRunInitial() ||
+          ProgramRunStarting() ||
+          ProgramRunning() ||
+          ProgramRunPaused() ||
+          ProgramRunStopped() ||
+          ProgramRunInterrupted():
+        break;
+    }
+    _emitValidated(emit, next);
   }
 
-  /// The controller holds all that is left of the program: the run waits
-  /// on the machine coming to rest, and the completion window opens
-  /// (§spec:operation-timeout).
-  void _showFeedFinished(Emitter<ProgramExecutionState> emit) {
-    final current = state;
-    if (current is! ProgramExecutionRunning || current.streamingComplete) {
-      return;
-    }
-    _log.info('Streaming complete — waiting for machine to finish executing');
-    _emitValidated(
-      emit,
-      current.copyWith(streamingComplete: true, lastUpdate: DateTime.now()),
-    );
+  /// Ends the run's progress feed and its completion window.
+  void _endFeed() {
     _cleanupStreaming();
-    _startCompletionTimer();
+    _cancelCompletionTimer();
   }
 
   /// Surfaces a start the controller accepted and did not begin
-  /// (§spec:execution-pacing), and returns the run to a startable state
+  /// (§spec:execution-pacing). The run returns to a startable state
   /// instead of latching "Running."
-  void _refuseStart(Emitter<ProgramExecutionState> emit, String message) {
+  void _refuseStart(String message) {
     _log.warning('Start refused — $message; returning to startable');
     _publishRunFailure(UserTaskFactory.programExecutionStartFailed(message));
     _programExecutionUseCase.reset();
-    _emitValidated(emit, const ProgramExecutionIdle());
   }
 
-  /// The run's runner reports that the controller was reset from outside
-  /// (e-stop, console soft reset) under the run in [current]: it
-  /// restarted, or it reported Idle under a run that was not executing.
-  /// End the run through Stopping → Stopped (§spec:program-execution).
-  void _stopAfterExternalReset(
-    Emitter<ProgramExecutionState> emit,
-    ProgramExecutionState current,
-  ) {
-    final run = _runInProgress(current);
-    if (run == null) return;
-    final (:programFile, :startTime, :lineReached, :errorCount) = run;
-
-    _log.info(
-      'Controller reset while ${current.runtimeType} — stopping execution',
-    );
-    _cleanupStreaming();
-    _cancelCompletionTimer();
-    final now = DateTime.now();
-    _emitValidated(
-      emit,
-      ProgramExecutionStopping(programFile: programFile, stopTime: now),
-    );
-    _emitValidated(
-      emit,
-      ProgramExecutionStopped(
-        programFile: programFile,
-        elapsedTime: now.difference(startTime),
-        lineReached: lineReached,
-        errorCount: errorCount,
-      ),
-    );
-  }
-
-  /// M6 tool change: the controller waits on the operator, and the run's
-  /// runner has stopped whatever feed it has.
-  void _enterToolChange(
-    Emitter<ProgramExecutionState> emit,
-    ProgramExecutionRunning running,
-  ) {
-    _log.info('Machine entered Tool state — run waits on the tool change');
-
-    _emitValidated(
-      emit,
-      ProgramExecutionToolChange(
-        programFile: running.programFile,
-        totalCommands: running.totalCommands,
-        commandsSent: running.commandsSent,
-        commandsAcknowledged: running.commandsAcknowledged,
-        streamingErrors: running.streamingErrors,
-        startTime: running.startTime,
-        currentLineIndex: running.currentLineIndex,
-        reportedLines: running.reportedLines,
-        programLines: running.programLines,
-        commandToMotionIndex: running.commandToMotionIndex,
-        totalMotionCommands: running.totalMotionCommands,
-      ),
-    );
-  }
-
-  /// The program ran to its end and the machine is at rest.
-  void _complete(
-    Emitter<ProgramExecutionState> emit,
-    ProgramExecutionRunning running,
-  ) {
-    _cancelCompletionTimer();
-    final now = DateTime.now();
-    _log.info('Machine returned to Idle — program execution complete');
-    _emitValidated(
-      emit,
-      ProgramExecutionCompleted(
-        programFile: running.programFile,
-        totalCommands: running.totalCommands,
-        streamingErrors: running.streamingErrors,
-        startTime: running.startTime,
-        completionTime: now,
-        executionDuration: now.difference(running.startTime),
-      ),
-    );
-  }
-
-  /// Enter the aborting phase of a run
-  /// (§spec:linuxcnc-program-execution): the interpreter faulted mid-run, but
-  /// the machine has not stopped — committed motion drains to rest while the
-  /// interpreter sits idle ahead of it.
-  ///
-  /// Surfaces the fault immediately, citing the 1-based interpreter read
-  /// frontier (the error location, ahead of the cut). The resting line is not
-  /// yet known — the cursor keeps tracking through the drain — so the task
-  /// states only the fault here; [_finalizeAbort] re-reports it with the
-  /// resting line at Idle. Transitions [ProgramExecutionRunning] →
-  /// [ProgramExecutionAborting], carrying the execution-tracking fields so the
-  /// visualizer follows the machine to its resting line.
-  void _enterAborting(
-    Emitter<ProgramExecutionState> emit,
-    ProgramExecutionRunning currentState,
-    RunAborting aborting,
-  ) {
-    _cleanupStreaming();
-    _cancelCompletionTimer();
-    final sourceLineIndex = aborting.faultLineIndex;
-    final controllerMessage = aborting.controllerMessage;
+  /// Surfaces the fault that began the abort shown by [aborting], citing
+  /// the 1-based interpreter read frontier (the error location, ahead of
+  /// the cut). The resting line is not yet known, so the task states only
+  /// the fact of the fault, and [_reportEndedShort] reports it again with
+  /// the resting line once the machine is at rest.
+  void _reportFault(ProgramRunAborting aborting) {
+    final sourceLineIndex = aborting.readFrontierLineIndex;
     _log.warning(
       'Run aborting — interpreter faulted at read frontier '
       '${sourceLineIndex ?? "unknown"}, executing line '
-      '${currentState.currentLineIndex ?? "unknown"}, draining committed '
-      'motion; message: ${controllerMessage ?? "(none)"}',
+      '${aborting.currentLineIndex ?? "unknown"}, draining committed '
+      'motion; message: ${aborting.controllerMessage ?? "(none)"}',
     );
     _publishRunFailure(
       UserTaskFactory.programExecutionAborted(
-        sourceLine: sourceLineIndex != null ? sourceLineIndex + 1 : null,
-        controllerMessage: controllerMessage,
-      ),
-    );
-    _emitValidated(
-      emit,
-      ProgramExecutionAborting(
-        programFile: currentState.programFile,
-        startTime: currentState.startTime,
-        currentLineIndex: currentState.currentLineIndex,
-        readFrontierLineIndex: sourceLineIndex,
-        controllerMessage: controllerMessage,
-        streamingErrors: currentState.streamingErrors,
-        reportedLines: currentState.reportedLines,
-        programLines: currentState.programLines,
-        commandToMotionIndex: currentState.commandToMotionIndex,
-        totalMotionCommands: currentState.totalMotionCommands,
+        sourceLine: _oneBased(sourceLineIndex),
+        controllerMessage: aborting.controllerMessage,
       ),
     );
   }
 
-  /// Finalize an aborting run into [ProgramExecutionError] at Idle
-  /// (§spec:linuxcnc-program-execution). The machine has stopped: the
-  /// executing line at Idle ([ProgramExecutionAborting.currentLineIndex]) is
-  /// the resting line — the true halt/resume position, captured now rather
-  /// than at the fault when motion was still draining.
+  /// Reports a run that [status] ended short of its program's end, shown
+  /// as [ended] after [previous].
   ///
-  /// Re-reports the abort task with the resting line, and holds the Error
-  /// cursor at it (not the read frontier) so the overlay does not snap to the
-  /// error location on the Idle reset.
-  void _finalizeAbort(
-    Emitter<ProgramExecutionState> emit,
-    ProgramExecutionAborting currentState,
+  /// The machine is at rest, so the executing line is the resting line. An
+  /// abort's task names it beside the line the controller had read, which
+  /// an abort that drained first has held since the fault. A run failed on
+  /// a halt has no such line, and its outcome names the halt.
+  void _reportEndedShort(
+    ProgramRunState previous,
+    RunStatus status,
+    ProgramRunError ended,
   ) {
-    _cleanupStreaming();
-    _cancelCompletionTimer();
-    final restLineIndex = currentState.currentLineIndex;
-    final sourceLineIndex = currentState.readFrontierLineIndex;
-    _log.info(
-      'Aborting run reached Idle — resting line '
-      '${restLineIndex ?? "unknown"}, interpreter fault '
-      '${sourceLineIndex ?? "unknown"}',
-    );
-    _publishRunFailure(
-      UserTaskFactory.programExecutionAborted(
-        sourceLine: sourceLineIndex != null ? sourceLineIndex + 1 : null,
-        restLine: restLineIndex != null ? restLineIndex + 1 : null,
-        controllerMessage: currentState.controllerMessage,
-      ),
-    );
-    _emitValidated(
-      emit,
-      ProgramExecutionError(
-        programFile: currentState.programFile,
-        lineReached: restLineIndex,
-        errorCount: currentState.streamingErrors.length + 1,
-        startTime: currentState.startTime,
-      ),
-    );
-  }
-
-  /// Abort a run the controller ended short of the program's end, with the
-  /// machine already at rest (§spec:linuxcnc-program-execution).
-  ///
-  /// There is no drain to track, so the run goes directly to
-  /// [ProgramExecutionError] with the executing line as the resting line.
-  void _failAtRest(
-    Emitter<ProgramExecutionState> emit,
-    ProgramExecutionRunning currentState,
-    RunAborted aborted,
-  ) {
-    _cleanupStreaming();
-    _cancelCompletionTimer();
-    final restLineIndex = currentState.currentLineIndex;
-    final sourceLineIndex = aborted.faultLineIndex;
+    if (status is! RunAborted) {
+      _log.warning(
+        ended.eStopped
+            ? 'E-stop during execution — entering Error'
+            : ended.machineOff
+            ? 'Machine off during execution — entering Error'
+            : 'Alarm ${ended.alarmCode} during execution — entering Error',
+      );
+      return;
+    }
+    final drained = previous is ProgramRunAborting && status.haltedBy == null;
+    final sourceLineIndex = drained
+        ? previous.readFrontierLineIndex
+        : status.faultLineIndex;
+    final sourceLine = _oneBased(sourceLineIndex);
+    final restLine = _oneBased(ended.lineReached);
     _log.warning(
-      'Run aborted at rest before end-of-file — '
+      'Run aborted${ended.eStopped
+          ? ' on an e-stop'
+          : ended.machineOff
+          ? ' as the machine turned off'
+          : ''} — '
       'read frontier ${sourceLineIndex ?? "unknown"}, resting line '
-      '${restLineIndex ?? "unknown"}',
+      '${ended.lineReached ?? "unknown"}',
     );
     _publishRunFailure(
-      UserTaskFactory.programExecutionAborted(
-        sourceLine: sourceLineIndex != null ? sourceLineIndex + 1 : null,
-        restLine: restLineIndex != null ? restLineIndex + 1 : null,
-        controllerMessage: aborted.controllerMessage,
-      ),
-    );
-    _emitValidated(
-      emit,
-      ProgramExecutionError(
-        programFile: currentState.programFile,
-        lineReached: restLineIndex,
-        errorCount: currentState.streamingErrors.length + 1,
-        startTime: currentState.startTime,
-      ),
-    );
-  }
-
-  /// The cursor a run first shown under way starts on: the reported line,
-  /// or the holding command after it when the controller reports a hold
-  /// with motion drained (§spec:program-execution, held line). A reconnect
-  /// during a program pause lands on the pause.
-  int? _seededLineIndex(
-    ReportedLines reportedLines,
-    List<String> programLines,
-    Map<int, int> commandToMotionIndex,
-  ) {
-    final reported = _reportedLine;
-    if (reported == null) return null;
-    return _executingLineIndex(
-      ProgramLineNumberUpdated(
-        reported,
-        held: _reportedLineHeld,
-        optionalStop: _reportedOptionalStop,
-      ),
-      reportedLines: reportedLines,
-      programLines: programLines,
-      commandToMotionIndex: commandToMotionIndex,
+      ended.machineOff
+          ? UserTaskFactory.programExecutionMachineOff(
+              sourceLine: sourceLine,
+              restLine: restLine,
+            )
+          : ended.eStopped
+          ? UserTaskFactory.programExecutionEStopped(
+              sourceLine: sourceLine,
+              restLine: restLine,
+            )
+          : UserTaskFactory.programExecutionAborted(
+              sourceLine: sourceLine,
+              restLine: restLine,
+              controllerMessage: drained
+                  ? previous.controllerMessage
+                  : status.controllerMessage,
+            ),
     );
   }
 
-  /// Build a Paused state carrying [source]'s program/cursor data.
-  ProgramExecutionPaused _pausedFrom(ProgramExecutionRunning source) =>
-      ProgramExecutionPaused(
-        programFile: source.programFile,
-        totalCommands: source.totalCommands,
-        commandsSent: source.commandsSent,
-        commandsAcknowledged: source.commandsAcknowledged,
-        streamingErrors: source.streamingErrors,
-        startTime: source.startTime,
-        currentLineIndex: source.currentLineIndex,
-        reportedLines: source.reportedLines,
-        programLines: source.programLines,
-        commandToMotionIndex: source.commandToMotionIndex,
-        totalMotionCommands: source.totalMotionCommands,
-      );
-
-  /// Build a Running state carrying the program/cursor data of [source],
-  /// a state that held the run.
-  ProgramExecutionRunning _runningFrom(_HeldRun source) =>
-      ProgramExecutionRunning(
-        programFile: source.programFile,
-        totalCommands: source.totalCommands,
-        commandsSent: source.commandsSent,
-        commandsAcknowledged: source.commandsAcknowledged,
-        streamingErrors: source.streamingErrors,
-        startTime: source.startTime,
-        lastUpdate: DateTime.now(),
-        currentLineIndex: source.currentLineIndex,
-        reportedLines: source.reportedLines,
-        programLines: source.programLines,
-        commandToMotionIndex: source.commandToMotionIndex,
-        totalMotionCommands: source.totalMotionCommands,
-      );
+  static int? _oneBased(int? lineIndex) =>
+      lineIndex == null ? null : lineIndex + 1;
 
   /// Confirm tool change: send cycle start (0x7E) and resume streaming.
   Future<void> _onToolChangeConfirmed(
-    ProgramExecutionToolChangeConfirmed event,
-    Emitter<ProgramExecutionState> emit,
+    ProgramRunToolChangeConfirmed event,
+    Emitter<ProgramRunState> emit,
   ) async {
     final currentState = state;
-    if (currentState is! ProgramExecutionToolChange) return;
+    if (currentState is! ProgramRunToolChange) return;
 
     _log.info('Tool change confirmed — acknowledging the change');
 
@@ -1900,17 +1450,17 @@ class ProgramExecutionBloc
   /// Handle completion timeout expiry (§spec:operation-timeout).
   ///
   /// Handles the completion window running out: the machine did not return
-  /// to Idle within [completionTimeout] after streaming completed. The task
+  /// to Idle within [_completionTimeout] after streaming completed. The task
   /// follows from the spent timer and the run state in
   /// [_syncConditionTasks].
   void _onCompletionTimeoutExpired(
     _CompletionTimeoutExpired event,
-    Emitter<ProgramExecutionState> emit,
+    Emitter<ProgramRunState> emit,
   ) {
     if (_completionOverdue(state)) {
       _log.warning(
         'Completion timeout — machine has not returned to Idle after '
-        '${completionTimeout.inSeconds}s',
+        '${_completionTimeout.inSeconds}s',
       );
     }
     _syncConditionTasks(state);
@@ -1918,7 +1468,7 @@ class ProgramExecutionBloc
 
   void _startCompletionTimer() {
     _cancelCompletionTimer();
-    _completionTimer = _timerFactory.create(completionTimeout, () {
+    _completionTimer = _timerFactory.create(_completionTimeout, () {
       add(const _CompletionTimeoutExpired());
     });
   }
@@ -1936,9 +1486,9 @@ class ProgramExecutionBloc
   /// Whether the machine is overdue to come to rest in [execution]: the
   /// feed has finished, the run is still executing, and the completion
   /// window ran out (§spec:operation-timeout).
-  bool _completionOverdue(ProgramExecutionState execution) =>
+  bool _completionOverdue(ProgramRunState execution) =>
       _completionWindowElapsed &&
-      execution is ProgramExecutionRunning &&
+      execution is ProgramRunning &&
       ProgramExecutionPolicy.completionOverdue(
         phase: runPhaseOf(execution),
         streamingComplete: execution.streamingComplete,
@@ -1977,13 +1527,13 @@ class ProgramExecutionBloc
   ///
   /// Runs after every execution state, and after the completion window
   /// runs out, so no way out of a condition can leave its task behind.
-  void _syncConditionTasks(ProgramExecutionState execution) {
+  void _syncConditionTasks(ProgramRunState execution) {
     _userTasksRepository.replaceConditionTasks(.programExecution, [
-      if (execution is ProgramExecutionToolChange)
+      if (execution is ProgramRunToolChange)
         UserTaskFactory.programExecutionToolChange(),
       if (_completionOverdue(execution))
         UserTaskFactory.executionCompletionTimeout(),
-      if (execution is ProgramExecutionStopped && !execution.confirmed)
+      if (execution is ProgramRunStopped && !execution.confirmed)
         UserTaskFactory.programExecutionStopUnconfirmed(),
     ]);
   }
@@ -2045,7 +1595,7 @@ class ProgramExecutionBloc
   }
 
   @override
-  void onChange(Change<ProgramExecutionState> change) {
+  void onChange(Change<ProgramRunState> change) {
     super.onChange(change);
     // A run that begins takes the start the gate read, and one that no
     // start of this bloc's began, as a run projected from the controller,
@@ -2081,11 +1631,11 @@ class ProgramExecutionBloc
             :final lineHeld,
             :final optionalStop,
           )
-          when state is ProgramExecutionRunning ||
-              state is ProgramExecutionToolChange ||
-              state is ProgramExecutionPaused ||
-              state is ProgramExecutionAborting ||
-              state is ProgramExecutionStopping) {
+          when state is ProgramRunning ||
+              state is ProgramRunToolChange ||
+              state is ProgramRunPaused ||
+              state is ProgramRunAborting ||
+              state is ProgramRunStopping) {
         add(
           ProgramLineNumberUpdated(
             lineNumber,
@@ -2101,86 +1651,6 @@ class ProgramExecutionBloc
   void _cleanupStreaming() {
     _progressSubscription?.cancel();
     _progressSubscription = null;
-  }
-
-  /// Shows a run its runner ended as failed on a halt of the machine: an
-  /// alarm, an e-stop, or the machine turning off.
-  void _failOnHalt(Emitter<ProgramExecutionState> emit, RunFailed failed) {
-    final run = _runInProgress(state);
-    if (run == null) return;
-    final (:programFile, :startTime, :lineReached, :errorCount) = run;
-
-    _log.warning(switch (failed.halt) {
-      MachineHalt.eStop => 'E-stop during execution — entering Error',
-      MachineHalt.machineOff => 'Machine off during execution — entering Error',
-      MachineHalt.alarm =>
-        'Alarm ${failed.alarmCode} during execution — entering Error',
-    });
-    _cleanupStreaming();
-    _cancelCompletionTimer();
-
-    _emitValidated(
-      emit,
-      ProgramExecutionError(
-        programFile: programFile,
-        alarmCode: failed.alarmCode,
-        eStopped: failed.halt == MachineHalt.eStop,
-        machineOff: failed.halt == MachineHalt.machineOff,
-        lineReached: lineReached,
-        errorCount: errorCount,
-        startTime: startTime,
-      ),
-    );
-  }
-
-  /// Shows a run its runner ended as an abort on [halt], an e-stop or the
-  /// machine turning off (§spec:linuxcnc-program-execution).
-  ///
-  /// The machine is already at rest, so the executing line is the resting
-  /// line. The abort task reports it with the line the runner says the
-  /// controller had read.
-  void _abortOnHalt(
-    Emitter<ProgramExecutionState> emit,
-    RunAborted aborted,
-    MachineHalt halt,
-  ) {
-    final run = _runInProgress(state);
-    if (run == null) return;
-    final (:programFile, :startTime, :lineReached, :errorCount) = run;
-    final sourceLineIndex = aborted.faultLineIndex;
-    final machineOff = halt == MachineHalt.machineOff;
-    _cleanupStreaming();
-    _cancelCompletionTimer();
-    _log.warning(
-      '${machineOff ? 'Machine off' : 'E-stop'} stopped the run — read '
-      'frontier '
-      '${sourceLineIndex ?? "unknown"}, resting line '
-      '${lineReached ?? "unknown"}',
-    );
-    final sourceLine = sourceLineIndex != null ? sourceLineIndex + 1 : null;
-    final restLine = lineReached != null ? lineReached + 1 : null;
-    _publishRunFailure(
-      machineOff
-          ? UserTaskFactory.programExecutionMachineOff(
-              sourceLine: sourceLine,
-              restLine: restLine,
-            )
-          : UserTaskFactory.programExecutionEStopped(
-              sourceLine: sourceLine,
-              restLine: restLine,
-            ),
-    );
-    _emitValidated(
-      emit,
-      ProgramExecutionError(
-        programFile: programFile,
-        eStopped: !machineOff,
-        machineOff: machineOff,
-        lineReached: lineReached,
-        errorCount: errorCount + 1,
-        startTime: startTime,
-      ),
-    );
   }
 
   @override

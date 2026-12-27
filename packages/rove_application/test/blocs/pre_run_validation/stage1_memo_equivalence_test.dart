@@ -19,7 +19,7 @@ class _MockMachineConfigurationCubit extends Mock
 class _MockMachineCoordinatesCubit extends Mock
     implements MachineCoordinatesCubit {}
 
-class _MockProgramExecutionBloc extends Mock implements ProgramExecutionBloc {}
+class _MockProgramRunBloc extends Mock implements ProgramRunBloc {}
 
 class _MockControllerFactCache extends Mock implements ControllerFactCache {}
 
@@ -314,11 +314,11 @@ void main() {
   /// Each step sets every owner's state, then delivers the notifications
   /// of the owners whose input changed.
   void check(int seed) => fakeAsync((async) {
-    final processor = GCodeProcessor();
+    final processor = GCodeProcessor(parse: GCodeProcessor.parseHere);
     final lifecycle = _MockSystemLifecycleCubit();
     final configuration = _MockMachineConfigurationCubit();
     final coordinates = _MockMachineCoordinatesCubit();
-    final execution = _MockProgramExecutionBloc();
+    final execution = _MockProgramRunBloc();
     final factCache = _MockControllerFactCache();
 
     final lifecycleChanges = StreamController<SystemLifecycleState>.broadcast();
@@ -326,15 +326,14 @@ void main() {
         StreamController<MachineConfigurationState>.broadcast();
     final coordinateChanges =
         StreamController<MachineCoordinatesState>.broadcast();
-    final executionChanges =
-        StreamController<ProgramExecutionState>.broadcast();
+    final executionChanges = StreamController<ProgramRunState>.broadcast();
     final factChanges = StreamController<void>.broadcast();
 
     var lifecycleState = _linkClosed;
     MachineConfigurationState configurationState =
         const MachineConfigurationInitial();
     MachineCoordinatesState coordinateState = const MachineCoordinatesInitial();
-    ProgramExecutionState executionState = const ProgramExecutionInitial();
+    ProgramRunState executionState = const ProgramRunInitial();
     ActiveCodes? modalState;
 
     when(() => lifecycle.stream).thenAnswer((_) => lifecycleChanges.stream);
@@ -356,7 +355,7 @@ void main() {
       systemLifecycleCubit: lifecycle,
       machineConfigCubit: configuration,
       machineCoordinatesCubit: coordinates,
-      programExecutionBloc: execution,
+      programRunBloc: execution,
       envelopeChecker: EnvelopeViolationChecker(),
       controllerValidators: {ProgramPacing.sender: _AnsweringValidator()},
       communicationRepository: SenderPacedLink(),
@@ -402,8 +401,8 @@ void main() {
       modalState = inputs.modalState;
       final program = inputs.program;
       executionState = inputs.running && program != null
-          ? ProgramExecutionStarting(programFile: program, startTime: _runStart)
-          : const ProgramExecutionInitial();
+          ? ProgramRunStarting(programFile: program, startTime: _runStart)
+          : const ProgramRunInitial();
 
       void deliver(bool changed, void Function() notify) {
         if (!changed) return;

@@ -1,12 +1,12 @@
-// program_execution_state.dart is a part file — import via the bloc
-import 'package:rove_application/src/blocs/program_execution/program_execution_bloc.dart';
+// program_run_state.dart is a part file — import via the bloc
+import 'package:rove_application/src/blocs/program_run/program_run_bloc.dart';
 import 'package:rove_domain/rove_domain.dart';
 import 'package:test/test.dart';
 
 void main() {
   final testFile = GCodeFile(filename: 'test.gcode', content: 'G0 X0');
 
-  group('ProgramExecutionRunning collection immutability', () {
+  group('ProgramRunning collection immutability', () {
     test('streamingErrors list is unmodifiable', () {
       final errors = [
         const StreamingError(
@@ -15,7 +15,7 @@ void main() {
           commandText: 'G0 X10',
         ),
       ];
-      final state = ProgramExecutionRunning(
+      final state = ProgramRunning(
         programFile: testFile,
         totalCommands: 10,
         commandsSent: 5,
@@ -40,7 +40,7 @@ void main() {
 
     test('programLines list is unmodifiable', () {
       final lines = ['G0 X0', 'G1 Y10', 'M30'];
-      final state = ProgramExecutionRunning(
+      final state = ProgramRunning(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 3,
@@ -60,7 +60,7 @@ void main() {
     // (§spec:widget-rebuild-scope), and copying the program on every
     // acknowledgement costs work that scales with program size.
     test('programLines keeps its identity across copyWith and pause', () {
-      final state = ProgramExecutionRunning(
+      final state = ProgramRunning(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 1,
@@ -76,7 +76,7 @@ void main() {
       );
       expect(acked.programLines, same(state.programLines));
 
-      final paused = ProgramExecutionPaused(
+      final paused = ProgramRunPaused(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 1,
@@ -90,7 +90,7 @@ void main() {
     // Every acknowledgement emits a new state. Copying the index maps on
     // each one costs work that scales with program size (§spec:frame-budget).
     test('index maps keep their identity across emits', () {
-      final state = ProgramExecutionRunning(
+      final state = ProgramRunning(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 1,
@@ -108,7 +108,7 @@ void main() {
       expect(acked.reportedLines, same(state.reportedLines));
       expect(acked.commandToMotionIndex, same(state.commandToMotionIndex));
 
-      final paused = ProgramExecutionPaused(
+      final paused = ProgramRunPaused(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 1,
@@ -120,7 +120,7 @@ void main() {
       expect(paused.reportedLines, same(state.reportedLines));
       expect(paused.commandToMotionIndex, same(state.commandToMotionIndex));
 
-      final toolChange = ProgramExecutionToolChange(
+      final toolChange = ProgramRunToolChange(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 1,
@@ -132,7 +132,7 @@ void main() {
       expect(toolChange.reportedLines, same(state.reportedLines));
       expect(toolChange.commandToMotionIndex, same(state.commandToMotionIndex));
 
-      final aborting = ProgramExecutionAborting(
+      final aborting = ProgramRunAborting(
         programFile: testFile,
         startTime: DateTime.now(),
         reportedLines: acked.reportedLines,
@@ -143,7 +143,7 @@ void main() {
     });
 
     test('streamingErrors keeps its identity across emits', () {
-      final state = ProgramExecutionRunning(
+      final state = ProgramRunning(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 1,
@@ -161,7 +161,7 @@ void main() {
       );
       expect(advanced.streamingErrors, same(state.streamingErrors));
 
-      final paused = ProgramExecutionPaused(
+      final paused = ProgramRunPaused(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 1,
@@ -174,7 +174,7 @@ void main() {
 
     test('a frozen index map is a copy of its source', () {
       final source = {0: 0};
-      final state = ProgramExecutionRunning(
+      final state = ProgramRunning(
         programFile: testFile,
         totalCommands: 1,
         commandsSent: 0,
@@ -191,7 +191,7 @@ void main() {
 
     test('commandToMotionIndex map is unmodifiable', () {
       final indices = {0: 0, 1: 1, 2: 2};
-      final state = ProgramExecutionRunning(
+      final state = ProgramRunning(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 3,
@@ -208,7 +208,7 @@ void main() {
     });
   });
 
-  group('ProgramExecutionCompleted collection immutability', () {
+  group('ProgramRunCompleted collection immutability', () {
     test('streamingErrors list is unmodifiable', () {
       final errors = [
         const StreamingError(
@@ -217,7 +217,7 @@ void main() {
           commandText: 'G0 X10',
         ),
       ];
-      final state = ProgramExecutionCompleted(
+      final state = ProgramRunCompleted(
         programFile: testFile,
         totalCommands: 10,
         startTime: DateTime.now(),

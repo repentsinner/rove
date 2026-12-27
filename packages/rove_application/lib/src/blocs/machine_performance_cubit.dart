@@ -20,8 +20,10 @@ class MachinePerformanceCubit extends Cubit<MachinePerformanceState>
     with LinkKeyed<MachinePerformanceState> {
   final MachineMessageDistributor _messageDistributor;
 
+  final ConnectionStateProvider _link;
+
   @override
-  final ConnectionStateProvider link;
+  ConnectionStateProvider get link => _link;
 
   StreamSubscription<SpindleUpdate>? _spindleSubscription;
   StreamSubscription<FeedUpdate>? _feedSubscription;
@@ -31,8 +33,11 @@ class MachinePerformanceCubit extends Cubit<MachinePerformanceState>
   StreamSubscription<int?>? _interpreterReadLineSubscription;
   StreamSubscription<FirmwareWelcomeUpdate>? _restartSubscription;
 
-  MachinePerformanceCubit(this._messageDistributor, {required this.link})
-    : super(const MachinePerformanceInitial()) {
+  MachinePerformanceCubit(
+    this._messageDistributor, {
+    required ConnectionStateProvider link,
+  }) : _link = link,
+       super(const MachinePerformanceInitial()) {
     followLink();
     _initializePerformanceStreams();
   }
@@ -217,180 +222,115 @@ class MachinePerformanceCubit extends Cubit<MachinePerformanceState>
         );
   }
 
+  /// The facts held so far, each unknown before the first report.
+  MachinePerformanceUpdated get _current => switch (state) {
+    final MachinePerformanceUpdated current => current,
+    MachinePerformanceInitial() => const MachinePerformanceUpdated(),
+  };
+
   /// Update performance from spindle update. The actual speed is the
   /// speed the backend reports the spindle turning at.
-  void _updateFromSpindleUpdate(SpindleUpdate spindleUpdate) {
-    final currentState = state;
-    if (currentState case final MachinePerformanceUpdated current) {
-      // Create FeedSpindleStatus with updated spindle data
-      final currentFeedSpindle = current.feedSpindleStatus;
-      final updatedFeedSpindle = FeedSpindleStatus(
-        feedRate: currentFeedSpindle?.feedRate ?? 0.0,
-        programmedSpindleRpm: spindleUpdate.spindleState.targetSpeed,
-        actualSpindleRpm: spindleUpdate.spindleState.speed,
-      );
-      emit(
-        MachinePerformanceUpdated(
-          bufferStatus: current.bufferStatus,
-          feedSpindleStatus: updatedFeedSpindle,
-          overrides: current.overrides,
-          executingLine: current.executingLine,
-          interpreterLine: current.interpreterLine,
+  void _updateFromSpindleUpdate(SpindleUpdate spindleUpdate) =>
+      updateFeedSpindleStatus(
+        FeedSpindleStatus(
+          feedRate: _current.feedSpindleStatus?.feedRate ?? 0.0,
+          programmedSpindleRpm: spindleUpdate.spindleState.targetSpeed,
+          actualSpindleRpm: spindleUpdate.spindleState.speed,
         ),
       );
-    } else {
-      final feedSpindle = FeedSpindleStatus(
-        feedRate: 0.0,
-        programmedSpindleRpm: spindleUpdate.spindleState.targetSpeed,
-        actualSpindleRpm: spindleUpdate.spindleState.speed,
-      );
-      emit(MachinePerformanceUpdated(feedSpindleStatus: feedSpindle));
-    }
-  }
 
   /// Update performance from feed update
   void _updateFromFeedUpdate(FeedUpdate feedUpdate) {
-    final currentState = state;
-    if (currentState case final MachinePerformanceUpdated current) {
-      // Create FeedSpindleStatus with updated feed data
-      final currentFeedSpindle = current.feedSpindleStatus;
-      final updatedFeedSpindle = FeedSpindleStatus(
+    final held = _current.feedSpindleStatus;
+    updateFeedSpindleStatus(
+      FeedSpindleStatus(
         feedRate: feedUpdate.feedState.rate,
-        programmedSpindleRpm: currentFeedSpindle?.programmedSpindleRpm ?? 0.0,
-        actualSpindleRpm: currentFeedSpindle?.actualSpindleRpm,
-      );
-      emit(
-        MachinePerformanceUpdated(
-          bufferStatus: current.bufferStatus,
-          feedSpindleStatus: updatedFeedSpindle,
-          overrides: current.overrides,
-          executingLine: current.executingLine,
-          interpreterLine: current.interpreterLine,
-        ),
-      );
-    } else {
-      final feedSpindle = FeedSpindleStatus(
-        feedRate: feedUpdate.feedState.rate,
-        programmedSpindleRpm: 0.0,
-      );
-      emit(MachinePerformanceUpdated(feedSpindleStatus: feedSpindle));
-    }
+        programmedSpindleRpm: held?.programmedSpindleRpm ?? 0.0,
+        actualSpindleRpm: held?.actualSpindleRpm,
+      ),
+    );
   }
 
   /// Update performance from buffer status update
-  void _updateFromBufferUpdate(BufferStatusUpdate bufferUpdate) {
-    final currentState = state;
-    final bufferStatus = BufferStatus(
-      plannerBlocksAvailable: bufferUpdate.plannerBlocksAvailable,
-      rxBytesAvailable: bufferUpdate.rxBytesAvailable,
-    );
-
-    if (currentState case final MachinePerformanceUpdated current) {
-      emit(
-        MachinePerformanceUpdated(
-          bufferStatus: bufferStatus,
-          feedSpindleStatus: current.feedSpindleStatus,
-          overrides: current.overrides,
-          executingLine: current.executingLine,
-          interpreterLine: current.interpreterLine,
+  void _updateFromBufferUpdate(BufferStatusUpdate bufferUpdate) =>
+      updateBufferStatus(
+        BufferStatus(
+          plannerBlocksAvailable: bufferUpdate.plannerBlocksAvailable,
+          rxBytesAvailable: bufferUpdate.rxBytesAvailable,
         ),
       );
-    } else {
-      emit(MachinePerformanceUpdated(bufferStatus: bufferStatus));
-    }
-  }
 
   /// Update buffer status only
   void updateBufferStatus(BufferStatus bufferStatus) {
-    final currentState = state;
-    if (currentState case final MachinePerformanceUpdated current) {
-      emit(
-        MachinePerformanceUpdated(
-          bufferStatus: bufferStatus,
-          feedSpindleStatus: current.feedSpindleStatus,
-          overrides: current.overrides,
-          executingLine: current.executingLine,
-          interpreterLine: current.interpreterLine,
-        ),
-      );
-    } else {
-      emit(MachinePerformanceUpdated(bufferStatus: bufferStatus));
-    }
+    final current = _current;
+    emit(
+      MachinePerformanceUpdated(
+        bufferStatus: bufferStatus,
+        feedSpindleStatus: current.feedSpindleStatus,
+        overrides: current.overrides,
+        executingLine: current.executingLine,
+        interpreterLine: current.interpreterLine,
+      ),
+    );
   }
 
   /// Update feed and spindle status only
   void updateFeedSpindleStatus(FeedSpindleStatus feedSpindleStatus) {
-    final currentState = state;
-    if (currentState case final MachinePerformanceUpdated current) {
-      emit(
-        MachinePerformanceUpdated(
-          bufferStatus: current.bufferStatus,
-          feedSpindleStatus: feedSpindleStatus,
-          overrides: current.overrides,
-          executingLine: current.executingLine,
-          interpreterLine: current.interpreterLine,
-        ),
-      );
-    } else {
-      emit(MachinePerformanceUpdated(feedSpindleStatus: feedSpindleStatus));
-    }
+    final current = _current;
+    emit(
+      MachinePerformanceUpdated(
+        bufferStatus: current.bufferStatus,
+        feedSpindleStatus: feedSpindleStatus,
+        overrides: current.overrides,
+        executingLine: current.executingLine,
+        interpreterLine: current.interpreterLine,
+      ),
+    );
   }
 
   /// Update override percentages only
   void updateOverrides(OverrideStatus overrides) {
-    final currentState = state;
-    if (currentState case final MachinePerformanceUpdated current) {
-      emit(
-        MachinePerformanceUpdated(
-          bufferStatus: current.bufferStatus,
-          feedSpindleStatus: current.feedSpindleStatus,
-          overrides: overrides,
-          executingLine: current.executingLine,
-          interpreterLine: current.interpreterLine,
-        ),
-      );
-    } else {
-      emit(MachinePerformanceUpdated(overrides: overrides));
-    }
+    final current = _current;
+    emit(
+      MachinePerformanceUpdated(
+        bufferStatus: current.bufferStatus,
+        feedSpindleStatus: current.feedSpindleStatus,
+        overrides: overrides,
+        executingLine: current.executingLine,
+        interpreterLine: current.interpreterLine,
+      ),
+    );
   }
 
   /// Updates the executing/cut line only (grbl `Ln:`; LinuxCNC
   /// `motion_line`), with whether execution is held there. A [line] of no
   /// line number clears it: the controller reports no line executing.
   void updateExecutingLine(LineNumberUpdate line) {
-    final currentState = state;
-    if (currentState case final MachinePerformanceUpdated current) {
-      emit(
-        MachinePerformanceUpdated(
-          bufferStatus: current.bufferStatus,
-          feedSpindleStatus: current.feedSpindleStatus,
-          overrides: current.overrides,
-          executingLine: line,
-          interpreterLine: current.interpreterLine,
-        ),
-      );
-    } else {
-      emit(MachinePerformanceUpdated(executingLine: line));
-    }
+    final current = _current;
+    emit(
+      MachinePerformanceUpdated(
+        bufferStatus: current.bufferStatus,
+        feedSpindleStatus: current.feedSpindleStatus,
+        overrides: current.overrides,
+        executingLine: line,
+        interpreterLine: current.interpreterLine,
+      ),
+    );
   }
 
   /// Updates the interpreter read frontier only (LinuxCNC `read_line`). A
   /// null [interpreterLine] clears it: the controller reports none.
   void updateInterpreterLine(int? interpreterLine) {
-    final currentState = state;
-    if (currentState case final MachinePerformanceUpdated current) {
-      emit(
-        MachinePerformanceUpdated(
-          bufferStatus: current.bufferStatus,
-          feedSpindleStatus: current.feedSpindleStatus,
-          overrides: current.overrides,
-          executingLine: current.executingLine,
-          interpreterLine: interpreterLine,
-        ),
-      );
-    } else {
-      emit(MachinePerformanceUpdated(interpreterLine: interpreterLine));
-    }
+    final current = _current;
+    emit(
+      MachinePerformanceUpdated(
+        bufferStatus: current.bufferStatus,
+        feedSpindleStatus: current.feedSpindleStatus,
+        overrides: current.overrides,
+        executingLine: current.executingLine,
+        interpreterLine: interpreterLine,
+      ),
+    );
   }
 
   @override
@@ -409,18 +349,18 @@ class MachinePerformanceCubit extends Cubit<MachinePerformanceState>
 
 /// States for machine performance monitoring
 @immutable
-abstract class MachinePerformanceState extends Equatable {
+sealed class MachinePerformanceState extends Equatable {
   const MachinePerformanceState();
 
   @override
   List<Object?> get props => [];
 }
 
-class MachinePerformanceInitial extends MachinePerformanceState {
+final class MachinePerformanceInitial extends MachinePerformanceState {
   const MachinePerformanceInitial();
 }
 
-class MachinePerformanceUpdated extends MachinePerformanceState {
+final class MachinePerformanceUpdated extends MachinePerformanceState {
   final BufferStatus? bufferStatus;
   final FeedSpindleStatus? feedSpindleStatus;
   final OverrideStatus? overrides;

@@ -22,13 +22,18 @@ class MachineCoordinatesCubit extends Cubit<MachineCoordinatesState>
     with LinkKeyed<MachineCoordinatesState> {
   final MachineMessageDistributor _messageDistributor;
 
+  final ConnectionStateProvider _link;
+
   @override
-  final ConnectionStateProvider link;
+  ConnectionStateProvider get link => _link;
 
   StreamSubscription<CoordinateUpdate>? _coordinateSubscription;
 
-  MachineCoordinatesCubit(this._messageDistributor, {required this.link})
-    : super(const MachineCoordinatesInitial()) {
+  MachineCoordinatesCubit(
+    this._messageDistributor, {
+    required ConnectionStateProvider link,
+  }) : _link = link,
+       super(const MachineCoordinatesInitial()) {
     followLink();
     _subscribeToCoordinateUpdates();
   }
@@ -82,17 +87,16 @@ class MachineCoordinatesCubit extends Cubit<MachineCoordinatesState>
     WorkCoordinateSystem? workCoordinateSystem,
   }) {
     // Retain previous WCO/WCS when the current report omits them
-    final previous = state;
-    final retainedWco =
-        workCoordinateOffsets ??
-        (previous is MachineCoordinatesUpdated
-            ? previous.workCoordinateOffsets
-            : null);
-    final retainedWcs =
-        workCoordinateSystem ??
-        (previous is MachineCoordinatesUpdated
-            ? previous.workCoordinateSystem
-            : null);
+    final (previousWco, previousWcs) = switch (state) {
+      MachineCoordinatesUpdated(
+        :final workCoordinateOffsets,
+        :final workCoordinateSystem,
+      ) =>
+        (workCoordinateOffsets, workCoordinateSystem),
+      MachineCoordinatesInitial() => (null, null),
+    };
+    final retainedWco = workCoordinateOffsets ?? previousWco;
+    final retainedWcs = workCoordinateSystem ?? previousWcs;
 
     // grblHAL sends either WPos or MPos depending on $10 setting.
     // Derive the missing position from WCO: WPos = MPos - WCO.
@@ -149,7 +153,7 @@ class MachineCoordinatesCubit extends Cubit<MachineCoordinatesState>
 
 /// States for machine coordinates management
 @immutable
-abstract class MachineCoordinatesState extends Equatable {
+sealed class MachineCoordinatesState extends Equatable {
   const MachineCoordinatesState();
 
   /// Machine position, or null until a status report arrives.
@@ -163,11 +167,11 @@ abstract class MachineCoordinatesState extends Equatable {
   List<Object?> get props => [];
 }
 
-class MachineCoordinatesInitial extends MachineCoordinatesState {
+final class MachineCoordinatesInitial extends MachineCoordinatesState {
   const MachineCoordinatesInitial();
 }
 
-class MachineCoordinatesUpdated extends MachineCoordinatesState {
+final class MachineCoordinatesUpdated extends MachineCoordinatesState {
   final Point? workPosition;
   @override
   final Point? machinePosition;

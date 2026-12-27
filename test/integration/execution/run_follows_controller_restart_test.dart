@@ -36,12 +36,12 @@ void main() {
       ) {
         run.connect();
         if (backend == ControllerBackend.grblHal) {
-          run.request(const ProgramExecutionStartRequested());
+          run.request(const ProgramRunStartRequested());
         } else {
           run.reportLoadedProgram();
         }
         run.report(_executing);
-        expect(run.state, isA<ProgramExecutionRunning>());
+        expect(run.state, isA<ProgramRunning>());
         body(run);
       });
     });
@@ -50,7 +50,7 @@ void main() {
   testRun('a restart mid-feed ends the run as stopped', (run) {
     run.reportWelcomeBanner();
 
-    expect(run.ended, isA<ProgramExecutionStopped>());
+    expect(run.ended, isA<ProgramRunStopped>());
   });
 
   testRun('a run ended by a restart stays ended when the machine idles', (run) {
@@ -58,7 +58,7 @@ void main() {
       ..reportWelcomeBanner()
       ..report(const ActivityIdle());
 
-    expect(run.ended, isA<ProgramExecutionStopped>());
+    expect(run.ended, isA<ProgramRunStopped>());
   });
 
   testRun('a run ended by a restart feeds nothing more', (run) {
@@ -79,7 +79,7 @@ void main() {
       }
       expect(
         run.state,
-        isA<ProgramExecutionRunning>().having(
+        isA<ProgramRunning>().having(
           (s) => s.streamingComplete,
           'streamingComplete',
           isTrue,
@@ -92,7 +92,7 @@ void main() {
         ..reportWelcomeBanner()
         ..report(const ActivityIdle());
 
-      expect(run.ended, isA<ProgramExecutionStopped>());
+      expect(run.ended, isA<ProgramRunStopped>());
     },
   );
 
@@ -107,7 +107,7 @@ void main() {
       }
       expect(
         run.state,
-        isA<ProgramExecutionRunning>().having(
+        isA<ProgramRunning>().having(
           (s) => s.streamingComplete,
           'streamingComplete',
           isTrue,
@@ -126,7 +126,7 @@ void main() {
           ..deliverWelcomeBanner()
           ..report(const ActivityIdle());
 
-        expect(run.ended, isA<ProgramExecutionStopped>());
+        expect(run.ended, isA<ProgramRunStopped>());
       },
     );
 
@@ -139,10 +139,10 @@ void main() {
         run
           ..restartController()
           ..report(const ActivityIdle());
-        expect(run.ended, isA<ProgramExecutionStopped>());
+        expect(run.ended, isA<ProgramRunStopped>());
 
         run.deliverWelcomeBanner();
-        expect(run.ended, isA<ProgramExecutionStopped>());
+        expect(run.ended, isA<ProgramRunStopped>());
       },
     );
 
@@ -154,7 +154,7 @@ void main() {
 
         run.comeToRest();
 
-        expect(run.ended, isA<ProgramExecutionCompleted>());
+        expect(run.ended, isA<ProgramRunCompleted>());
       },
     );
   });
@@ -167,7 +167,7 @@ void main() {
       ..restartController()
       ..report(const ActivityIdle());
 
-    expect(run.ended, isA<ProgramExecutionStopped>());
+    expect(run.ended, isA<ProgramRunStopped>());
   });
 
   testRun('an idle report mid-feed with no restart leaves the run running', (
@@ -175,7 +175,7 @@ void main() {
   ) {
     run.report(const ActivityIdle());
 
-    expect(run.state, isA<ProgramExecutionRunning>());
+    expect(run.state, isA<ProgramRunning>());
   });
 
   /// A controller reset under motion comes up in alarm. The alarm is a
@@ -189,23 +189,23 @@ void main() {
         ..deliverWelcomeBanner()
         ..report(const ActivityIdle(), safety: alarm);
 
-      expect(run.ended, isA<ProgramExecutionStopped>());
+      expect(run.ended, isA<ProgramRunStopped>());
     });
 
     testRun('when the alarm is handled before the banner', (run) {
       run
         ..restartController()
         ..report(const ActivityIdle(), safety: alarm);
-      expect(run.ended, isA<ProgramExecutionStopped>());
+      expect(run.ended, isA<ProgramRunStopped>());
 
       run.deliverWelcomeBanner();
-      expect(run.ended, isA<ProgramExecutionStopped>());
+      expect(run.ended, isA<ProgramRunStopped>());
     });
 
     testRun('and an alarm with no restart fails the run', (run) {
       run.report(const ActivityIdle(), safety: alarm);
 
-      expect(run.ended, isA<ProgramExecutionError>());
+      expect(run.ended, isA<ProgramRunError>());
     });
   });
 
@@ -219,7 +219,7 @@ void main() {
       run
         ..connect()
         ..restartController()
-        ..request(const ProgramExecutionStartRequested());
+        ..request(const ProgramRunStartRequested());
       final fed = run.fedLines.length;
       expect(fed, greaterThan(0));
 
@@ -227,7 +227,7 @@ void main() {
         ..deliverWelcomeBanner()
         ..report(_executing);
 
-      expect(run.state, isA<ProgramExecutionRunning>());
+      expect(run.state, isA<ProgramRunning>());
       run.acknowledge();
       expect(run.fedLines, hasLength(fed + 1));
     });
@@ -248,12 +248,12 @@ void main() {
   });
 
   testRun('a restart during a pause ends the run as stopped', (run) {
-    run.request(const ProgramExecutionPauseRequested());
-    expect(run.state, isA<ProgramExecutionPaused>());
+    run.request(const ProgramRunPauseRequested());
+    expect(run.state, isA<ProgramRunPaused>());
 
     run.reportWelcomeBanner();
 
-    expect(run.ended, isA<ProgramExecutionStopped>());
+    expect(run.ended, isA<ProgramRunStopped>());
   });
 
   testRun(
@@ -262,7 +262,7 @@ void main() {
     (run) {
       run.reportWelcomeBanner();
 
-      expect(run.state, isA<ProgramExecutionRunning>());
+      expect(run.state, isA<ProgramRunning>());
     },
   );
 
@@ -274,7 +274,7 @@ void main() {
         ..connect()
         ..reportWelcomeBanner();
 
-      expect(run.state, isA<ProgramExecutionInitial>());
+      expect(run.state, isA<ProgramRunInitial>());
     });
   });
 }

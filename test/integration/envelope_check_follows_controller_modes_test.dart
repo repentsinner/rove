@@ -87,7 +87,7 @@ void main() {
   late GCodeProcessor processor;
   late MockSystemLifecycleCubit lifecycle;
   late MockMachineCoordinatesCubit coordinates;
-  late MockProgramExecutionBloc execution;
+  late MockProgramRunBloc execution;
   late MockMessageDistributor distributor;
   late ControllerFactCache factCache;
   late MachineConfigurationCubit configuration;
@@ -100,10 +100,10 @@ void main() {
   /// The parse of each completed processing, which the scene draws.
   late List<GCodePath> drawn;
 
-  late StreamController<ProgramExecutionState> executionStates;
-  late ProgramExecutionState executionState;
+  late StreamController<ProgramRunState> executionStates;
+  late ProgramRunState executionState;
 
-  Future<void> setExecution(ProgramExecutionState state) async {
+  Future<void> setExecution(ProgramRunState state) async {
     executionState = state;
     executionStates.add(state);
     await pumpEventQueue();
@@ -112,10 +112,20 @@ void main() {
   /// Whether the parser faults on a parse that starts in G91.
   late bool faultsInIncremental;
 
+  /// Holds each parse that starts in G91 until it completes, or null while
+  /// every parse ends at once.
+  Completer<void>? incrementalParse;
+
+  /// What the start gate reads.
+  late PreRunValidationGate gate;
+
   setUp(() {
     faultsInIncremental = false;
+    incrementalParse = null;
+    gate = PreRunValidationGate();
     processor = GCodeProcessor(
-      parse: (content, distance, units) {
+      parse: (content, distance, units) async {
+        if (distance == .incremental) await incrementalParse?.future;
         if (faultsInIncremental && distance == .incremental) {
           throw StateError('parser fault');
         }
@@ -133,7 +143,7 @@ void main() {
     });
     lifecycle = MockSystemLifecycleCubit();
     coordinates = MockMachineCoordinatesCubit();
-    execution = MockProgramExecutionBloc();
+    execution = MockProgramRunBloc();
     distributor = MockMessageDistributor();
     tasks = UserTasksRepositoryImpl();
     codes = StreamController.broadcast(sync: true);
@@ -152,7 +162,7 @@ void main() {
     );
 
     executionStates = StreamController.broadcast(sync: true);
-    executionState = const ProgramExecutionInitial();
+    executionState = const ProgramRunInitial();
     when(() => execution.stream).thenAnswer((_) => executionStates.stream);
     when(() => execution.state).thenAnswer((_) => executionState);
 
@@ -199,10 +209,11 @@ void main() {
       systemLifecycleCubit: lifecycle,
       machineConfigCubit: configuration,
       machineCoordinatesCubit: coordinates,
-      programExecutionBloc: execution,
+      programRunBloc: execution,
       envelopeChecker: EnvelopeViolationChecker(),
       userTasksRepository: tasks,
       factCache: factCache,
+      preRunValidationGate: gate,
     );
   });
 
@@ -322,7 +333,7 @@ void main() {
     const words = [-20.0, -20.0];
 
     Future<void> startRun() => setExecution(
-      ProgramExecutionStarting(
+      ProgramRunStarting(
         programFile: processor.currentFile!,
         startTime: DateTime(2026),
       ),
@@ -358,11 +369,81 @@ void main() {
       staleFacts.add(const FactsStaleUpdate(parserState: true));
       await pumpEventQueue();
 
-      await setExecution(const ProgramExecutionIdle());
+      await setExecution(const ProgramRunIdle());
 
       expectResolvedIn(words, .absolute, .millimeters);
       final verdict = cubit.state as PreRunValidationCompleted;
       expect(verdict.startDistanceMode, DistanceMode.absolute);
+    });
+  });
+
+  group('while the program is parsed in the controller modes', () {
+    const words = [-20.0, -20.0];
+
+    Future<void> endParse() async {
+      incrementalParse!.complete();
+      await pumpEventQueue();
+    }
+
+    test('no start is offered for a verdict in the modes before', () async {
+      await load(_text(words));
+      await reportCodes(['G90', 'G21']);
+      expect(gate.validatedProgram, same(processor.currentFile));
+
+      incrementalParse = Completer();
+      await reportCodes(['G91', 'G21']);
+
+      expect(gate.validatedProgram, isNull);
+      expect(cubit.state, isA<PreRunValidationRunning>());
+
+      await endParse();
+
+      expect(gate.validatedProgram, same(processor.currentFile));
+      expectResolvedIn(words, .incremental, .millimeters);
+    });
+
+    test('no start is offered for a program with no verdict yet', () async {
+      incrementalParse = Completer();
+      await reportCodes(['G91', 'G21']);
+      await load(_text(words));
+
+      expect(gate.validatedProgram, isNull);
+
+      await endParse();
+
+      expect(gate.validatedProgram, same(processor.currentFile));
+      expectResolvedIn(words, .incremental, .millimeters);
+    });
+
+    test('modes that return are checked again', () async {
+      await load(_text(words));
+      await reportCodes(['G90', 'G21']);
+      incrementalParse = Completer();
+      await reportCodes(['G91', 'G21']);
+
+      await reportCodes(['G90', 'G21']);
+
+      expect(gate.validatedProgram, same(processor.currentFile));
+      expectResolvedIn(words, .absolute, .millimeters);
+
+      final parses = drawn.length;
+      await endParse();
+
+      expect(drawn, hasLength(parses));
+      expectResolvedIn(words, .absolute, .millimeters);
+    });
+
+    test('a lost envelope leaves the program unchecked, not stuck', () async {
+      incrementalParse = Completer();
+      await reportCodes(['G91', 'G21']);
+      await load(_text(words));
+
+      configuration.emit(const MachineConfigurationInitial());
+      await pumpEventQueue();
+      await endParse();
+
+      expect(cubit.state, isA<PreRunValidationIdle>());
+      expect(cubit.state.program, same(processor.currentFile));
     });
   });
 

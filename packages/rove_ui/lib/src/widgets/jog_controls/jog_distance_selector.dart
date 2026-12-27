@@ -61,7 +61,7 @@ class JogDistanceSelector extends StatelessWidget {
       builder: (context, state) {
         final config = switch (state) {
           MachineConfigurationUpdated(:final configuration) => configuration,
-          _ => null,
+          MachineConfigurationInitial() => null,
         };
         final axisMax = _xyAxisMax(config);
 
@@ -89,10 +89,12 @@ class JogDistanceSelector extends StatelessWidget {
   }
 
   double? _xyMaxOf(MachineConfigurationState state) {
-    if (state case MachineConfigurationUpdated(:final configuration)) {
-      return _xyAxisMax(configuration);
-    }
-    return null;
+    return switch (state) {
+      MachineConfigurationUpdated(:final configuration) => _xyAxisMax(
+        configuration,
+      ),
+      MachineConfigurationInitial() => null,
+    };
   }
 
   /// One ladder rung. Disabled — with a cap-explaining tooltip — when

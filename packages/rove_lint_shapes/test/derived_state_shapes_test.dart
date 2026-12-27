@@ -113,7 +113,7 @@ class Reporter {
         const source = '''
 class Panel {
   void go() {
-    _executionBloc.add(ProgramExecutionReset());
+    _executionBloc.add(ProgramRunReset());
     context.read<FileManagementBloc>().add(const FileManagementClearSelection());
   }
 }
@@ -205,7 +205,7 @@ final a = BlocBuilder<A, S>(
 
       test('counts a reset, clear or acknowledge event class', () {
         const source = '''
-class ProgramExecutionReset extends ProgramExecutionEvent {}
+class ProgramRunReset extends ProgramRunEvent {}
 class PerformanceMonitoringClearRequested extends PerformanceMonitoringEvent {}
 class AlarmAcknowledged implements MachineEvent {}
 ''';

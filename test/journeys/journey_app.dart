@@ -7,8 +7,8 @@ import 'package:get_it/get_it.dart';
 import 'package:rove/di/injection.dart';
 import 'package:rove_application/rove_application.dart';
 import 'package:rove_domain/rove_domain.dart';
-import 'package:rove_presentation/rove_presentation.dart';
 import 'package:rove_infrastructure/src/services/websocket_transport_service.dart';
+import 'package:rove_presentation/rove_presentation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../utils/recording_transport.dart';
@@ -52,20 +52,20 @@ class JourneyApp {
   /// Where the listing shows each program the operator put, by name.
   final Map<String, String> _listedAt = {};
 
-  StreamSubscription<ProgramExecutionState>? _runEnds;
+  StreamSubscription<ProgramRunState>? _runEnds;
 
   /// Every run end the app reached since it was composed, oldest first.
   /// The bloc settles a run's end state to Idle, or to Initial when the
   /// link closed, in the handler that emits it, so [execution] never holds
   /// it long enough for a step to read.
-  final List<ProgramExecutionState> runEnds = [];
+  final List<ProgramRunState> runEnds = [];
 
   /// How the newest run ended, or null while the newest run has not ended.
-  ProgramExecutionState? get runEnd => _runStarted ? null : runEnds.lastOrNull;
+  ProgramRunState? get runEnd => _runStarted ? null : runEnds.lastOrNull;
   bool _runStarted = false;
 
-  void _recordRunEnd(ProgramExecutionState state) {
-    if (state is ProgramExecutionStarting) _runStarted = true;
+  void _recordRunEnd(ProgramRunState state) {
+    if (state is ProgramRunStarting) _runStarted = true;
     if (runPhaseOf(state) case RunPhase.ended || RunPhase.interrupted) {
       runEnds.add(state);
       _runStarted = false;
@@ -172,9 +172,9 @@ class JourneyApp {
 
   SystemLifecycleCubit get lifecycle => getIt<SystemLifecycleCubit>();
   ConnectionBloc get connection => getIt<ConnectionBloc>();
-  ProgramExecutionBloc get execution => getIt<ProgramExecutionBloc>();
+  ProgramRunBloc get execution => getIt<ProgramRunBloc>();
   FileManagementBloc get files => getIt<FileManagementBloc>();
-  RunJobPanelCubit get runJob => getIt<RunJobPanelCubit>();
+  RunJobViewCubit get runJob => getIt<RunJobViewCubit>();
   SceneManager get scene => getIt<SceneManager>();
 
   /// The tasks the Tasks panel shows.
@@ -313,15 +313,18 @@ class JourneyApp {
     'the Run Job panel to offer Start',
   );
 
-  /// The operator starts the selected program, and the step waits until
-  /// the controller runs it. A machine a restart left unhomed where a
-  /// machine would not be ([JourneyTarget.homingLostToRestart]) is homed
-  /// again first, where it stood.
+  /// The operator starts the selected program once the panel offers Start,
+  /// and the step waits until the controller runs it. A program shows as
+  /// selected while it is still being parsed, and Start is refused until
+  /// then. A machine a restart left unhomed where a machine would not be
+  /// ([JourneyTarget.homingLostToRestart]) is homed again first, where it
+  /// stood.
   Future<void> startProgram() async {
     if (target.homingLostToRestart) await _homeWhereItStood();
-    execution.add(const ProgramExecutionStartRequested());
+    await awaitStartOffered();
+    execution.add(const ProgramRunStartRequested());
     await waitFor(
-      (app) => app.execution.state is ProgramExecutionRunning,
+      (app) => app.execution.state is ProgramRunning,
       'the run to start',
     );
   }
@@ -374,8 +377,7 @@ class JourneyApp {
   Future<void> awaitLine(int line, {Duration timeout = _defaultTimeout}) =>
       waitFor(
         (app) => switch (app.execution.state) {
-          ProgramExecutionRunning(:final currentLineIndex?) =>
-            currentLineIndex >= line,
+          ProgramRunning(:final currentLineIndex?) => currentLineIndex >= line,
           _ => false,
         },
         'the run to reach line ${line + 1}',
@@ -385,10 +387,10 @@ class JourneyApp {
   /// The operator pauses the run, and the step waits until the run is
   /// paused and the app shows the machine holding.
   Future<void> pauseProgram() async {
-    execution.add(const ProgramExecutionPauseRequested());
+    execution.add(const ProgramRunPauseRequested());
     await waitFor(
       (app) =>
-          app.execution.state is ProgramExecutionPaused &&
+          app.execution.state is ProgramRunPaused &&
           app.lifecycle.state.lifecycle.activityState is ActivityHolding,
       'the run to pause and the machine to hold',
     );
@@ -400,7 +402,7 @@ class JourneyApp {
 
   /// The operator stops the run, and the step waits until it has ended.
   Future<void> stopProgram() async {
-    execution.add(const ProgramExecutionStopRequested());
+    execution.add(const ProgramRunStopRequested());
     await waitFor(
       (app) => !_inProgress.contains(runPhaseOf(app.execution.state)),
       'the run to stop',
@@ -408,11 +410,11 @@ class JourneyApp {
   }
 
   /// Every run state the app passes through from now until [until] holds.
-  Future<List<ProgramExecutionState>> recordRun({
+  Future<List<ProgramRunState>> recordRun({
     required bool Function(JourneyApp app) until,
     Duration timeout = const Duration(seconds: 60),
   }) async {
-    final states = <ProgramExecutionState>[];
+    final states = <ProgramRunState>[];
     final sub = execution.stream.listen(states.add);
     try {
       await waitFor(until, 'the run to end', timeout: timeout);
