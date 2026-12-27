@@ -20,6 +20,7 @@
   <files>
     <file>lib/src/blocs/guidance/guidance_rung.dart</file>
     <file>lib/src/blocs/jogging/jogging_state.dart</file>
+    <file>lib/src/blocs/program_execution/run_state_transition.dart</file>
   </files>
   <commands>
     <!--
@@ -27,7 +28,7 @@
       counts as detected once it times out, and the gate fails naming it,
       so a test that can hang under a mutant should fail fast.
     -->
-    <command group="test" expected-return="0" timeout="60">dart test --reporter silent test/blocs/guidance/ test/blocs/jogging/jogging_state_test.dart</command>
+    <command group="test" expected-return="0" timeout="60">dart test --reporter silent test/blocs/guidance/ test/blocs/jogging/jogging_state_test.dart test/blocs/program_execution/run_state_transition_test.dart</command>
   </commands>
   <exclude>
     <!-- Comments and directives carry no behavior. -->

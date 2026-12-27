@@ -348,7 +348,7 @@ final class ProgramExecutionAborting extends ProgramExecutionState {
 /// What a state that holds a run keeps of it, so the run can go on from
 /// where it was held: [ProgramExecutionPaused] and
 /// [ProgramExecutionToolChange].
-abstract interface class _HeldRun {
+abstract interface class HeldRun {
   GCodeFile get programFile;
   int get totalCommands;
   int get commandsSent;
@@ -364,7 +364,7 @@ abstract interface class _HeldRun {
 
 /// Program is paused (feed hold)
 final class ProgramExecutionPaused extends ProgramExecutionState
-    implements _HeldRun {
+    implements HeldRun {
   @override
   final GCodeFile programFile;
   @override
@@ -435,7 +435,7 @@ final class ProgramExecutionPaused extends ProgramExecutionState
 /// and the primary action is "confirm tool change." Forces every UI consumer
 /// to handle tool change explicitly.
 final class ProgramExecutionToolChange extends ProgramExecutionState
-    implements _HeldRun {
+    implements HeldRun {
   @override
   final GCodeFile programFile;
   @override
