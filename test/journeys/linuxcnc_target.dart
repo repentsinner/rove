@@ -457,17 +457,7 @@ class LinuxCncTarget implements JourneyTarget, JourneyOperator, JourneyOracle {
   @override
   Future<void> startToolChange() async {
     await enableToolChangePause();
-    final path = await LinuxCncSimFixture.upload(
-      _toolChangeProgram,
-      _toolChange,
-    );
-    await session.sendCommand('program_open', args: {'path': path});
-    await session.pollStatUntil(
-      (stat) => stat.file == path,
-      'open the program',
-      timeout: _bringUpTimeout,
-    );
-    await session.sendCommand('auto', args: {'mode': 'run'});
+    await runProgram(_toolChangeProgram, _toolChange);
     await session.pollStatUntil(
       (_) => _toolChangePending,
       'hold for a tool',
@@ -576,14 +566,10 @@ class LinuxCncTarget implements JourneyTarget, JourneyOperator, JourneyOracle {
     await _awaitActivity(ControllerActivity.jogging, 'start jogging');
   }
 
-  /// LinuxCNC pauses a program, not a move typed at the controller, so the
-  /// operator runs the move as a program and pauses that.
-  @override
-  Future<void> holdMove() async {
-    final path = await LinuxCncSimFixture.upload(
-      _heldProgram,
-      '${await _slowMove()}\nM2\n',
-    );
+  /// The operator puts the program [content] on the controller as [name],
+  /// opens it there and runs it.
+  Future<void> runProgram(String name, String content) async {
+    final path = await LinuxCncSimFixture.upload(name, content);
     await session.sendCommand('program_open', args: {'path': path});
     await session.pollStatUntil(
       (stat) => stat.file == path,
@@ -591,6 +577,13 @@ class LinuxCncTarget implements JourneyTarget, JourneyOperator, JourneyOracle {
       timeout: _bringUpTimeout,
     );
     await session.sendCommand('auto', args: {'mode': 'run'});
+  }
+
+  /// LinuxCNC pauses a program, not a move typed at the controller, so the
+  /// operator runs the move as a program and pauses that.
+  @override
+  Future<void> holdMove() async {
+    await runProgram(_heldProgram, '${await _slowMove()}\nM2\n');
     await _awaitActivity(ControllerActivity.moving, 'run the program');
     await session.sendCommand('auto', args: {'mode': 'pause'});
     await _awaitActivity(ControllerActivity.held, 'pause the program');

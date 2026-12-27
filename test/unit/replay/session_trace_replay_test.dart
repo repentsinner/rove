@@ -318,6 +318,8 @@ _ReplayOutcome _replayControllerPaced(SessionTrace trace) {
   final outcome = _ReplayOutcome();
   var phase = RunPhase.notRunning;
   int? frontier;
+  var lineReported = false;
+  var lineDropped = false;
 
   for (final event in trace.events) {
     switch (event) {
@@ -345,6 +347,13 @@ _ReplayOutcome _replayControllerPaced(SessionTrace trace) {
               frontier;
         }
 
+        if (phase == RunPhase.running) {
+          for (final update in updates.whereType<LineNumberUpdate>()) {
+            lineReported |= update.lineNumber != null;
+            lineDropped = lineReported && update.lineNumber == null;
+          }
+        }
+
         for (final status in updates.whereType<StatusUpdate>()) {
           final idle = status.activityState is ActivityIdle;
           // The status projection promotes an awaited start to Running
@@ -361,6 +370,7 @@ _ReplayOutcome _replayControllerPaced(SessionTrace trace) {
                   frontier,
                   programLines,
                 ),
+            executingLineDropped: lineDropped,
           );
           phase = _afterVerdict(phase, switch (verdict) {
             ControllerActivityReaction.none => null,

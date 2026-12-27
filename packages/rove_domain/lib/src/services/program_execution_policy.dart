@@ -310,6 +310,11 @@ abstract final class ProgramExecutionPolicy {
   /// returns to idle exactly as a clean finish does, so idle alone proves
   /// nothing.
   ///
+  /// The interpreter reads ahead of the motion, so it may have read a
+  /// program to its end when an operator aborts it at the controller. The
+  /// abort drops the line the motion was on ([executingLineDropped]), and
+  /// the end of a program does not.
+  ///
   /// A start waits for the controller to be seen executing, so an idle
   /// report under it means "not started yet". The controller reports the
   /// state of its own interpreter after a restart, so a restart is no
@@ -319,14 +324,18 @@ abstract final class ProgramExecutionPolicy {
     required bool machineIdle,
     required bool toolChanging,
     required bool readFrontierReachedEnd,
+    required bool executingLineDropped,
   }) {
     switch (phase) {
       case RunPhase.running:
         if (toolChanging) return ControllerActivityReaction.enterToolChange;
         if (!machineIdle) return ControllerActivityReaction.none;
-        return readFrontierReachedEnd
-            ? ControllerActivityReaction.complete
-            : ControllerActivityReaction.failAtIdle;
+        if (!readFrontierReachedEnd) {
+          return ControllerActivityReaction.failAtIdle;
+        }
+        return executingLineDropped
+            ? ControllerActivityReaction.stopAfterExternalReset
+            : ControllerActivityReaction.complete;
       case RunPhase.aborting:
         return machineIdle
             ? ControllerActivityReaction.finalizeAbort

@@ -9,6 +9,7 @@ import 'package:rove_domain/rove_domain.dart' show ActiveCodes;
 import 'package:rove_presentation/rove_presentation.dart';
 
 import '../journeys/journey_app.dart';
+import '../journeys/journey_journal.dart';
 import '../journeys/linuxcnc_target.dart';
 import 'linuxcnc_sim_fixture.dart';
 
@@ -30,6 +31,11 @@ const double _routeZ = -10;
 
 /// How close, in millimetres, the machine is to where a route ends.
 const double _atRouteEnd = 1e-3;
+
+/// Two short moves and no program end, and what LinuxCNC says of it.
+const String _truncatedName = 'sim_truncated.nc';
+const String _truncated = 'G21 G91\nG1 X-2 F200\nG1 X-2\n';
+const String _noProgramEnd = 'File ended';
 
 /// How long a run goes before the operator acts on it at the controller.
 const Duration _intoTheRun = Duration(seconds: 1);
@@ -134,6 +140,51 @@ void main() {
       'the app to hold the controller\'s $_inches, '
       'not ${_modalState(app)}',
     );
+  });
+
+  /// @spec §spec:linuxcnc-program-execution — LinuxCNC reads a short file
+  /// to its end at once, finds no program end there, and drops the last
+  /// move. The run did not cut the program, so it does not end as complete.
+  /// @spec §spec:bridge-daemon — the operator's session reads the same
+  /// error, and does not take it from the app.
+  test('a file with no program end ends the run as failed', () async {
+    final target = LinuxCncTarget();
+    final app = await JourneyApp.start(target);
+    await app.connect();
+
+    // The app's own check of the file finds the fault and refuses to
+    // start it, so the operator runs it at the controller.
+    await target.runProgram(_truncatedName, _truncated);
+    await target.session.pollStatUntil(
+      (_) => app.runOutcome != null,
+      'end the run',
+    );
+
+    expect(app.runOutcome, startsWith('Failed $_truncatedName'));
+    expect([
+      for (final task in app.shownTasks) task.description,
+    ], contains(contains(_noProgramEnd)));
+    expect([
+      for (final error in target.session.errors) error.description,
+    ], contains(contains(_noProgramEnd)));
+  });
+
+  /// @spec §spec:linuxcnc-program-execution — the interpreter has read a
+  /// short program to its end well before the machine has cut it, so an
+  /// abort at the controller is not the end of the program.
+  test('an abort at the controller stops a run read to its end', () async {
+    final target = LinuxCncTarget();
+    final app = await JourneyApp.start(target);
+    await app.connect();
+    await app.selectProgram(SimPrograms.longMove);
+    await app.awaitStartOffered();
+    await app.startProgram();
+    await Future<void>.delayed(_intoTheRun);
+
+    await target.session.sendCommand('abort');
+
+    await app.waitFor((app) => app.runOutcome != null, 'the run outcome');
+    expect(app.runOutcome, startsWith('Stopped ${SimPrograms.longMove}'));
   });
 
   /// @spec §spec:program-execution — the machine turning off ends the run

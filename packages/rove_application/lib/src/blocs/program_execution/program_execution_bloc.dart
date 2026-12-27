@@ -1412,7 +1412,7 @@ class ProgramExecutionBloc
           _enterToolChange(emit, current);
         }
       case RunAborting():
-        if (!_inProgress(state)) return;
+        // A run begun at the controller can fault before it is first shown.
         _catchUpToRunning(emit, at: at);
         final current = state;
         if (current is ProgramExecutionRunning) {
@@ -1463,7 +1463,9 @@ class ProgramExecutionBloc
   /// running run is shown from the running state.
   void _catchUpToRunning(Emitter<ProgramExecutionState> emit, {DateTime? at}) {
     switch (state) {
-      case ProgramExecutionStarting() ||
+      case ProgramExecutionInitial() ||
+          ProgramExecutionIdle() ||
+          ProgramExecutionStarting() ||
           ProgramExecutionPaused() ||
           ProgramExecutionToolChange():
         _showRunUnderWay(emit, running: true, at: at);

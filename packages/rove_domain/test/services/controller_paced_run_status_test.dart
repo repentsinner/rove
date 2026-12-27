@@ -51,6 +51,7 @@ void main() {
   late FakeConnectionStateProvider link;
   late StreamController<LoadedProgramUpdate> loadedProgram;
   late StreamController<int?> readLine;
+  late StreamController<LineNumberUpdate> executingLine;
   late StreamController<ErrorUpdate> errors;
   late GCodeFile? selected;
   late List<_HeldWait> timers;
@@ -72,6 +73,10 @@ void main() {
   void drainsError([String description = 'no tool']) => errors.add(
     ErrorUpdate(errorCode: 0, name: 'error', description: description),
   );
+
+  /// The controller reports the line its motion is on, or none.
+  void executes(int? line) =>
+      executingLine.add(LineNumberUpdate(lineNumber: line));
 
   /// The line the run in progress has read up to, as the abort a drained
   /// error begins reports it.
@@ -112,6 +117,7 @@ void main() {
     link = FakeConnectionStateProvider.opened();
     loadedProgram = StreamController.broadcast(sync: true);
     readLine = StreamController.broadcast(sync: true);
+    executingLine = StreamController.broadcast(sync: true);
     errors = StreamController.broadcast(sync: true);
     selected = null;
     timers = [];
@@ -122,6 +128,7 @@ void main() {
       readLinkGeneration: () => link.openLinkGeneration,
       loadedProgram: loadedProgram.stream,
       interpreterReadLine: readLine.stream,
+      executingLine: executingLine.stream,
       controllerErrors: errors.stream,
       readSelectedProgram: () => selected,
       schedule: (delay, callback) {
@@ -137,6 +144,7 @@ void main() {
     runner.dispose();
     await loadedProgram.close();
     await readLine.close();
+    await executingLine.close();
     await errors.close();
     await link.close();
   });
@@ -659,6 +667,180 @@ void main() {
       reports(path: foreignPath, activity: idle);
 
       expect(runner.status, const RunAborted(faultLineIndex: 1));
+    });
+
+    /// @spec §spec:simulator-journeys — LinuxCNC reads a short file to its
+    /// end, and reports that it has no program end, before a status shows
+    /// the interpreter executing.
+    group('an error drained before the start is confirmed', () {
+      test('aborts the run once the interpreter is seen executing', () async {
+        await runner.start(file);
+        drainsError('no program end');
+        readLine.add(lastLine);
+
+        reports(activity: executing);
+        expect(
+          runner.status,
+          const RunAborting(
+            faultLineIndex: lastLine - 1,
+            controllerMessage: 'no program end',
+          ),
+        );
+
+        reports(activity: idle);
+        expect(
+          runner.status,
+          const RunAborted(
+            faultLineIndex: lastLine - 1,
+            controllerMessage: 'no program end',
+          ),
+        );
+      });
+
+      test('keeps the first of several', () async {
+        await runner.start(file);
+        drainsError('first');
+        drainsError('second');
+
+        reports(activity: executing);
+
+        expect(runner.status, const RunAborting(controllerMessage: 'first'));
+      });
+
+      test('is why a start that never begins is refused', () async {
+        await runner.start(file);
+        drainsError('no program end');
+
+        timers.single.fire();
+
+        expect(runner.status, const RunStartRefused('no program end'));
+      });
+
+      test('aborts a run taken up in the next snapshot', () {
+        reports(activity: idle);
+        drainsError('no program end');
+
+        reports(activity: executing);
+
+        expect(
+          runner.status,
+          const RunAborting(controllerMessage: 'no program end'),
+        );
+      });
+
+      test('is no fault of a run that begins later', () {
+        drainsError();
+        reports(activity: idle);
+
+        reports(activity: executing);
+
+        expect(runner.status, const RunRunning());
+      });
+
+      test('is no fault of a run on the next link', () {
+        drainsError();
+        reconnect();
+
+        reports(activity: executing);
+
+        expect(runner.status, const RunRunning());
+      });
+
+      test('is not held against a later start', () async {
+        await runner.start(file);
+        drainsError('no program end');
+        timers.single.fire();
+        runner.runEnded();
+
+        await running();
+
+        expect(runner.status, const RunRunning());
+      });
+
+      test('does not abort a run the controller holds at once', () async {
+        await runner.start(file);
+        drainsError();
+
+        reports(activity: holding);
+
+        expect(runner.status, const RunPaused());
+      });
+    });
+
+    /// @spec §spec:simulator-journeys — LinuxCNC keeps the line of the last
+    /// move at the end of a program, and drops it on an abort.
+    group('idle after the last line was read', () {
+      test('stops the run when the controller dropped its line', () async {
+        await running();
+        executes(2);
+        readLine.add(lastLine);
+        executes(null);
+
+        reports(activity: idle);
+
+        expect(runner.status, const RunStopped());
+      });
+
+      test('completes the run when its line stands', () async {
+        await running();
+        executes(2);
+        readLine.add(lastLine);
+
+        reports(activity: idle);
+
+        expect(runner.status, const RunCompleted());
+      });
+
+      test('completes a run that moved nothing', () async {
+        await running();
+        executes(null);
+        readLine.add(lastLine);
+
+        reports(activity: idle);
+
+        expect(runner.status, const RunCompleted());
+      });
+
+      test('completes a run that moved nothing after one that moved, whose '
+          'line the controller drops as the run begins', () async {
+        await runner.start(file);
+        executes(2);
+        executes(null);
+        reports(activity: executing);
+        executes(null);
+        readLine.add(lastLine);
+
+        reports(activity: idle);
+
+        expect(runner.status, const RunCompleted());
+      });
+
+      test('judges a run by its own line, not the last run\'s', () async {
+        await running();
+        executes(2);
+        readLine.add(lastLine);
+        reports(activity: idle);
+        runner.runEnded();
+
+        await running();
+        executes(null);
+        readLine.add(lastLine);
+        reports(activity: idle);
+
+        expect(runner.status, const RunCompleted());
+      });
+
+      test('completes a run whose line came back', () async {
+        await running();
+        executes(2);
+        executes(null);
+        executes(3);
+        readLine.add(lastLine);
+
+        reports(activity: idle);
+
+        expect(runner.status, const RunCompleted());
+      });
     });
 
     test('a drained error with no run running aborts nothing', () async {

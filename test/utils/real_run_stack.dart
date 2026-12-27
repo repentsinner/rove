@@ -139,6 +139,7 @@ class RealRunStack {
             readLinkGeneration: () => connection.openLinkGeneration,
             loadedProgram: distributor.loadedProgramUpdates,
             interpreterReadLine: distributor.interpreterReadLineUpdates,
+            executingLine: distributor.lineNumberUpdates,
             controllerErrors: distributor.errorUpdates,
             readSelectedProgram: () => files.selectedFile,
             schedule: (delay, callback) => Timer(delay, callback).cancel,

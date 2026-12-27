@@ -94,6 +94,18 @@ class ControllerPacedProgramRunner implements ProgramRunner {
   /// run keeps the furthest it saw for the end-of-file test.
   int? _readFrontierLineIndex;
 
+  /// Whether the controller reports a line its motion is on in this run,
+  /// null until it has reported one.
+  ///
+  /// LinuxCNC keeps the line of the last move once a program has ended,
+  /// and drops it when it aborts one. A run that moved nothing has no line
+  /// to drop.
+  bool? _executingLineStands;
+
+  /// The first error drained with no run under way, held for the run it
+  /// may belong to ([_onControllerError]).
+  final LinkHeld<String> _faultBeforeRun;
+
   /// The plan last derived for an open program, with what it was derived
   /// from (§spec:memoized-derivations): the path, the link, and the
   /// identity of the program held for the path, null when none is.
@@ -104,9 +116,10 @@ class ControllerPacedProgramRunner implements ProgramRunner {
   /// while the link is closed
   /// ([OpenLinkGeneration.openLinkGeneration]).
   ///
-  /// [loadedProgram], [interpreterReadLine] and [controllerErrors] are the
-  /// controller's reports of its open program, the line its interpreter
-  /// has read, and the errors it drains. [readSelectedProgram] returns the
+  /// [loadedProgram], [interpreterReadLine], [executingLine] and
+  /// [controllerErrors] are the controller's reports of its open program,
+  /// the line its interpreter has read, the line its motion is on, and the
+  /// errors it drains. [readSelectedProgram] returns the
   /// program the app holds selected, which stands for the open program
   /// when it was fetched from the same controller path.
   ///
@@ -119,6 +132,7 @@ class ControllerPacedProgramRunner implements ProgramRunner {
     required int? Function() readLinkGeneration,
     required Stream<LoadedProgramUpdate> loadedProgram,
     required Stream<int?> interpreterReadLine,
+    required Stream<LineNumberUpdate> executingLine,
     required Stream<ErrorUpdate> controllerErrors,
     required GCodeFile? Function() readSelectedProgram,
     required ScheduleOnce schedule,
@@ -131,11 +145,13 @@ class ControllerPacedProgramRunner implements ProgramRunner {
        _loadedProgramPath = LinkHeld.keyedBy(readLinkGeneration),
        _reportedReadLineIndex = LinkHeld.keyedBy(readLinkGeneration),
        _openedProgram = LinkHeld.keyedBy(readLinkGeneration),
+       _faultBeforeRun = LinkHeld.keyedBy(readLinkGeneration),
        _stopInFlight = LinkHeld.keyedBy(readLinkGeneration) {
     _halts = MachineHaltWatch(schedule: schedule, onHalt: _onHalt);
     _subscriptions = [
       loadedProgram.listen(_onLoadedProgram),
       interpreterReadLine.listen(_onInterpreterReadLine),
+      executingLine.listen(_onExecutingLine),
       controllerErrors.listen(_onControllerError),
     ];
   }
@@ -376,6 +392,7 @@ class ControllerPacedProgramRunner implements ProgramRunner {
             _readFrontierLineIndex,
             lastLineIndex,
           ),
+      executingLineDropped: _executingLineStands == false,
     );
     switch (reaction) {
       case ControllerActivityReaction.none:
@@ -497,6 +514,7 @@ class ControllerPacedProgramRunner implements ProgramRunner {
         _takePlan(plan);
         _readFrontierLineIndex = _reportedReadLineIndex.open;
         _setStatus(projected);
+        if (_faultBeforeRun.open case final fault?) _fault(fault);
     }
   }
 
@@ -535,6 +553,9 @@ class ControllerPacedProgramRunner implements ProgramRunner {
     // The snapshot that reports the program shows the activity with it, so
     // a program and its run that appear together are projected at once.
     _project(update.activity);
+    // No run began in the snapshot after the error's, so the error was not
+    // of one. A start still waiting may yet be the run.
+    if (_status is! RunStarting) _faultBeforeRun.forget();
   }
 
   /// The controller reported the line its interpreter has read (1-based),
@@ -555,15 +576,56 @@ class ControllerPacedProgramRunner implements ProgramRunner {
         _readFrontierLineIndex;
   }
 
+  /// The controller reported the line its motion is on, which it does with
+  /// every snapshot.
+  ///
+  /// Only a run under way takes it: until the controller runs a program,
+  /// the line is the last program's.
+  void _onExecutingLine(LineNumberUpdate update) {
+    if (!_underWay) return;
+    if (update.lineNumber != null) {
+      _executingLineStands = true;
+    } else if (_executingLineStands != null) {
+      _executingLineStands = false;
+    }
+  }
+
   /// The controller drained an operator or interpreter error. Under a
-  /// running program that is the interpreter faulting: it stops reading
-  /// while the motion it committed drains to rest.
+  /// running program that is the interpreter faulting.
+  ///
+  /// The error can arrive before the status that shows its program
+  /// executing: the interpreter reads a short file to its end at once, and
+  /// the controller publishes its status once a cycle. An error with no
+  /// run under way is held until the next snapshot, or until the start
+  /// that waits on the controller is confirmed or refused.
   void _onControllerError(ErrorUpdate error) {
+    switch (_status) {
+      case RunRunning():
+        _fault(error.description);
+      case RunPaused() || RunToolChange() || RunAborting():
+        return;
+      case RunStarting() ||
+          RunNotRunning() ||
+          RunCompleted() ||
+          RunStopped() ||
+          RunAborted() ||
+          RunFailed() ||
+          RunInterrupted() ||
+          RunStartRefused():
+        if (_faultBeforeRun.open == null) {
+          _faultBeforeRun.hold(error.description);
+        }
+    }
+  }
+
+  /// Aborts a running program on the interpreter's fault: it stops reading
+  /// while the motion it committed drains to rest.
+  void _fault(String message) {
     if (_status is! RunRunning) return;
     _setStatus(
       RunAborting(
         faultLineIndex: _readFrontierLineIndex,
-        controllerMessage: error.description,
+        controllerMessage: message,
       ),
     );
   }
@@ -571,7 +633,7 @@ class ControllerPacedProgramRunner implements ProgramRunner {
   void _onStartConfirmWindowClosed() {
     _closeStartConfirmWindow = null;
     if (_status is! RunStarting) return;
-    _end(const RunStartRefused(_startNotBegun));
+    _end(RunStartRefused(_faultBeforeRun.open ?? _startNotBegun));
   }
 
   void _cancelStartConfirm() {
@@ -597,6 +659,8 @@ class ControllerPacedProgramRunner implements ProgramRunner {
     if (status == _status) return;
     if (!status.inProgress) {
       _plan = null;
+      _executingLineStands = null;
+      _faultBeforeRun.forget();
       // A machine off still waiting was this run's to wait out.
       _halts.endWait();
     }
