@@ -158,14 +158,14 @@ class JoggingBloc extends Bloc<JoggingEvent, JoggingState> {
   /// reports one.
   Point? get _machinePosition => switch (_machineCoordinatesCubit.state) {
     MachineCoordinatesUpdated(:final machinePosition) => machinePosition,
-    _ => null,
+    MachineCoordinatesInitial() => null,
   };
 
   /// The machine definition, or null before the controller reports its
   /// configuration.
   MachineDefinition? get _definition => switch (_configurationCubit.state) {
     MachineConfigurationUpdated(:final definition) => definition,
-    _ => null,
+    MachineConfigurationInitial() => null,
   };
 
   /// Whether a jog may start (§spec:jogging): the machine reports `canJog`,
@@ -192,11 +192,11 @@ class JoggingBloc extends Bloc<JoggingEvent, JoggingState> {
   /// Get the work envelope from machine configuration, or null if unavailable.
   WorkEnvelope? get _workEnvelope {
     final configState = _configurationCubit.state;
-    if (configState case MachineConfigurationUpdated(:final configuration)) {
-      return WorkEnvelope.fromConfiguration(configuration);
-    }
-
-    return null;
+    return switch (configState) {
+      MachineConfigurationUpdated(:final configuration) =>
+        WorkEnvelope.fromConfiguration(configuration),
+      MachineConfigurationInitial() => null,
+    };
   }
 
   Future<void> _onDiscreteRequested(
@@ -407,7 +407,7 @@ class JoggingBloc extends Bloc<JoggingEvent, JoggingState> {
   /// reports none.
   Point? get _workPosition => switch (_machineCoordinatesCubit.state) {
     MachineCoordinatesUpdated(:final workPosition) => workPosition,
-    _ => null,
+    MachineCoordinatesInitial() => null,
   };
 
   /// Publishes a jog the work envelope refused, with [summary] as the

@@ -171,14 +171,15 @@ class DefaultJogControls extends StatelessWidget {
       switch (state) {
         MachineConfigurationUpdated(:final configuration) =>
           configuration.homingEnable,
-        _ => null,
+        MachineConfigurationInitial() => null,
       };
 
   static bool _hasEnvelopeOf(MachineConfigurationState state) {
-    if (state case MachineConfigurationUpdated(:final configuration)) {
-      return configuration.hasWorkEnvelope;
-    }
-    return false;
+    return switch (state) {
+      MachineConfigurationUpdated(:final configuration) =>
+        configuration.hasWorkEnvelope,
+      MachineConfigurationInitial() => false,
+    };
   }
 }
 
@@ -240,8 +241,10 @@ class _LimitRecoveryBanner extends StatelessWidget {
     );
   }
 
-  static bool? _limitOf(MachineSafetyState state) =>
-      state is MachineSafetyUpdated ? state.limitTriggered : null;
+  static bool? _limitOf(MachineSafetyState state) => switch (state) {
+    final MachineSafetyUpdated updated => updated.limitTriggered,
+    MachineSafetyInitial() => null,
+  };
 }
 
 /// Single-select [SegmentedButton] for [JogMode]. The Continuous

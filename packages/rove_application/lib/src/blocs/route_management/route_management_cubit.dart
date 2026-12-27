@@ -153,13 +153,13 @@ class RouteManagementCubit extends Cubit<RouteManagementState> {
         machinePosition.y,
         machinePosition.z,
       ),
-      _ => null,
+      MachineCoordinatesUpdated() || MachineCoordinatesInitial() => null,
     },
     controllerDestinations: _fixtureTableCubit.state.homePositions,
     profile: _profileRepository.activeProfile,
     configuration: switch (_machineConfigurationCubit.state) {
       MachineConfigurationUpdated(:final configuration) => configuration,
-      _ => null,
+      MachineConfigurationInitial() => null,
     },
     routeBuilder: _routeBuilder,
   );
@@ -367,13 +367,14 @@ class RouteManagementCubit extends Cubit<RouteManagementState> {
   /// scene would redraw its routes per setting. Mirrors the axis-rate
   /// gating pattern in SceneManager.
   void _onMachineConfigurationChanged(MachineConfigurationState configState) {
-    if (configState case MachineConfigurationUpdated(:final configuration)) {
-      if (configuration.xMaxTravel == null ||
-          configuration.yMaxTravel == null ||
-          configuration.zMaxTravel == null) {
-        return;
-      }
-    }
+    final travelsIncomplete = switch (configState) {
+      MachineConfigurationUpdated(:final configuration) =>
+        configuration.xMaxTravel == null ||
+            configuration.yMaxTravel == null ||
+            configuration.zMaxTravel == null,
+      MachineConfigurationInitial() => false,
+    };
+    if (travelsIncomplete) return;
     _followInputs();
   }
 
@@ -528,13 +529,12 @@ class RouteManagementCubit extends Cubit<RouteManagementState> {
     }
 
     // Derive traversalZ from work envelope top surface
-    double traversalZ = 0.0;
-    if (configState case MachineConfigurationUpdated(:final configuration)) {
-      final envelope = WorkEnvelope.fromConfiguration(configuration);
-      if (envelope != null) {
-        traversalZ = envelope.bounds.maxBounds.z;
-      }
-    }
+    final envelope = switch (configState) {
+      MachineConfigurationUpdated(:final configuration) =>
+        WorkEnvelope.fromConfiguration(configuration),
+      MachineConfigurationInitial() => null,
+    };
+    final traversalZ = envelope?.bounds.maxBounds.z ?? 0.0;
 
     // Derive clearanceFloor from profile offset
     final offset = (profile != null && profile.clearanceHeightOffset > 0)

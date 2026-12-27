@@ -154,15 +154,13 @@ Widget _buildSpindleCoolant(BuildContext context) {
       );
       return BlocBuilder<MachineSafetyCubit, MachineSafetyState>(
         builder: (context, safetyState) {
-          final spindleRunning = safetyState is MachineSafetyUpdated
-              ? safetyState.spindleRunning ?? false
-              : false;
-          final floodActive = safetyState is MachineSafetyUpdated
-              ? safetyState.floodActive ?? false
-              : false;
-          final mistActive = safetyState is MachineSafetyUpdated
-              ? safetyState.mistActive ?? false
-              : false;
+          final projection = switch (safetyState) {
+            MachineSafetyUpdated(:final projection) => projection,
+            MachineSafetyInitial() => const SafetyProjectionUpdate(),
+          };
+          final spindleRunning = projection.spindleRunning ?? false;
+          final floodActive = projection.floodActive ?? false;
+          final mistActive = projection.mistActive ?? false;
           final comm = context.read<CommunicationService>();
           return SizedBox(
             width: double.infinity,
@@ -633,8 +631,10 @@ Widget _buildWorkCoordinates(BuildContext context) {
 }
 
 /// The WCS the controller reports active, null until it has.
-WorkCoordinateSystem? _wcsOf(MachineCoordinatesState state) =>
-    state is MachineCoordinatesUpdated ? state.workCoordinateSystem : null;
+WorkCoordinateSystem? _wcsOf(MachineCoordinatesState state) => switch (state) {
+  final MachineCoordinatesUpdated updated => updated.workCoordinateSystem,
+  MachineCoordinatesInitial() => null,
+};
 
 /// WCS selector — chip row for G54–G59, highlighting the active system.
 Widget _buildWcsSelector(BuildContext context, bool isConnected) {

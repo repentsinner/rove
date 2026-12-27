@@ -701,6 +701,12 @@ class _RuntimeOverridesPane extends StatelessWidget {
   }
 }
 
+/// The overrides the controller reports, null until it has.
+OverrideStatus? _overridesOf(MachinePerformanceState state) => switch (state) {
+  MachinePerformanceUpdated(:final overrides) => overrides,
+  MachinePerformanceInitial() => null,
+};
+
 Widget _buildRuntimeOverrides(
   BuildContext context, {
   required _OverridesOffered offered,
@@ -708,19 +714,10 @@ Widget _buildRuntimeOverrides(
   return BlocBuilder<MachinePerformanceCubit, MachinePerformanceState>(
     buildWhen: (previous, current) {
       // Rebuild only when override values change
-      final prevOverrides = previous is MachinePerformanceUpdated
-          ? previous.overrides
-          : null;
-      final currOverrides = current is MachinePerformanceUpdated
-          ? current.overrides
-          : null;
-
-      return prevOverrides != currOverrides;
+      return _overridesOf(previous) != _overridesOf(current);
     },
     builder: (context, perfState) {
-      final overrides = perfState is MachinePerformanceUpdated
-          ? perfState.overrides
-          : null;
+      final overrides = _overridesOf(perfState);
 
       return Column(
         children: [
