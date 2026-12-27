@@ -128,6 +128,22 @@ void main() {
     });
   });
 
+  test('an arc from a G53 position to a work one is checked at its end', () {
+    // The arc starts at machine Y-150, which read as a work coordinate lies
+    // past the Y min. Its end is machine X-110 Y-90, inside the travel.
+    final origin = Point.xyz(-100, -100, -10);
+    const start = 'G53 G0 X-20 Y-150 Z-10\n';
+    expect(
+      violatingLines('${start}G2 X-10 Y10 Z0 I0 J10 F500\n', envelope, origin),
+      isEmpty,
+    );
+    // An end at machine X10 is past the max.
+    expect(
+      violatingLines('${start}G2 X110 Y10 Z0 I0 J10 F500\n', envelope, origin),
+      [2],
+    );
+  });
+
   test('an axis a probe left unknown is not checked, and others are', () {
     const program = 'G38.2 Z-10 F100\nG91 G0 Z-500\nG0 X500\n';
     expect(violatingLines(program, envelope, Point.xyz(-100, -100, -10)), [3]);
