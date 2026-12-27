@@ -444,7 +444,7 @@ void main() {
         systemLifecycleCubit: stack.lifecycle,
         communication: communication,
       );
-      processor = GCodeProcessor();
+      processor = GCodeProcessor(parse: GCodeProcessor.parseHere);
       validation = PreRunValidationCubit(
         gCodeProcessingService: processor,
         systemLifecycleCubit: stack.lifecycle,

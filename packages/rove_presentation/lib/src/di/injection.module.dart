@@ -72,6 +72,7 @@ class RovePresentationPackageModule extends _i526.MicroPackageModule {
         gh<_i727.SystemLifecycleCubit>(),
         gh<_i727.MachineConfigurationCubit>(),
         gh<_i727.SceneManager>(),
+        gh<_i2.GCodeProcessingService>(),
       ),
     );
     gh.lazySingleton<_i637.MachineStatePanelCubit>(

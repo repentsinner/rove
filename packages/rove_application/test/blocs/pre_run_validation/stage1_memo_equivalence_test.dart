@@ -314,7 +314,7 @@ void main() {
   /// Each step sets every owner's state, then delivers the notifications
   /// of the owners whose input changed.
   void check(int seed) => fakeAsync((async) {
-    final processor = GCodeProcessor();
+    final processor = GCodeProcessor(parse: GCodeProcessor.parseHere);
     final lifecycle = _MockSystemLifecycleCubit();
     final configuration = _MockMachineConfigurationCubit();
     final coordinates = _MockMachineCoordinatesCubit();

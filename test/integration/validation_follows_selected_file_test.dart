@@ -118,6 +118,9 @@ void main() {
   /// Replaces the parser of the processor, for a test of a parser that
   /// throws. Null parses with the real parser.
   GCodePath Function(String content)? parseOverride;
+
+  /// Holds each parse until it completes, or null while each ends at once.
+  Completer<void>? parseHold;
   late GCodeProcessor processor;
   late FileManagementUseCase fileUseCase;
   late UserTasksRepositoryImpl tasks;
@@ -136,13 +139,16 @@ void main() {
   setUp(() {
     files = _HeldFileRepository();
     parseOverride = null;
+    parseHold = null;
     processor = GCodeProcessor(
-      parse: (content, distance, units) =>
-          parseOverride?.call(content) ??
-          GCodeParser(
-            startDistanceMode: distance,
-            startUnits: units,
-          ).parseString(content),
+      parse: (content, distance, units) async {
+        await parseHold?.future;
+        return parseOverride?.call(content) ??
+            GCodeParser(
+              startDistanceMode: distance,
+              startUnits: units,
+            ).parseString(content);
+      },
     );
     fileUseCase = FileManagementUseCase(
       fileRepository: files,
@@ -472,6 +478,25 @@ void main() {
     await pumpEventQueue();
 
     expect(files.selectedFile, b);
+    expect(processor.currentFile, b);
+    expect(validation.state.program, b);
+    expect(await start(), b);
+  });
+
+  test('a selection made while an older one is still being parsed '
+      'supersedes it', () async {
+    final hold = Completer<void>();
+    parseHold = hold;
+    final older = fileUseCase.selectFile(SelectFileRequest(file: a));
+    await pumpEventQueue();
+    parseHold = null;
+
+    await fileUseCase.selectFile(SelectFileRequest(file: b));
+    hold.complete();
+    final result = await older;
+    await pumpEventQueue();
+
+    expect(result.value, isA<SelectFileSuperseded>());
     expect(processor.currentFile, b);
     expect(validation.state.program, b);
     expect(await start(), b);

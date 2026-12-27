@@ -9,6 +9,9 @@ import '../entities/gcode_file.dart';
 /// this interface rather than the concrete application-layer processor.
 abstract class GCodeProcessingService {
   GCodeFile? get currentFile;
+
+  /// The parse of the current program in its current start modes, or null
+  /// while that parse is in flight, after it failed, and with no program.
   GCodePath? get currentParsedData;
 
   /// Returns the key of the parse started last for the current program, or
@@ -21,16 +24,22 @@ abstract class GCodeProcessingService {
   bool get hasValidFile;
   Stream<GCodeProcessingEvent> get events;
 
+  /// Makes [file] the current program and parses it. The future completes
+  /// when the parse ends, and throws when the program could not be read. A
+  /// newer program, a clear or other start modes supersede the parse, and
+  /// then it reports nothing and the future completes.
   Future<void> processFile(GCodeFile file);
   void clearCurrentFile();
 
   /// Parses the current program again, starting in [startDistanceMode] and
-  /// [startUnits], and reports the new parse as a completed processing.
+  /// [startUnits], and reports the new parse as a completed processing when
+  /// it ends. [currentParseKey] names the new parse from the call on.
   ///
   /// A program is parsed on load in the power-on modes. One that assumes
   /// the controller's modes is parsed again in them, so the scene and the
   /// envelope check read one parse (§spec:work-envelope-protection). Does
-  /// nothing when the current parse already starts in these modes.
+  /// nothing when the current parse, or the one in flight, already starts in
+  /// these modes, or when the program could not be read.
   void reparse({
     required DistanceMode startDistanceMode,
     required UnitMode startUnits,

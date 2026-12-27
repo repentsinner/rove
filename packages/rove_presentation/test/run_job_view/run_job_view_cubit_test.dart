@@ -237,6 +237,7 @@ void main() {
     ProgramRunBloc? executionBloc,
     SceneManager? scene,
     Stream<void> Function()? progressTicks,
+    Stream<void>? programParses,
   }) => RunJobViewCubit(
     fileManagementBloc: fileBloc,
     programRunBloc: executionBloc ?? execBloc,
@@ -244,6 +245,7 @@ void main() {
     machineConfigurationCubit: config,
     sceneManager: scene,
     progressTicks: progressTicks,
+    programParses: programParses,
   );
 
   group('RunJobViewCubit', () {
@@ -820,6 +822,31 @@ void main() {
       expect(cubit.state.programRunState, isA<ProgramRunning>());
       expect(cubit.state.estimatedTotalTime, greaterThan(Duration.zero));
     });
+
+    test(
+      'the estimate follows a parse that ends after the selection',
+      () async {
+        final program = _motionFile();
+        final parses = StreamController<void>.broadcast();
+        addTearDown(parses.close);
+        final cubit = createCubit(programParses: parses.stream);
+        addTearDown(cubit.close);
+        fileBloc.emitState(FileManagementState(selectedFile: program));
+        await Future<void>.delayed(Duration.zero);
+        expect(cubit.state.estimatedTotalTime, isNull);
+
+        when(() => execBloc.timeProfileFor(program)).thenReturn(
+          const ExecutionTimeProfile(
+            cumulativeTimeAtLine: [Duration(seconds: 4)],
+            totalTime: Duration(seconds: 4),
+          ),
+        );
+        parses.add(null);
+        await Future<void>.delayed(Duration.zero);
+
+        expect(cubit.state.estimatedTotalTime, const Duration(seconds: 4));
+      },
+    );
 
     test('a run shows the estimate of the program it runs, with another '
         'program selected', () async {

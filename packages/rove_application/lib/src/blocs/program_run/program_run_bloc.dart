@@ -131,9 +131,9 @@ class ProgramRunBloc extends Bloc<ProgramRunEvent, ProgramRunState> {
   StartProgramResult? _started;
 
   /// The run time profile (§spec:execution-time-estimation), held with the
-  /// program and machine definition it was built from. [timeProfileFor]
-  /// reads it.
-  final RunTimeProfileMemo _timeProfile = RunTimeProfileMemo();
+  /// program, parse and machine definition it was built from.
+  /// [timeProfileFor] reads it.
+  final RunTimeProfileMemo _timeProfile;
 
   /// The executing line the controller reports, read from
   /// [MachinePerformanceCubit], which holds it as a fact of the open link
@@ -167,9 +167,11 @@ class ProgramRunBloc extends Bloc<ProgramRunEvent, ProgramRunState> {
     required MachineCoordinatesCubit machineCoordinatesCubit,
     StatusReportWatchdog? watchdog,
     Stream<GCodeFile?>? selectionChanges,
+    GCodeProcessingService? gCodeProcessingService,
     TimerFactory timerFactory = const DefaultTimerFactory(),
     Duration completionTimeout = const Duration(seconds: 30),
-  }) : _completionTimeout = completionTimeout,
+  }) : _timeProfile = RunTimeProfileMemo(gCodeProcessingService),
+       _completionTimeout = completionTimeout,
        _programExecutionUseCase = programExecutionUseCase,
        _userTasksRepository = userTasksRepository,
        _journal = eventJournal,
@@ -217,8 +219,8 @@ class ProgramRunBloc extends Bloc<ProgramRunEvent, ProgramRunState> {
   /// time it recomputes, for the selected program and for the program a
   /// run holds (§spec:memoized-derivations). A run state carries no
   /// profile, because a definition that arrives during the run would not
-  /// reach a copy. Null when [program] is absent, the rapid rate is
-  /// unknown, or the program has no motion.
+  /// reach a copy. Null when [program] is absent or still being parsed, the
+  /// rapid rate is unknown, or the program has no motion.
   // ignore: avoid_public_bloc_methods
   ExecutionTimeProfile? timeProfileFor(GCodeFile? program) => _timeProfile
       .profileFor(program, switch (_machineConfigurationCubit.state) {

@@ -361,6 +361,7 @@ abstract class BlocModule {
     PreRunValidationGate preRunValidationGate,
     JogActivity jogActivity,
     MachineCoordinatesCubit machineCoordinatesCubit,
+    GCodeProcessingService gCodeProcessingService,
   ) {
     final bloc = ProgramRunBloc(
       programExecutionUseCase: programExecutionUseCase,
@@ -375,6 +376,7 @@ abstract class BlocModule {
       machineCoordinatesCubit: machineCoordinatesCubit,
       watchdog: statusReportWatchdog,
       selectionChanges: programExecutionUseCase.selectedProgramChanges,
+      gCodeProcessingService: gCodeProcessingService,
     );
     // No refresh query goes out while a run holds the link.
     systemLifecycleCubit.factRefresh.watchExecution(bloc, jogActivity);

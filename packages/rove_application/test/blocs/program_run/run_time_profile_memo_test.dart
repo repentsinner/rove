@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:collection/collection.dart';
-import 'package:gcode_core/gcode_core.dart' show Axis;
+import 'package:gcode_core/gcode_core.dart' show Axis, GCodeParser;
 import 'package:mocktail/mocktail.dart';
 import 'package:rove_application/rove_application.dart';
 import 'package:rove_application/src/services/execution_time_profile_builder.dart';
+import 'package:rove_application/src/services/gcode_processor.dart';
 import 'package:rove_application/testing.dart';
 import 'package:rove_domain/rove_domain.dart';
 import 'package:test/test.dart';
@@ -53,7 +56,7 @@ final _definitions = [
 ExecutionTimeProfile? _fresh(_Inputs s) => switch (s.program) {
   null => null,
   final program => buildExecutionTimeProfile(
-    content: program.content,
+    commands: GCodeParser().parseString(program.content).motionCommands,
     definition: s.definition,
   ),
 };
@@ -152,8 +155,105 @@ void main() {
     );
   });
 
+  group('with the parse the processor holds', () {
+    // 10 units at 100 units a minute: 6 s in either unit, and a rapid of
+    // 10 inches takes 25.4 times as long as one of 10 mm.
+    const content = 'G0 X10\nG1 X20 F100\nM2\n';
+    final definition = _definitions.first;
+
+    test('a program is not parsed again for its profile', () async {
+      var parses = 0;
+      final processor = GCodeProcessor(
+        parse: (content, distance, units) {
+          parses++;
+          return GCodeProcessor.parseHere(content, distance, units);
+        },
+      );
+      addTearDown(processor.dispose);
+      final program = GCodeFile(filename: 'p.nc', content: content);
+      await processor.processFile(program);
+      final memo = RunTimeProfileMemo(processor);
+
+      final millimeters = memo.profileFor(program, definition);
+      expect(
+        millimeters?.totalTime,
+        buildExecutionTimeProfile(
+          commands: processor.currentParsedData!.motionCommands,
+          definition: definition,
+        )?.totalTime,
+      );
+      expect(parses, 1);
+
+      processor.reparse(startDistanceMode: .absolute, startUnits: .inches);
+      await pumpEventQueue();
+
+      // The estimate follows the units the controller runs the program in.
+      expect(
+        memo.profileFor(program, definition)!.totalTime,
+        greaterThan(millimeters!.totalTime),
+      );
+      expect(parses, 2);
+    });
+
+    test('a program still being parsed has no profile yet', () async {
+      final end = Completer<void>();
+      final processor = GCodeProcessor(
+        parse: (content, distance, units) async {
+          await end.future;
+          return GCodeProcessor.parseHere(content, distance, units);
+        },
+      );
+      addTearDown(processor.dispose);
+      final program = GCodeFile(filename: 'p.nc', content: content);
+      final done = processor.processFile(program);
+      final memo = RunTimeProfileMemo(processor);
+
+      expect(memo.profileFor(program, definition), isNull);
+
+      end.complete();
+      await done;
+
+      expect(memo.profileFor(program, definition), isNotNull);
+    });
+
+    test("another copy of the program reads the same parse, and another "
+        'program does not', () async {
+      final processor = GCodeProcessor(parse: GCodeProcessor.parseHere);
+      addTearDown(processor.dispose);
+      await processor.processFile(
+        GCodeFile(filename: 'p.nc', content: content),
+      );
+      processor.reparse(startDistanceMode: .absolute, startUnits: .inches);
+      await pumpEventQueue();
+      final memo = RunTimeProfileMemo(processor);
+      final inches = buildExecutionTimeProfile(
+        commands: processor.currentParsedData!.motionCommands,
+        definition: definition,
+      )!.totalTime;
+
+      expect(
+        memo
+            .profileFor(
+              GCodeFile(filename: '/ctl/p.nc', content: content),
+              definition,
+            )
+            ?.totalTime,
+        inches,
+      );
+      expect(
+        memo
+            .profileFor(
+              GCodeFile(filename: 'other.nc', content: content),
+              definition,
+            )
+            ?.totalTime,
+        lessThan(inches),
+      );
+    });
+  });
+
   test('the memo returns the held profile while its key matches', () {
-    final memo = RunTimeProfileMemo();
+    final memo = RunTimeProfileMemo(null);
     final program = _programs.first;
     final definition = _definitions.first;
 

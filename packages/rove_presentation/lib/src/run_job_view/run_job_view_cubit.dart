@@ -42,6 +42,7 @@ class RunJobViewCubit extends Cubit<RunJobViewState> {
   StreamSubscription<SystemLifecycleState>? _lifecycleSub;
   StreamSubscription<MachineConfigurationState>? _configSub;
   StreamSubscription<StartRefusal?>? _startRefusalSub;
+  StreamSubscription<void>? _parseSub;
 
   RunJobViewCubit({
     required FileManagementBloc fileManagementBloc,
@@ -49,6 +50,7 @@ class RunJobViewCubit extends Cubit<RunJobViewState> {
     required SystemLifecycleCubit systemLifecycleCubit,
     required MachineConfigurationCubit machineConfigurationCubit,
     SceneManager? sceneManager,
+    Stream<void>? programParses,
     Stream<void> Function()? progressTicks,
   }) : _fileBloc = fileManagementBloc,
        _scene = sceneManager,
@@ -69,6 +71,9 @@ class RunJobViewCubit extends Cubit<RunJobViewState> {
     _execSub = _executionBloc.stream.listen((_) => _recompute());
     _lifecycleSub = _lifecycleCubit.stream.listen((_) => _recompute());
     _configSub = _configCubit.stream.listen((_) => _recompute());
+    // The estimate reads the loaded program's parse, which ends after the
+    // selection or the mode change that called for it.
+    _parseSub = programParses?.listen((_) => _recompute());
   }
 
   void _recompute() {
@@ -131,6 +136,7 @@ class RunJobViewCubit extends Cubit<RunJobViewState> {
     _configSub?.cancel();
     _startRefusalSub?.cancel();
     _tickSub?.cancel();
+    _parseSub?.cancel();
     return super.close();
   }
 }

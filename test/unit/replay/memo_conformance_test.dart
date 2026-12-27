@@ -73,6 +73,24 @@ MachineDefinition? _definition(ScriptedApp app) =>
       _ => null,
     };
 
+/// The run time profile built from scratch over [program], parsed in the
+/// start modes the processor names for it, or in the power-on modes when
+/// the processor holds another program.
+ExecutionTimeProfile? _freshProfile(ScriptedApp app, GCodeFile? program) {
+  if (program == null) return null;
+  final key = app.getIt<GCodeProcessingService>().currentParseKey;
+  final parser = key != null && key.program.isSameProgramAs(program)
+      ? GCodeParser(
+          startDistanceMode: key.startDistanceMode,
+          startUnits: key.startUnits,
+        )
+      : GCodeParser();
+  return buildExecutionTimeProfile(
+    commands: parser.parseString(program.content).motionCommands,
+    definition: _definition(app),
+  );
+}
+
 /// The configuration that describes the controller on the open link, or
 /// null while the link is closed or none has arrived.
 MachineConfiguration? _linkConfiguration(ScriptedApp app) =>
@@ -568,14 +586,7 @@ Map<String, _Reading? Function(ScriptedApp app)> _memos(
     final program = app.files.state.selectedFile;
     return (
       memo: _profileText(app.execution.timeProfileFor(program)),
-      fresh: _profileText(
-        program == null
-            ? null
-            : buildExecutionTimeProfile(
-                content: program.content,
-                definition: _definition(app),
-              ),
-      ),
+      fresh: _profileText(_freshProfile(app, program)),
     );
   },
   // The run state carries no profile. The pane reads the owner's memo for
@@ -588,12 +599,7 @@ Map<String, _Reading? Function(ScriptedApp app)> _memos(
         : app.files.state.selectedFile;
     return (
       memo: app.getIt<RunJobViewCubit>().state.estimatedTotalTime,
-      fresh: program == null
-          ? null
-          : buildExecutionTimeProfile(
-              content: program.content,
-              definition: _definition(app),
-            )?.totalTime,
+      fresh: _freshProfile(app, program)?.totalTime,
     );
   },
   // The file repository owns the selected program (§spec:derived-state).

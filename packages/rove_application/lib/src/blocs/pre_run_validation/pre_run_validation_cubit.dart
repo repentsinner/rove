@@ -120,8 +120,9 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
       // start gate (§spec:program-execution) in the same step as the emit.
       // A verdict for the held Stage 1 result's program read that result's
       // inputs; an override changes the decision, not the inputs. A Stage 2
-      // run that holds the controller is published as holding it, so no
-      // start is offered under it.
+      // run that holds the controller is published as holding it, and a
+      // check that waits for its parse as waiting, so no start is offered
+      // under either.
       final memo = _stage1Memo;
       _preRunValidationGate?.publish(
         nextState,
@@ -130,6 +131,7 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
             : null,
         holdsMachine:
             nextState is PreRunValidationRunning && _validationHoldsMachine,
+        awaitsParse: _awaitedParse != null,
       );
       emit(nextState);
       return;
@@ -157,6 +159,13 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
   /// (§spec:memoized-derivations). Read it through [_stage1], which returns
   /// it only while those inputs are current.
   _Stage1? _stage1Memo;
+
+  /// The parse Stage 1 waits for, and whether Stage 2 may start from the
+  /// check that follows, or null while it waits for none. The processor
+  /// parses off this isolate (§spec:frame-budget), so a check in start
+  /// modes it has not parsed runs once it reports that parse. No verdict
+  /// stands meanwhile.
+  ({StartModes startModes, bool mayStartStage2})? _awaitedParse;
 
   /// The start modes the loaded program was last checked in. They outlive
   /// a recomputed report, so a check made while a run holds the link reads
@@ -340,12 +349,19 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
     final key = _stage1Key();
     if (key == null || _waitsForRest(key)) return;
     final program = _program;
-    if (program == null ||
-        program != _gCodeProcessingService.currentFile ||
-        !_gCodeProcessingService.hasValidFile) {
+    if (program == null || program != _gCodeProcessingService.currentFile) {
       return;
     }
-    _runStage1(mayStartStage2: mayStartStage2);
+    final awaited = _awaitedParse;
+    if (!_gCodeProcessingService.hasValidFile) {
+      // A parse is in flight. The one awaited is worth waiting for until an
+      // input calls for another parse, or for none.
+      if (awaited == null) return;
+      if (key.envelope != null && awaited.startModes == key.startModes) return;
+    }
+    _runStage1(
+      mayStartStage2: mayStartStage2 && (awaited?.mayStartStage2 ?? true),
+    );
   }
 
   /// Asks the controller for its modal state on [occasion], when the
@@ -390,6 +406,10 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
       // checked.
       case GCodeProcessingCompleted(:final key) when key == _stage1Memo?.parse:
         break;
+      // The program is read already, so only its shape is new.
+      case GCodeProcessingCompleted(:final key)
+          when identical(key.program, _program):
+        _reconcileStage1();
       case GCodeProcessingCompleted():
         _resetAndValidate();
       case GCodeProcessingFailed(:final file):
@@ -543,6 +563,8 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
     if (program == null) return;
     if (_stage1 == null) {
       _reconcileStage1(mayStartStage2: false);
+      // The check that follows the awaited parse settles the state.
+      if (_awaitedParse != null) return;
       if (_stage1 == null) {
         _settleOnFileFindings();
         _syncConditionTasks();
@@ -574,12 +596,10 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
   void _runStage1({bool mayStartStage2 = true}) {
     if (isClosed) return;
 
-    final parsedData = _gCodeProcessingService.currentParsedData;
     final requested = _stage1Key();
     // A processor that has moved on to another program holds that
     // program's parse; its events bring the program here.
-    if (parsedData == null ||
-        requested == null ||
+    if (requested == null ||
         requested.program != _gCodeProcessingService.currentFile) {
       return;
     }
@@ -588,6 +608,7 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
     // A Stage 2 run reads the result this one replaces. Cancelling it
     // spares the controller; the key check alone keeps its verdict out.
     _cancelValidation();
+    _awaitedParse = null;
 
     final envelope = requested.envelope;
     if (envelope == null) {
@@ -611,6 +632,19 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
       return;
     }
 
+    // The processor parses a program in the power-on modes. One that
+    // assumes the controller's other modes is parsed again in them, and the
+    // scene draws that parse too, so both read the moves the controller
+    // will make.
+    final startModes = requested.startModes;
+    _heldStartModes = startModes;
+    final path = _parseIn(program, startModes);
+    if (path == null) {
+      _awaitParse(program, startModes, mayStartStage2: mayStartStage2);
+      return;
+    }
+    final parse = _gCodeProcessingService.currentParseKey;
+
     _emitValidated(
       PreRunValidationRunning(program: program, activeStage: .envelope),
     );
@@ -619,22 +653,6 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
     // Use real WCO from the machine so work coordinates convert to machine
     // coordinates correctly. Fall back to zero when WCO is unavailable.
     final wco = requested.wco ?? Point.xyz(0, 0, 0);
-
-    // The processor parses a program in the power-on modes. One that
-    // assumes the controller's other modes is parsed again in them, and the
-    // scene draws that parse too, so both read the moves the controller
-    // will make.
-    final startModes = requested.startModes;
-    _heldStartModes = startModes;
-    _gCodeProcessingService.reparse(
-      startDistanceMode: startModes.distance,
-      startUnits: startModes.units,
-    );
-    // A parse that failed leaves none, and the failed processing it reports
-    // makes the program unreadable.
-    final path = _gCodeProcessingService.currentParsedData;
-    final parse = _gCodeProcessingService.currentParseKey;
-    if (path == null || parse == null) return;
 
     // The parse in the start modes tells whether the shape reads a start
     // position, so the key is read again from it.
@@ -705,6 +723,27 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
       _syncConditionTasks();
       _log.fine('Stage 1 passed, waiting for connected+idle for Stage 2');
     }
+  }
+
+  /// Asks the processor for the parse of [program] in [startModes], and
+  /// holds Stage 1 until it reports one. The result held before is for
+  /// other modes and is dropped, so modes that return before the parse ends
+  /// are checked again. A parse that fails makes the program unreadable.
+  void _awaitParse(
+    GCodeFile program,
+    StartModes startModes, {
+    required bool mayStartStage2,
+  }) {
+    _stage1Memo = null;
+    _awaitedParse = (startModes: startModes, mayStartStage2: mayStartStage2);
+    _emitValidated(
+      PreRunValidationRunning(program: program, activeStage: .envelope),
+    );
+    _log.fine('Stage 1 waits for the parse in its start modes');
+    _gCodeProcessingService.reparse(
+      startDistanceMode: startModes.distance,
+      startUnits: startModes.units,
+    );
   }
 
   /// Whether any Stage 2 controller-level check is wired
@@ -840,6 +879,7 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
   /// cancelled.
   void _forgetProgram() {
     _cancelValidation();
+    _awaitedParse = null;
     _heldStartModes = null;
     _program = null;
     _refusedCharacters = const [];

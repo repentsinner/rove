@@ -1170,7 +1170,7 @@ the inputs its key covers.
 
 | Owner | Derivation | Inputs |
 |---|---|---|
-| `ProgramRunBloc` | Run time profile (§spec:execution-time-estimation) | Program, machine definition |
+| `ProgramRunBloc` | Run time profile (§spec:execution-time-estimation) | Program, its program shape, machine definition |
 | `ProgramExecutionUseCase` | Controller-paced run projection (§spec:execution-pacing) | Open program path, program held for it, link generation |
 | `GCodeProcessor` | Program shape (§spec:pre-run-validation) | Program, start modes |
 | `PreRunValidationCubit` | Stage 1 report and its envelope classification (§spec:pre-run-validation) | Program shape, start position, work coordinate offset, work envelope |
@@ -2682,7 +2682,11 @@ The system meets the budget under five rules:
   §spec:ui-rendering-performance).
 - **The UI isolate does only frame work.** Work that scales with
   program size shall run off the UI isolate, so loading or re-deriving
-  a large program costs no frames (§spec:off-isolate-geometry).
+  a large program costs no frames (§spec:off-isolate-geometry). The
+  parse of the loaded program, and its parse again in other start modes,
+  shall run on a background isolate that hands its result over without a
+  copy. A newer program, a clear or other start modes supersede a parse in
+  flight, and a superseded parse shall report nothing.
 - **Steady state allocates nothing that outlives a frame.** Per-frame
   and per-report paths shall reuse their native and GPU resources and
   release what they create. An asynchronous update that spans frames
@@ -5926,7 +5930,9 @@ geometry: each segment's distance divided by its effective feed rate —
 programmed feed for cuts (G1/G2/G3), the machine's rapid rate (slowest
 linear axis) for rapids (G0). One estimate serves both backends; Rove holds
 the program bytes either way (grbl reads the local folder, LinuxCNC fetched
-them to render). Before start the whole job is ahead, so the pane shows the
+them to render). The geometry is the parse the scene draws, in the
+controller's start modes, so the estimate reads the program's feeds and
+distances in the units it will run in. Before start the whole job is ahead, so the pane shows the
 remaining time equal to the total.
 
 Remaining time scales the total by remaining progress, not by summing
@@ -10001,6 +10007,9 @@ read that fails. Reading a program shall clear the previous verdict and
 its override at once. A program that cannot be read shall leave no
 verdict, and a task that offers no dismiss action shall say it could not
 be read.
+
+While the selected program is parsed in the controller's start modes, no
+verdict shall stand, and the start gate shall refuse the program.
 
 While Stage 2 runs, the verdict a start reads shall be Stage 1's for the
 selected program. A Stage 2 result refines that verdict, and a start shall

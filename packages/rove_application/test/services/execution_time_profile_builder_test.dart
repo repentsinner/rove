@@ -3,6 +3,9 @@ import 'package:rove_application/src/services/execution_time_profile_builder.dar
 import 'package:rove_domain/rove_domain.dart';
 import 'package:test/test.dart';
 
+List<GCodeParserCommand> _moves(String content) =>
+    GCodeParser().parseString(content).motionCommands;
+
 void main() {
   // Two 100mm linear moves at 1000 mm/min = 0.1 min each = 12s total.
   const program = 'G1 X100 F1000\nG1 X0 F1000\nM2\n';
@@ -13,7 +16,7 @@ void main() {
   group('buildExecutionTimeProfile', () {
     test('builds a profile from programmed feeds when rapid rate is known', () {
       final profile = buildExecutionTimeProfile(
-        content: program,
+        commands: _moves(program),
         definition: definitionWithRates({
           Axis.x: 5000,
           Axis.y: 5000,
@@ -29,7 +32,7 @@ void main() {
       // A leading rapid (G0) is paced by the bottleneck axis (Z = 600 mm/min).
       // 60mm rapid at 600 mm/min = 6s, plus the two 12s feed moves = 18s.
       final profile = buildExecutionTimeProfile(
-        content: 'G0 X60\nG1 X160 F1000\nG1 X60 F1000\nM2\n',
+        commands: _moves('G0 X60\nG1 X160 F1000\nG1 X60 F1000\nM2\n'),
         definition: definitionWithRates({
           Axis.x: 5000,
           Axis.y: 5000,
@@ -42,7 +45,7 @@ void main() {
 
     test('returns null when the definition is absent', () {
       expect(
-        buildExecutionTimeProfile(content: program, definition: null),
+        buildExecutionTimeProfile(commands: _moves(program), definition: null),
         isNull,
       );
     });
@@ -50,7 +53,7 @@ void main() {
     test('returns null when no linear axis has a positive rate', () {
       expect(
         buildExecutionTimeProfile(
-          content: program,
+          commands: _moves(program),
           definition: definitionWithRates({Axis.x: 0, Axis.a: 3600}),
         ),
         isNull,
@@ -60,7 +63,7 @@ void main() {
     test('returns null for a program with no motion', () {
       expect(
         buildExecutionTimeProfile(
-          content: 'M3 S1000\nM5\n',
+          commands: _moves('M3 S1000\nM5\n'),
           definition: definitionWithRates({Axis.x: 5000}),
         ),
         isNull,

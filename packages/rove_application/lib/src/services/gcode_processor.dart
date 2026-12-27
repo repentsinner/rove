@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:isolate';
 
 import 'package:gcode_core/gcode_core.dart';
 import 'package:logging/logging.dart';
+import 'package:meta/meta.dart';
 import 'package:rove_domain/rove_domain.dart';
 
 // Re-export domain event types for existing consumers
@@ -22,7 +24,7 @@ final _log = Logger('GCodeProcessor');
 /// Reads a program's text into its toolpath, starting in
 /// [startDistanceMode] and [startUnits].
 typedef GCodeParse =
-    GCodePath Function(
+    FutureOr<GCodePath> Function(
       String content,
       DistanceMode startDistanceMode,
       UnitMode startUnits,
@@ -33,13 +35,24 @@ typedef _Failure = ({Object error, StackTrace stackTrace});
 
 class GCodeProcessor implements GCodeProcessingService {
   /// [parse] reads a program's text into its toolpath, starting in the
-  /// given distance mode and units. It defaults to [GCodeParser]; a test
-  /// hands in a parser that fails.
-  GCodeProcessor({GCodeParse? parse}) : _parse = parse ?? _parseWithParser;
+  /// given distance mode and units. It defaults to [GCodeParser] on another
+  /// isolate; a test hands in one whose end it decides, or [parseHere].
+  GCodeProcessor({GCodeParse? parse}) : _parse = parse ?? _parseOnWorker;
 
   final GCodeParse _parse;
 
-  static GCodePath _parseWithParser(
+  /// Parses on a background isolate, because a parse grows with the program
+  /// and would hold every frame until it ends (§spec:frame-budget). The
+  /// text goes over and the toolpath comes back without a copy.
+  static Future<GCodePath> _parseOnWorker(
+    String content,
+    DistanceMode startDistanceMode,
+    UnitMode startUnits,
+  ) => Isolate.run(() => parseHere(content, startDistanceMode, startUnits));
+
+  /// Parses on the calling isolate, for a test that runs on fake time.
+  @visibleForTesting
+  static GCodePath parseHere(
     String content,
     DistanceMode startDistanceMode,
     UnitMode startUnits,
@@ -54,9 +67,13 @@ class GCodeProcessor implements GCodeProcessingService {
   // Current processing state
   GCodeFile? _currentFile;
   GCodePath? _currentParsedData;
-  bool _isProcessing = false;
 
-  /// The modes [_currentParsedData] starts in.
+  /// The key of the parse in flight, or null with none. The instance
+  /// identifies the parse: one that ends to find another here was
+  /// superseded, and its result is dropped (§spec:memoized-derivations).
+  GCodeParseKey? _inFlight;
+
+  /// The modes the parse in flight or [_currentParsedData] starts in.
   DistanceMode _startDistanceMode = _powerOn.distanceMode;
   UnitMode _startUnits = _powerOn.units;
 
@@ -79,41 +96,33 @@ class GCodeProcessor implements GCodeProcessingService {
     ),
   };
   @override
-  bool get isProcessing => _isProcessing;
+  bool get isProcessing => _inFlight != null;
   @override
   Stream<GCodeProcessingEvent> get events => _eventController.stream;
 
-  /// Process a selected G-code file
+  /// Processes [file] as the current program. It supersedes a parse in
+  /// flight, whose own call then completes with nothing reported.
   @override
   Future<void> processFile(GCodeFile file) async {
-    if (_isProcessing) {
-      _log.warning('G-code processor is already processing a file');
-
-      return;
-    }
-
-    _isProcessing = true;
     _currentFile = file;
     _startDistanceMode = _powerOn.distanceMode;
     _startUnits = _powerOn.units;
+    _inFlight = null;
+    _currentParsedData = null;
 
     _eventController.add(GCodeProcessingEvent.started(file));
     _log.info('Starting G-code processing for: ${file.filename}');
 
     final _Failure? failure;
-    try {
-      if (file.content.isEmpty) {
-        final error = GCodeProcessingException(
-          'No content available for: ${file.filename}',
-        );
-        _log.severe('G-code processing failed', error);
-        failure = _fail(file, error, StackTrace.current);
-      } else {
-        _log.info('Parsing G-code content: ${file.filename}');
-        failure = _parseAndReport(file);
-      }
-    } finally {
-      _isProcessing = false;
+    if (file.content.isEmpty) {
+      final error = GCodeProcessingException(
+        'No content available for: ${file.filename}',
+      );
+      _log.severe('G-code processing failed', error);
+      failure = _fail(file, error, StackTrace.current);
+    } else {
+      _log.info('Parsing G-code content: ${file.filename}');
+      failure = await _parseAndReport(file);
     }
 
     switch (failure) {
@@ -132,7 +141,8 @@ class GCodeProcessor implements GCodeProcessingService {
     required UnitMode startUnits,
   }) {
     final file = _currentFile;
-    if (_isProcessing || file == null || _currentParsedData == null) return;
+    // A program that could not be read has no parse and none in flight.
+    if (file == null || (_currentParsedData == null && !isProcessing)) return;
     if (startDistanceMode == _startDistanceMode && startUnits == _startUnits) {
       return;
     }
@@ -143,23 +153,30 @@ class GCodeProcessor implements GCodeProcessingService {
       'G-code parsed again in the controller modes: '
       '${startDistanceMode.name} ${startUnits.name}',
     );
-    _parseAndReport(file);
+    unawaited(_parseAndReport(file));
   }
 
   /// Parses [file] in the current start modes and reports the parse as a
   /// completed processing, or the failure as a failed one. Both the start
-  /// and the result carry the parse's key, so a consumer can tell a result
-  /// a newer parse superseded (§spec:memoized-derivations).
-  _Failure? _parseAndReport(GCodeFile file) {
+  /// and the result carry the parse's key. A parse superseded before it
+  /// ends reports nothing (§spec:memoized-derivations).
+  Future<_Failure?> _parseAndReport(GCodeFile file) async {
     final key = GCodeParseKey(
       program: file,
       startDistanceMode: _startDistanceMode,
       startUnits: _startUnits,
     );
+    _inFlight = key;
+    _currentParsedData = null;
+    bool superseded() => !identical(_inFlight, key);
     _eventController.add(GCodeProcessingEvent.parsing(key));
     try {
-      final parsedData = _parse(file.content, _startDistanceMode, _startUnits);
-      _currentParsedData = parsedData;
+      final parsedData = await _parse(
+        file.content,
+        key.startDistanceMode,
+        key.startUnits,
+      );
+      if (superseded()) return null;
 
       _log.info('G-code parsing completed:');
       _log.info('- Total operations: ${parsedData.totalOperations}');
@@ -173,15 +190,19 @@ class GCodeProcessor implements GCodeProcessingService {
         );
       }
 
+      _inFlight = null;
+      _currentParsedData = parsedData;
       _eventController.add(
         GCodeProcessingEvent.completed(parsedData, key: key),
       );
       _log.info('G-code processing completed successfully');
       return null;
     } on Exception catch (error, stackTrace) {
+      if (superseded()) return null;
       _log.severe('G-code processing failed', error);
       return _fail(file, error, stackTrace);
     } on Object catch (error, stackTrace) {
+      if (superseded()) return null;
       // A parser fault leaves a program that cannot be read. Reporting it
       // as a failed read keeps validation and the start gate on the file.
       _log.severe('G-code parser fault', error, stackTrace);
@@ -190,22 +211,19 @@ class GCodeProcessor implements GCodeProcessingService {
   }
 
   _Failure _fail(GCodeFile file, Object error, StackTrace stackTrace) {
+    _inFlight = null;
     _currentParsedData = null;
     _eventController.add(GCodeProcessingEvent.failed(file, '$error'));
     return (error: error, stackTrace: stackTrace);
   }
 
-  /// Clear the current file and parsed data
+  /// Clears the current program and its parse, and supersedes a parse in
+  /// flight.
   @override
   void clearCurrentFile() {
-    if (_isProcessing) {
-      _log.warning('Cannot clear file while processing');
-
-      return;
-    }
-
     final previousFile = _currentFile;
     _currentFile = null;
+    _inFlight = null;
     _currentParsedData = null;
 
     if (previousFile != null) {
@@ -227,11 +245,11 @@ class GCodeProcessor implements GCodeProcessingService {
 
   /// Check if the processor has a valid file ready for consumption
   @override
-  bool get hasValidFile =>
-      _currentFile != null && _currentParsedData != null && !_isProcessing;
+  bool get hasValidFile => _currentFile != null && _currentParsedData != null;
 
   /// Dispose of resources
   void dispose() {
+    _inFlight = null;
     _eventController.close();
   }
 }

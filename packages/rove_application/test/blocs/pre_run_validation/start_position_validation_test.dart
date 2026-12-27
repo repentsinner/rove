@@ -162,7 +162,7 @@ void main() {
   Point? runStart;
 
   setUp(() {
-    processor = GCodeProcessor();
+    processor = GCodeProcessor(parse: GCodeProcessor.parseHere);
     motion = _MotionRecord();
     checker = _CountingChecker();
     gate = PreRunValidationGate();

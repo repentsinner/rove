@@ -1,5 +1,5 @@
 import 'package:cnc_machine_domain/cnc_machine_domain.dart'
-    show UserTasksRepository;
+    show GCodeProcessingService, UserTasksRepository;
 import 'package:injectable/injectable.dart';
 import 'package:rove_application/rove_application.dart';
 
@@ -63,12 +63,14 @@ abstract class PresentationModule {
     SystemLifecycleCubit systemLifecycleCubit,
     MachineConfigurationCubit machineConfigurationCubit,
     SceneManager sceneManager,
+    GCodeProcessingService gCodeProcessingService,
   ) => RunJobViewCubit(
     fileManagementBloc: fileManagementBloc,
     programRunBloc: programRunBloc,
     systemLifecycleCubit: systemLifecycleCubit,
     machineConfigurationCubit: machineConfigurationCubit,
     sceneManager: sceneManager,
+    programParses: gCodeProcessingService.events,
   );
 
   /// The History panel's view model (§spec:event-journal).

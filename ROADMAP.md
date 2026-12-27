@@ -87,22 +87,6 @@ session once it is read: History reports it stopped. Raise an error
 while two sessions are connected: both report it. Stop the grblHAL
 sim's replies without ending its process: the job fails.
 
-## Off-isolate program parsing §road:off-isolate-program-parsing
-
-### Parse programs off the UI isolate §road:parse-programs-off-ui-isolate
-
-Run the G-code processor's parse of a loaded program, and its parse
-again in the controller's start modes, on a background isolate whose
-result reaches the UI isolate without a copy, such as through
-`Isolate.exit`, so neither a load nor a mode change runs the parser on
-the UI isolate (`gcode_processor.dart`, `pre_run_validation_cubit.dart`).
-§spec:frame-budget. Closes section.
-
-**Verify:** Load the reference program in profile mode: no frame goes
-over budget while it loads. Select a program that assumes inches on a
-controller in G20: the toolpath and the run time estimate update without
-a stall.
-
 ## Override-despite-errors blocked by stale program FSM §road:override-despite-errors-fsm
 
 Spec: §spec:program-execution, §spec:controller-interpreter-validation.

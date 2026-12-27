@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:collection';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:gcode_core/gcode_core.dart';
@@ -96,104 +95,27 @@ String _fresh(_Inputs inputs) => _summary(
   ).parseString(inputs.program.content).bounds,
 );
 
-/// A real [GCodeProcessor] whose parse results reach their consumers when
-/// the test releases them.
-///
-/// The processor parses at once, so every parse is synchronous end to end.
-/// What the test drives is the delivery of each completed parse: it holds
-/// the processor's own event and forwards it when [derive]'s future for
-/// that parse completes. The other events pass straight through.
-final class _HeldParses implements GCodeProcessingService {
-  _HeldParses(this._derive) {
-    _subscription = _processor.events.listen(_forward);
-  }
-
-  final _processor = GCodeProcessor();
-  final Future<String> Function(_Inputs started) _derive;
-  final _events = StreamController<GCodeProcessingEvent>.broadcast(sync: true);
-  late final StreamSubscription<GCodeProcessingEvent> _subscription;
-
-  /// The parses started and not yet reported, in start order per key.
-  final _held = <GCodeParseKey, Queue<Future<String>>>{};
-
-  /// Holds the parse that a call made, if it made one. Each parse makes a
-  /// new toolpath, so a toolpath other than [before] is a parse started.
-  void _started(GCodePath? before) {
-    final key = _processor.currentParseKey;
-    final parsed = _processor.currentParsedData;
-    if (key == null || parsed == null || identical(parsed, before)) return;
-    _held
-        .putIfAbsent(key, Queue.new)
-        .add(
-          _derive((
-            program: key.program,
-            modes: (distance: key.startDistanceMode, units: key.startUnits),
-          )),
-        );
-  }
-
-  void _forward(GCodeProcessingEvent event) {
-    if (event case GCodeProcessingCompleted(:final key)) {
-      unawaited(_held[key]!.removeFirst().then((_) => _events.add(event)));
-      return;
-    }
-    _events.add(event);
-  }
-
-  @override
-  Stream<GCodeProcessingEvent> get events => _events.stream;
-
-  @override
-  GCodeFile? get currentFile => _processor.currentFile;
-
-  @override
-  GCodePath? get currentParsedData => _processor.currentParsedData;
-
-  @override
-  GCodeParseKey? get currentParseKey => _processor.currentParseKey;
-
-  @override
-  bool get isProcessing => _processor.isProcessing;
-
-  @override
-  bool get hasValidFile => _processor.hasValidFile;
-
-  @override
-  Future<void> processFile(GCodeFile file) {
-    final before = _processor.currentParsedData;
-    final done = _processor.processFile(file);
-    _started(before);
-    return done;
-  }
-
-  @override
-  void reparse({
-    required DistanceMode startDistanceMode,
-    required UnitMode startUnits,
-  }) {
-    final before = _processor.currentParsedData;
-    _processor.reparse(
-      startDistanceMode: startDistanceMode,
-      startUnits: startUnits,
-    );
-    _started(before);
-  }
-
-  @override
-  void clearCurrentFile() => _processor.clearCurrentFile();
-
-  void dispose() {
-    unawaited(_subscription.cancel());
-    unawaited(_events.close());
-    _processor.dispose();
-  }
+/// A real [GCodeProcessor] whose parses end when the future [derive]
+/// returns for them completes.
+GCodeProcessor _heldParses(Future<String> Function(_Inputs started) derive) {
+  late final GCodeProcessor processor;
+  return processor = GCodeProcessor(
+    parse: (content, distance, units) async {
+      final program = processor.currentFile!;
+      await derive((
+        program: program,
+        modes: (distance: distance, units: units),
+      ));
+      return GCodeProcessor.parseHere(content, distance, units);
+    },
+  );
 }
 
 /// A real [PreRunValidationCubit] and a real [SceneManager] reading parses
-/// from one [_HeldParses]. The owners of the other inputs are stubs.
+/// from one [_heldParses]. The owners of the other inputs are stubs.
 final class _Consumers {
   _Consumers(this._async, Future<String> Function(_Inputs) derive)
-    : parses = _HeldParses(derive) {
+    : parses = _heldParses(derive) {
     when(() => _lifecycle.stream).thenAnswer((_) => const Stream.empty());
     when(() => _lifecycle.state).thenReturn(_linkOpen);
     final configured = MachineConfigurationUpdated(
@@ -237,7 +159,7 @@ final class _Consumers {
   }
 
   final FakeAsync _async;
-  final _HeldParses parses;
+  final GCodeProcessor parses;
   late final PreRunValidationCubit validation;
   late final SceneManager scene;
 

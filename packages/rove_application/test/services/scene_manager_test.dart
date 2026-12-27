@@ -559,7 +559,7 @@ void main() {
   /// @spec §spec:off-isolate-geometry — the toolpath's program is the text and start modes of the parse the scene draws
   group('toolpath program', () {
     test('carries the start modes of the parse the scene draws', () async {
-      final processor = GCodeProcessor();
+      final processor = GCodeProcessor(parse: GCodeProcessor.parseHere);
       addTearDown(processor.dispose);
       final manager = buildSceneManager(
         routes: routes,
