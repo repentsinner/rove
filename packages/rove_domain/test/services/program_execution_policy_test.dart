@@ -1063,6 +1063,101 @@ void main() {
 
   /// @spec §spec:program-execution — a hold the backend reports without
   /// its line lands on the holding command after the executing move
+  group('furthestLineIndex', () {
+    test('moves on to a line ahead', () {
+      expect(ProgramExecutionPolicy.furthestLineIndex(5, current: 3), 5);
+    });
+
+    test('stays on a line behind or equal', () {
+      expect(ProgramExecutionPolicy.furthestLineIndex(2, current: 3), 3);
+      expect(ProgramExecutionPolicy.furthestLineIndex(3, current: 3), 3);
+    });
+
+    test('stands on the one line known', () {
+      expect(ProgramExecutionPolicy.furthestLineIndex(0, current: null), 0);
+      expect(ProgramExecutionPolicy.furthestLineIndex(null, current: 3), 3);
+      expect(
+        ProgramExecutionPolicy.furthestLineIndex(null, current: null),
+        isNull,
+      );
+    });
+  });
+
+  group('cursorAfterReport', () {
+    // Lines 0 and 3 move, and the tool change on line 2 holds between them.
+    const lines = ['G0 X1', '(note)', 'M6 T2', 'G1 X2'];
+    const motions = {0: 0, 1: 0, 2: 0, 3: 1};
+
+    int? cursor({
+      required int? current,
+      required int reported,
+      ReportedLines reportedLines = const ReportedLines.ofFile(),
+      bool held = false,
+      bool optionalStop = false,
+      List<String> programLines = lines,
+    }) => ProgramExecutionPolicy.cursorAfterReport(
+      current: current,
+      reported: reported,
+      reportedLines: reportedLines,
+      held: held,
+      optionalStop: optionalStop,
+      programLines: programLines,
+      motionIndexByFileLine: motions,
+    );
+
+    test('stands on the reported line of the file', () {
+      expect(cursor(current: null, reported: 1), 0);
+      expect(cursor(current: 0, reported: 4), 3);
+    });
+
+    test('reads the report as the run does', () {
+      final numbered = ReportedLines.numbered(const {10: 0, 20: 3});
+
+      expect(cursor(current: 0, reported: 20, reportedLines: numbered), 3);
+    });
+
+    test('stays when the report names no line', () {
+      final numbered = ReportedLines.numbered(const {10: 0});
+
+      expect(cursor(current: 0, reported: 4, reportedLines: numbered), 0);
+      expect(cursor(current: null, reported: 0), isNull);
+      expect(cursor(current: 0, reported: 0, held: true), 0);
+    });
+
+    test('never moves back', () {
+      expect(cursor(current: 3, reported: 1), 3);
+    });
+
+    test('moves to the command that holds execution', () {
+      expect(cursor(current: 0, reported: 1, held: true), 2);
+      expect(cursor(current: 0, reported: 1), 0);
+    });
+
+    test('stays on the holding command as the hold is reported again', () {
+      expect(cursor(current: 2, reported: 1, held: true), 2);
+      expect(cursor(current: 2, reported: 1), 2);
+    });
+
+    test('takes an optional stop as a hold only while it is on', () {
+      const optional = ['G0 X1', '(note)', 'M1', 'G1 X2'];
+
+      expect(
+        cursor(current: 0, reported: 1, held: true, programLines: optional),
+        0,
+      );
+      expect(
+        cursor(
+          current: 0,
+          reported: 1,
+          held: true,
+          optionalStop: true,
+          programLines: optional,
+        ),
+        2,
+      );
+    });
+  });
+
   group('heldLineIndex', () {
     int held(List<String> lines, int motionLine, {bool optionalStop = false}) =>
         ProgramExecutionPolicy.heldLineIndex(
