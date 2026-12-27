@@ -1,22 +1,5 @@
 # Development Roadmap
 
-## Envelope check tests §road:envelope-check-tests
-
-Spec: §spec:work-envelope-protection, §spec:ci-coverage-gates.
-
-### Tests that catch a wrong envelope check §road:envelope-checker-mutants
-
-Test `envelope_violation_checker.dart` until its tests fail for each wrong
-rule the mutation gate can make of it. The gate counts 67 surviving
-mutants in that file, more than half of the `cnc_machine_domain`
-baseline. Where a mutant behaves as the code does, state so instead of
-testing it. Lower the package's line of `.mutation-baseline` to the new
-count. §spec:ci-coverage-gates. Closes section.
-
-**Verify:** Run `bash tools/ci/mutation.sh cnc_machine_domain`: it passes
-at the lowered baseline, and each mutant left in
-`envelope_violation_checker.dart` is one the change states is equivalent.
-
 ## Line cursor as a function §road:line-cursor-function
 
 Spec: §spec:layered-design.
