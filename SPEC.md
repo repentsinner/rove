@@ -11122,8 +11122,8 @@ reason, and repaired there, so the journey still runs on the sim: the
 sim's manual homing does not survive a reset, so the app homes the sim
 again before a run that follows a restart.
 A tag shall be removed in the change that makes its test pass.
-A simulator that exits during the run, or a test that finds no
-controller, shall fail the run. The job shall gate the build, as the
+A simulator that exits during the run or stops answering status requests,
+or a test that finds no controller, shall fail the run. The job shall gate the build, as the
 LinuxCNC sim's job does.
 
 *Why tags*: the sim has no homing switches and reads a jog line before
@@ -12710,7 +12710,11 @@ Observable behavior:
   execution state, per-axis position limits, homed flags,
   overrides, and current program line.
 - Queued operator and error messages are drained into status
-  replies — the bridge holds no message queue of its own.
+  replies. The bridge shall deliver each message to every session open
+  when it was drained, and shall hold a bounded number of them for the
+  sessions that have not polled since.
+  *Why*: the error channel is destructive-read. A session that took a
+  message from another would leave a faulted run looking complete there.
 - When a parameters query arrives, the bridge shall reply with every
   work offset and the stored G28 and G30 positions
   (§spec:linuxcnc-backend). The parameter epoch the snapshots carry is the
@@ -14119,7 +14123,11 @@ Observable behavior:
   the whole program is an **abort**, not completion — the interpreter
   terminated early (a G-code or tool-table error). Rove distinguishes the
   two by the interpreter's read position, and on an abort surfaces the
-  controller's error message rather than reporting success. A
+  controller's error message rather than reporting success. An error
+  drained before a snapshot shows the program executing shall count
+  against the run it began. An Idle after the whole program was read, with
+  the executing line dropped, shall end the run as stopped: the controller
+  keeps that line at a program's end and drops it on an abort. A
   sender-paced (grbl) run completes when streaming finishes and the
   planner drains.
 - Two distinct line pointers exist and are never conflated: the

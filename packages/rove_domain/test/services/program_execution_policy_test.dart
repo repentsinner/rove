@@ -319,12 +319,27 @@ void main() {
       bool machineIdle = false,
       bool toolChanging = false,
       bool readFrontierReachedEnd = false,
+      bool executingLineDropped = false,
     }) => ProgramExecutionPolicy.onControllerActivity(
       phase: phase,
       machineIdle: machineIdle,
       toolChanging: toolChanging,
       readFrontierReachedEnd: readFrontierReachedEnd,
+      executingLineDropped: executingLineDropped,
     );
+
+    test('a run read to its end is stopped at idle when the controller '
+        'dropped its line', () {
+      expect(
+        react(
+          phase: RunPhase.running,
+          machineIdle: true,
+          readFrontierReachedEnd: true,
+          executingLineDropped: true,
+        ),
+        ControllerActivityReaction.stopAfterExternalReset,
+      );
+    });
 
     test('an aborting run at idle is finalized', () {
       expect(
@@ -391,21 +406,24 @@ void main() {
         for (final machineIdle in _booleans)
           for (final toolChanging in _booleans)
             for (final readFrontierReachedEnd in _booleans)
-              (
-                phase: phase,
-                machineIdle: machineIdle,
-                toolChanging: toolChanging,
-                readFrontierReachedEnd: readFrontierReachedEnd,
-              ): ProgramExecutionPolicy.onControllerActivity(
-                phase: phase,
-                machineIdle: machineIdle,
-                toolChanging: toolChanging,
-                readFrontierReachedEnd: readFrontierReachedEnd,
-              ),
+              for (final executingLineDropped in _booleans)
+                (
+                  phase: phase,
+                  machineIdle: machineIdle,
+                  toolChanging: toolChanging,
+                  readFrontierReachedEnd: readFrontierReachedEnd,
+                  executingLineDropped: executingLineDropped,
+                ): ProgramExecutionPolicy.onControllerActivity(
+                  phase: phase,
+                  machineIdle: machineIdle,
+                  toolChanging: toolChanging,
+                  readFrontierReachedEnd: readFrontierReachedEnd,
+                  executingLineDropped: executingLineDropped,
+                ),
     };
 
     test('gives one verdict for every value of every input', () {
-      expect(verdicts, hasLength(RunPhase.values.length * (1 << 3)));
+      expect(verdicts, hasLength(RunPhase.values.length * (1 << 4)));
     });
 
     test('reaches every verdict', () {
@@ -430,13 +448,14 @@ void main() {
     });
 
     test('completes exactly a running program read to its end, at idle, '
-        'with no tool asked for', () {
+        'with no tool asked for and its line standing', () {
       for (final MapEntry(key: input, value: verdict) in verdicts.entries) {
         expect(
           verdict == ControllerActivityReaction.complete,
           input.phase == RunPhase.running &&
               input.machineIdle &&
               input.readFrontierReachedEnd &&
+              !input.executingLineDropped &&
               !input.toolChanging,
           reason: '$input',
         );
@@ -467,13 +486,17 @@ void main() {
     });
 
     test('treats an idle report as a reset exactly for a paused or '
-        'tool-change run', () {
+        'tool-change run, or one read to its end whose line dropped', () {
       for (final MapEntry(key: input, value: verdict) in verdicts.entries) {
         expect(
           verdict == ControllerActivityReaction.stopAfterExternalReset,
           input.machineIdle &&
               (input.phase == RunPhase.paused ||
-                  input.phase == RunPhase.toolChange),
+                  input.phase == RunPhase.toolChange ||
+                  (input.phase == RunPhase.running &&
+                      input.readFrontierReachedEnd &&
+                      input.executingLineDropped &&
+                      !input.toolChanging)),
           reason: '$input',
         );
       }

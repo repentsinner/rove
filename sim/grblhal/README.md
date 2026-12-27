@@ -73,6 +73,11 @@ serves one client at a time, and a new client replaces the old one.
   the container stops and logs the exit status. A suite that finds no
   controller reports its tests as skipped, so check the container is still
   up when a run reports skips.
+- **Silence.** The shim logs "simulator stopped answering" when a client's
+  status requests go 10 seconds without a report, and
+  `tools/ci/grblhal-sim-app.sh` fails the run on that line. A status request
+  behind a full receive buffer waits for the queued lines, so a dwell of 10
+  seconds or more with the buffer full reads as silence too.
 - **Network services.** The image serves WebSocket only. The HTTP file
   listing a networked board offers isn't present; the SD card plugin serves
   an empty directory through `$F` commands.

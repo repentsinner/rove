@@ -139,6 +139,7 @@ class RealRunStack {
             readLinkGeneration: () => connection.openLinkGeneration,
             loadedProgram: distributor.loadedProgramUpdates,
             interpreterReadLine: distributor.interpreterReadLineUpdates,
+            executingLine: distributor.lineNumberUpdates,
             controllerErrors: distributor.errorUpdates,
             readSelectedProgram: () => files.selectedFile,
             schedule: (delay, callback) => Timer(delay, callback).cancel,
@@ -236,6 +237,9 @@ class ScriptedRun {
     ).thenAnswer((_) => _loadedProgram.stream);
     when(
       () => _distributor.interpreterReadLineUpdates,
+    ).thenAnswer((_) => const Stream.empty());
+    when(
+      () => _distributor.lineNumberUpdates,
     ).thenAnswer((_) => const Stream.empty());
     when(() => _distributor.errorUpdates).thenAnswer((_) => _errors.stream);
     when(

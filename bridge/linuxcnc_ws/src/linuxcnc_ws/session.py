@@ -1,7 +1,7 @@
 """Per-connection state.
 
 Handlers are otherwise stateless (SPEC §spec:bridge-daemon) — a reconnecting client
-loses nothing. Two things are scoped to a connection:
+loses nothing. Three things are scoped to a connection:
 
 - The machine definition is static config read once per connection and
   attached only to that connection's first snapshot, not streamed at
@@ -14,6 +14,9 @@ loses nothing. Two things are scoped to a connection:
   §spec:homing). The answer belongs to the client that asked, and a
   closed connection has nobody to answer, so it ends with the
   connection.
+- The error messages the client has had. The bridge reads the error
+  channel once for every connection, and each gets the messages drained
+  while it is open.
 """
 
 import time
@@ -24,6 +27,8 @@ from typing import Any
 from google.protobuf.message import Message
 
 from . import protocol
+from .bridge import Bridge
+from .errors import ErrorLog
 from .generated import linuxcnc_ws_pb2 as pb
 
 # How long a finished home must show no joint homing before it is
@@ -53,6 +58,8 @@ class Session:
 
     last_definition_sent: pb.LinuxCncMachineDefinition | None = None
     clock: Callable[[], float] = time.monotonic
+    # The number, in the bridge's error log, of the next message to send.
+    next_error: int = 0
     _pending: list[_PendingHome] = field(default_factory=list)
     _follow_ups: list[Message] = field(default_factory=list)
 
@@ -69,6 +76,12 @@ class Session:
             return None
         self.last_definition_sent = current
         return current
+
+    def take_errors(self, log: ErrorLog) -> list[pb.LinuxCncErrorMessage]:
+        """Returns the messages in [log] this client has not had."""
+        unread = log.since(self.next_error)
+        self.next_error = log.drained
+        return unread
 
     def expect_home_answer(self, request_id: str, serial: int) -> None:
         """Answers the home dispatched with NML [serial] once it completes."""
@@ -108,6 +121,14 @@ class Session:
         """Returns the answers to send after the last reply, and forgets them."""
         follow_ups, self._follow_ups = self._follow_ups, []
         return follow_ups
+
+
+def open_session(
+    bridge: Bridge, clock: Callable[[], float] = time.monotonic
+) -> Session:
+    """A session for a connection opening now, which gets the messages
+    drained from here on."""
+    return Session(clock=clock, next_error=bridge.error_log.drained)
 
 
 def _is_error(linuxcnc: Any, kind: int) -> bool:

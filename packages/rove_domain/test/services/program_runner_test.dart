@@ -221,6 +221,7 @@ void main() {
         readLinkGeneration: () => link.openLinkGeneration,
         loadedProgram: const Stream.empty(),
         interpreterReadLine: const Stream.empty(),
+        executingLine: const Stream.empty(),
         controllerErrors: const Stream.empty(),
         readSelectedProgram: () => null,
         schedule: (delay, callback) => () {},

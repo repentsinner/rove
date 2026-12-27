@@ -141,6 +141,7 @@ abstract class DomainModule {
         readLinkGeneration: () => connectionStateProvider.openLinkGeneration,
         loadedProgram: messageDistributor.loadedProgramUpdates,
         interpreterReadLine: messageDistributor.interpreterReadLineUpdates,
+        executingLine: messageDistributor.lineNumberUpdates,
         controllerErrors: messageDistributor.errorUpdates,
         readSelectedProgram: () => fileRepository.selectedFile,
         schedule: _scheduleOnce,

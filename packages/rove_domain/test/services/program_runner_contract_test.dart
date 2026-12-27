@@ -575,6 +575,7 @@ void main() {
       readLinkGeneration: () => link.openLinkGeneration,
       loadedProgram: loadedProgram.stream,
       interpreterReadLine: const Stream.empty(),
+      executingLine: const Stream.empty(),
       controllerErrors: const Stream.empty(),
       readSelectedProgram: () => null,
       // No start in the contract waits its window out.

@@ -96,47 +96,6 @@ Each workstream is a defect seen while a journey or a live suite ran
 against a simulator. None has a failing test on `main` yet, so each
 lands with one (§spec:simulator-journeys).
 
-### Truncated LinuxCNC run §road:linuxcnc-truncated-run-outcome
-
-End a run as failed, not completed, when the interpreter reports that
-the file ended with no program end and dropped its last move
-(`controller_paced_program_runner.dart`).
-§spec:linuxcnc-program-execution.
-
-### Abort after the last line is read §road:linuxcnc-abort-after-read-end
-
-End a run as stopped when the operator aborts at the controller after
-the interpreter has read a short program to its end
-(`controller_paced_program_runner.dart`).
-§spec:linuxcnc-program-execution.
-
-### Errors to every bridge session §road:bridge-error-fan-out
-
-Deliver each controller error to every bridge session, so a second
-session neither takes an error from the app nor misses one
-(`bridge/linuxcnc_ws`). §spec:bridge-daemon,
-§spec:backend-agnostic-journeys.
-
-### Check-mode entry order §road:check-mode-entry-order
-
-Enter check mode on grblHAL whichever order the controller writes
-`[MSG:Enabled]` and the `$C` reply in, since grblHAL writes the message
-first and the entry waits for the reply first and then times out
-(`check_mode_streaming_service.dart`). §spec:pre-run-validation.
-
-### Sim that stops answering §road:grblhal-sim-stops-answering
-
-Diagnose the grblHAL sim going silent during a dwell with its process
-alive, and fail `tools/ci/grblhal-sim-app.sh` when the sim stops
-answering status requests. §spec:simulator-journeys.
-
-### Alarm test that skips itself §road:alarm-test-self-skip
-
-Make the connect-in-Alarm test fail, not skip, when a reset during a
-move leaves the sim idle, and tag it by the capability it needs if the
-sim cannot hold the alarm (`connection_bloc_hardware_test.dart`).
-§spec:backend-agnostic-journeys.
-
 ### Lost-reply marker with unread bytes §road:lost-reply-marker-unread-bytes
 
 Decide whether a controller that holds unread bytes outside its

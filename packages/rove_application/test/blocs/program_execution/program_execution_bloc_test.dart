@@ -2101,6 +2101,29 @@ void main() {
       ],
     );
 
+    // LinuxCNC reads a short file to its end at once, so the fault can come
+    // with the first snapshot of a run begun at the controller.
+    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+      'a run taken up already aborting is shown running, then aborting',
+      build: buildBloc,
+      act: (bloc) => run
+        ..plan = takenUp(testFile)
+        ..report(const RunAborting(controllerMessage: 'no program end')),
+      wait: const Duration(milliseconds: 20),
+      expect: () => [
+        isA<ProgramExecutionRunning>().having(
+          (s) => s.programFile,
+          'programFile',
+          same(testFile),
+        ),
+        isA<ProgramExecutionAborting>().having(
+          (s) => s.controllerMessage,
+          'controllerMessage',
+          'no program end',
+        ),
+      ],
+    );
+
     blocTest<ProgramExecutionBloc, ProgramExecutionState>(
       'a status with no plan behind it enters no run',
       build: buildBloc,

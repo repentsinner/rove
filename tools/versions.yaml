@@ -47,7 +47,7 @@ linuxcnc:
 # tools/grblhal-sim.sh). A full grblHAL/Simulator commit SHA: upstream
 # tags no releases, and the commit fixes the core and SD-card submodules.
 grblhal_sim:
-  commit: bfbb08fea98f0131db5a5e33287330638d3d6c92
+  commit: e95f5c0982898d501623046c4dbae8152d2c744a
 
 # Wire-schema toolchain for the linuxcnc_ws bridge protobuf contract.
 # buf compiles/lints the schema and gates breaking changes; protoc

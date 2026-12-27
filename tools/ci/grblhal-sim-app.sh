@@ -13,7 +13,8 @@
 #
 # A suite that finds no controller marks its tests skipped, so a sim that
 # dies partway reads as a pass. The run fails when the container is no
-# longer up afterwards, or when any test reports the controller unreachable.
+# longer up afterwards, when any test reports the controller unreachable, or
+# when the shim logged that the sim stopped answering status requests.
 #
 # Container runtime: podman by default, docker as fallback. Without one the
 # check is SKIPPED with a notice, as tools/ci/sim-app.sh does; the GitHub
@@ -30,6 +31,10 @@ SIM_BOOT_TIMEOUT_S=60
 
 # What a suite prints when it skips for want of a controller.
 UNREACHABLE_MARKER='Controller unreachable'
+
+# What the sim's shim logs when status requests go unanswered
+# (sim/grblhal/ws_shim.py, SILENT_MARKER).
+SILENT_MARKER='simulator stopped answering'
 
 step "grblHAL sim tests: grblHAL sim (container)"
 
@@ -105,6 +110,11 @@ fi
 if grep -q "$UNREACHABLE_MARKER" "$log"; then
   fail "grblHAL sim tests skipped for an unreachable controller"
   record_failure "grblhal-sim-app" "test/hardware" "a test found no controller"
+fi
+
+if "$CONTAINER_RUNTIME" logs "$container" 2>&1 | grep "$SILENT_MARKER"; then
+  fail "grblHAL sim stopped answering status requests"
+  record_failure "grblhal-sim-app" "sim/grblhal" "the simulator stopped answering status requests"
 fi
 
 exit "$failed"
