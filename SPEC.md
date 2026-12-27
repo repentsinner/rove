@@ -11,10 +11,9 @@ high-performance 3D visualization and real-time machine communication.
 
 Desktop CNC users lack a modern, safe, cross-platform G-code sender that
 combines low-latency machine control with high-quality 3D toolpath
-visualization. Existing senders (gSender, CNCjs, UGS) are either
-Electron-based with performance limitations, platform-locked, or lack
-safety-first design for hobbyist operators who risk damaging machines
-through unfamiliarity.
+visualization. Existing senders poll the controller 4 to 10 times a
+second by default, are platform-locked, or lack safety-first design for
+hobbyist operators who risk damaging machines through unfamiliarity.
 
 The gap extends to LinuxCNC: its native GUIs (AXIS, GMOCCAPY,
 QtDragon) are local desktop applications, and remote operation means
