@@ -103,23 +103,6 @@ over budget while it loads. Select a program that assumes inches on a
 controller in G20: the toolpath and the run time estimate update without
 a stall.
 
-## Validation report as functions §road:validation-report-functions
-
-Spec: §spec:layered-design, §spec:pre-run-validation.
-
-### Findings and their tasks §road:validation-findings-tasks
-
-Extract from `PreRunValidationCubit` the findings made of an envelope
-report (`_runStage1`, `_formatEnvelopeViolation`) and the choice of the
-tasks that follow from the findings, the file's assumptions and the
-controller's state (`_syncConditionTasks` and the methods it calls) as
-pure functions, each with its own tests. The cubit keeps its memos, its
-subscriptions and the publishing of the tasks. §spec:layered-design.
-Closes section.
-
-**Verify:** Run the functions' tests and the existing
-`PreRunValidationCubit` tests: the cubit's pass unchanged.
-
 ## Override-despite-errors blocked by stale program FSM §road:override-despite-errors-fsm
 
 Spec: §spec:program-execution, §spec:controller-interpreter-validation.

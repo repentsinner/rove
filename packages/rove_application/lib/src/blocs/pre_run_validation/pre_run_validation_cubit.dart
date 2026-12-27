@@ -9,8 +9,6 @@ import 'package:rove_domain/rove_domain.dart';
 
 import '../../services/controller_fact_cache.dart';
 import '../../services/controller_fact_refresh.dart';
-import '../../services/controller_state_comparison.dart';
-import '../../services/implicit_state_validation.dart';
 import '../../services/jog_activity.dart';
 import '../../services/pre_run_validation_gate.dart';
 import '../machine_configuration_cubit.dart';
@@ -20,6 +18,7 @@ import '../state_changes.dart';
 import '../system_lifecycle/system_lifecycle_cubit.dart';
 import '../system_lifecycle/system_lifecycle_state.dart';
 import 'pre_run_validation_state.dart';
+import 'validation_tasks.dart';
 
 final _log = Logger('PreRunValidationCubit');
 
@@ -234,19 +233,6 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
       _syncConditionTasks();
       _reconcileStage1();
     });
-  }
-
-  /// Compares the implicit assumptions against the modal state the cache
-  /// holds now. Returns null while the modal state is unknown: a comparison
-  /// against a stale one would confirm an assumption the controller no
-  /// longer holds (§spec:derived-state).
-  List<ControllerStateComparison>? _controllerComparisons() {
-    final modalState = _factCache?.modalState;
-    if (modalState == null || _implicitWarnings.isEmpty) return null;
-    return compareControllerState(
-      warnings: _implicitWarnings,
-      activeCodes: modalState,
-    );
   }
 
   /// The distance mode and units the loaded program starts in
@@ -682,22 +668,7 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
       start: start,
     );
 
-    // Convert envelope violations to ValidationErrors.
-    // lineIndex = file line (for overlay annotations).
-    // motionIndex = motion command index (for toolpath tinting).
-    final errors = envelopeReport.violations
-        .map(
-          (v) => ValidationError(
-            lineIndex: v.lineNumber - 1,
-            motionIndex: v.segmentIndex,
-            commandText: 'line ${v.lineNumber}',
-            errorCode: -1,
-            severity: .blocking,
-            stage: .envelope,
-            description: _formatEnvelopeViolation(v),
-          ),
-        )
-        .toList();
+    final errors = envelopeFindings(envelopeReport.violations);
 
     // The characters need only the file, and no override lifts them, so
     // they travel with the envelope findings and hold Stage 2 back.
@@ -926,126 +897,33 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
     if (repository == null) return;
 
     final current = state;
-    final report = switch (current) {
-      PreRunValidationCompleted() => current.report,
-      PreRunValidationRunning() => current.partialReport,
-      PreRunValidationIdle() ||
-      PreRunValidationReading() ||
-      PreRunValidationUnreadable() => ValidationReport.empty,
-    };
+    final report = reportOf(current);
     if (!identical(report, _findingTasksReport)) {
       _findingTasksReport = report;
-      _findingTasks = _validationTasks(report);
+      _findingTasks = findingTasks(report);
     }
-    repository.replaceConditionTasks(.programValidation, [
-      if (current case PreRunValidationUnreadable(:final file))
-        UserTaskFactory.validationProgramUnreadable(filename: file.filename),
-      if (_validationOutdated.read(_link?.openLinkGeneration) ?? false)
-        UserTaskFactory.validationServiceOutdated(),
-      ..._findingTasks,
-      ..._implicitStateTasks(),
-    ], session: _systemLifecycleCubit.state.lifecycle.isOperational);
-  }
-
-  /// Returns the implicit-state tasks for the current analysis.
-  ///
-  /// When controller comparisons are available, the warning task narrows
-  /// to only unverified assumptions (fields `$G` cannot report). Confirmed
-  /// assumptions are dropped (no action needed) and conflicts are promoted
-  /// to a separate task. This avoids duplicating the same field in both
-  /// tasks.
-  List<UserTask> _implicitStateTasks() {
-    final filename = _gCodeProcessingService.currentFile?.filename;
-    final comparisons = _controllerComparisons();
-
-    if (comparisons == null) {
-      // Offline — show all assumptions as warnings.
-      return buildImplicitStateUserTasks(
-        warnings: _implicitWarnings,
-        filename: filename,
-      );
-    }
-
-    // Connected — split by comparison result.
-    return [
-      // Only unverified assumptions (feed rate, spindle speed).
-      ...buildImplicitStateUserTasks(
-        warnings: comparisons
-            .where((c) => c.severity == ComparisonSeverity.unverified)
-            .map((c) => c.warning)
-            .toList(),
-        filename: filename,
-        hasControllerState: true,
+    repository.replaceConditionTasks(
+      .programValidation,
+      conditionTasks(
+        state: current,
+        serviceOutdated:
+            _validationOutdated.read(_link?.openLinkGeneration) ?? false,
+        findings: _findingTasks,
+        // A modal state from before the link closed would confirm an
+        // assumption the controller no longer holds, so the cache answers
+        // null for it (§spec:derived-state).
+        implicitState: implicitStateTasks(
+          warnings: _implicitWarnings,
+          modalState: _factCache?.modalState,
+          filename: _gCodeProcessingService.currentFile?.filename,
+          controllerName: _systemLifecycleCubit.state.profileName,
+        ),
       ),
-      // Only conflicts.
-      ...buildControllerComparisonUserTasks(
-        comparisons: comparisons,
-        filename: filename,
-        controllerName: _systemLifecycleCubit.state.profileName,
-      ),
-    ];
-  }
-
-  /// Returns the tasks for the findings in [report].
-  List<UserTask> _validationTasks(ValidationReport report) {
-    final envelopeErrors = report.errors
-        .where((e) => e.stage == ValidationStage.envelope)
-        .toList();
-    final characterErrors = report.errors
-        .where((e) => e.stage == ValidationStage.characters)
-        .toList();
-    // Controller-level parser/interpreter findings share one task: grblHAL
-    // `$C` check mode and the LinuxCNC RS274 interpreter both validate the
-    // program against the controller's own semantics
-    // (§spec:controller-interpreter-validation).
-    final parserErrors = report.errors
-        .where(
-          (e) =>
-              e.stage == ValidationStage.parser ||
-              e.stage == ValidationStage.interpreter,
-        )
-        .toList();
-
-    return [
-      if (characterErrors.isNotEmpty)
-        UserTaskFactory.validationRefusedCharacters(findings: characterErrors),
-      if (envelopeErrors.isNotEmpty)
-        UserTaskFactory.validationEnvelopeViolation(violations: envelopeErrors),
-      if (parserErrors.isNotEmpty)
-        UserTaskFactory.validationParserError(errors: parserErrors),
-    ];
+      session: _systemLifecycleCubit.state.lifecycle.isOperational,
+    );
   }
 
   // -- Helpers --
-
-  /// Format a segment violation into an actionable description that includes
-  /// the violated bound direction (above max / below min), the actual
-  /// coordinate, and the envelope boundary value.
-  static String _formatEnvelopeViolation(SegmentViolation v) {
-    final parts = <String>[];
-    for (final axis in v.violatedAxes) {
-      final axisName = axis.name.toUpperCase();
-      final direction = v.overageDirections[axis];
-      final actual = v.actualCoordinates[axis];
-      final boundary = v.boundaryValues[axis];
-      final overage = v.overageAmounts[axis];
-
-      if (direction != null && actual != null && boundary != null) {
-        final dirLabel = direction == BoundDirection.aboveMax
-            ? 'above max'
-            : 'below min';
-        parts.add(
-          '$axisName $dirLabel: ${actual.toStringAsFixed(3)}mm '
-          '(limit: ${boundary.toStringAsFixed(3)}mm, '
-          'over by ${overage?.toStringAsFixed(3) ?? "?"}mm)',
-        );
-      } else {
-        // Fallback for violations without direction info.
-        parts.add('$axisName: ${overage?.toStringAsFixed(3) ?? "?"}mm over');
-      }
-    }
-    return 'Exceeds work envelope: ${parts.join("; ")}';
-  }
 
   bool _isMachineConnectedAndIdle() {
     final lifecycle = _systemLifecycleCubit.state.lifecycle;
