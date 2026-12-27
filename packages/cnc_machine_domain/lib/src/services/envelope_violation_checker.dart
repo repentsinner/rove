@@ -101,6 +101,12 @@ class EnvelopeViolationReport extends Equatable {
 /// offset (MPos = WPos + WCO), a start-relative one by the start position,
 /// and a machine coordinate as it stands.
 class EnvelopeViolationChecker {
+  /// The turn, in radians, below which an arc's end counts as at its
+  /// start's angle, so the arc is a full circle. It is grblHAL's
+  /// `ARC_ANGULAR_TRAVEL_EPSILON` (`config.h`). LinuxCNC's is smaller, so
+  /// an arc between the two is checked as the larger move.
+  static const double _fullCircleAngle = 5e-7;
+
   /// Check all motion commands in [path] against [envelope].
   ///
   /// [wco] is the work coordinate offset. [startPosition] is the machine
@@ -399,19 +405,6 @@ class EnvelopeViolationChecker {
       math.pow(start.x - center.x, 2) + math.pow(start.y - center.y, 2),
     );
 
-    // Full circle: start and end coincide. Bounding box is the full circle.
-    final isFullCircle =
-        (start.x - end.x).abs() < 1e-9 && (start.y - end.y).abs() < 1e-9;
-
-    if (isFullCircle) {
-      final minZ = math.min(start.z, end.z);
-      final maxZ = math.max(start.z, end.z);
-      return BoundingBox(
-        minBounds: vm.Vector3(center.x - radius, center.y - radius, minZ),
-        maxBounds: vm.Vector3(center.x + radius, center.y + radius, maxZ),
-      );
-    }
-
     // Start and end angles
     final startAngle = math.atan2(start.y - center.y, start.x - center.x);
     final endAngle = math.atan2(end.y - center.y, end.x - center.x);
@@ -463,41 +456,21 @@ class EnvelopeViolationChecker {
 
   /// Check if a given angle lies within the arc sweep from [startAngle] to
   /// [endAngle] in the specified direction.
+  ///
+  /// An arc that ends at its start's angle is a full circle, whether or not
+  /// its end is at the start's radius, because the controllers turn it so.
   bool _angleInArcSweep(
     double startAngle,
     double endAngle,
     double testAngle,
     bool clockwise,
   ) {
-    // Normalize all angles to [0, 2*pi)
-    const twoPi = 2 * math.pi;
-    double normStart = startAngle % twoPi;
-    if (normStart < 0) normStart += twoPi;
-    double normEnd = endAngle % twoPi;
-    if (normEnd < 0) normEnd += twoPi;
-    double normTest = testAngle % twoPi;
-    if (normTest < 0) normTest += twoPi;
+    // The turn from the start to an angle, in [0, 2*pi).
+    double turnTo(double angle) =>
+        (clockwise ? startAngle - angle : angle - startAngle) % (2 * math.pi);
 
-    if (clockwise) {
-      // CW: angles decrease from start to end
-      // Sweep goes from start, decreasing, to end
-      if (normStart >= normEnd) {
-        // No wraparound: test must be in [normEnd, normStart]
-        return normTest <= normStart && normTest >= normEnd;
-      } else {
-        // Wraparound: test is NOT in (normStart, normEnd)
-        return normTest >= normEnd || normTest <= normStart;
-      }
-    } else {
-      // CCW: angles increase from start to end
-      if (normStart <= normEnd) {
-        // No wraparound: test must be in [normStart, normEnd]
-        return normTest >= normStart && normTest <= normEnd;
-      } else {
-        // Wraparound: test is NOT in (normEnd, normStart)
-        return normTest >= normStart || normTest <= normEnd;
-      }
-    }
+    final sweep = turnTo(endAngle);
+    return sweep < _fullCircleAngle || turnTo(testAngle) <= sweep;
   }
 }
 

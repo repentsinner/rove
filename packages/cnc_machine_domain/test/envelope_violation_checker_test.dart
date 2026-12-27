@@ -623,6 +623,27 @@ void main() {
           }
         });
 
+        test('that ends on the ray it starts on is a full circle', () {
+          // A controller accepts an end rounded off the circle, and turns
+          // all the way round to an end at the start's own angle.
+          for (final (start, end) in [
+            (east, vm.Vector3(39.996, 70, 0)),
+            (north, vm.Vector3(30, 79.996, 0)),
+            (northEast, vm.Vector3(37.9968, 75.9976, 0)),
+            (southWest, vm.Vector3(22.0032, 64.0024, 0)),
+          ]) {
+            expectReach(
+              direction,
+              start,
+              end,
+              left: 20,
+              right: 40,
+              bottom: 60,
+              top: 80,
+            );
+          }
+        });
+
         test('that ends short of its radius on a side reaches the radius', () {
           // The controller cuts at the start's radius up to the end, so an
           // end rounded 0.004 mm inside the circle does not shorten it.
