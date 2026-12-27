@@ -30,7 +30,7 @@ class _TestMyAppState extends State<TestMyApp> {
         // Focused BLoCs (Strangler Fig Pattern) - excluding PerformanceMonitoringBloc
         BlocProvider.value(value: getIt<MachineCoordinatesCubit>()),
         BlocProvider.value(value: getIt<JoggingBloc>()),
-        BlocProvider.value(value: getIt<ProgramExecutionBloc>()),
+        BlocProvider.value(value: getIt<ProgramRunBloc>()),
         BlocProvider.value(value: getIt<SettingsManagementCubit>()),
         BlocProvider.value(value: getIt<AlarmErrorMetadataCubit>()),
       ],
@@ -114,7 +114,7 @@ void main() {
               BlocProvider.value(value: performanceCubit),
               BlocProvider.value(value: getIt<SystemLifecycleCubit>()),
               BlocProvider.value(value: getIt<PreRunValidationCubit>()),
-              BlocProvider.value(value: getIt<ProgramExecutionBloc>()),
+              BlocProvider.value(value: getIt<ProgramRunBloc>()),
             ],
             child: const Scaffold(body: RunJob()),
           ),
@@ -249,17 +249,17 @@ void main() {
         // Arrange
         final machineCoordinatesCubit = getIt<MachineCoordinatesCubit>();
         final joggingBloc = getIt<JoggingBloc>();
-        final programExecutionBloc = getIt<ProgramExecutionBloc>();
+        final programRunBloc = getIt<ProgramRunBloc>();
 
         // Assert - verify all focused BLoCs are properly registered
         expect(machineCoordinatesCubit, isNotNull);
         expect(joggingBloc, isNotNull);
-        expect(programExecutionBloc, isNotNull);
+        expect(programRunBloc, isNotNull);
 
         // Verify they are singletons (same instance returned)
         expect(getIt<MachineCoordinatesCubit>(), same(machineCoordinatesCubit));
         expect(getIt<JoggingBloc>(), same(joggingBloc));
-        expect(getIt<ProgramExecutionBloc>(), same(programExecutionBloc));
+        expect(getIt<ProgramRunBloc>(), same(programRunBloc));
       });
 
       testWidgets('DI resolution overhead is under 0.1ms per dependency', (

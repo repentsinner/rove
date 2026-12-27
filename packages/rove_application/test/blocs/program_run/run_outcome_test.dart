@@ -12,7 +12,7 @@ void main() {
   group('runOutcomeOf', () {
     test('a completed run asks nothing, and a toast delivers it', () {
       final outcome = runOutcomeOf(
-        ProgramExecutionCompleted(
+        ProgramRunCompleted(
           programFile: part,
           totalCommands: 3,
           startTime: start,
@@ -29,7 +29,7 @@ void main() {
 
     test('a stopped run names the line it stopped at, one-based', () {
       final outcome = runOutcomeOf(
-        ProgramExecutionStopped(
+        ProgramRunStopped(
           programFile: part,
           elapsedTime: const Duration(seconds: 30),
           lineReached: 19,
@@ -42,7 +42,7 @@ void main() {
 
     test('a failed run names the alarm and asks for attention', () {
       final outcome = runOutcomeOf(
-        ProgramExecutionError(
+        ProgramRunError(
           programFile: part,
           alarmCode: 2,
           lineReached: 4,
@@ -54,7 +54,7 @@ void main() {
       expect(outcome.attention?.type, UserTaskType.error);
     });
 
-    final eStopped = ProgramExecutionError(
+    final eStopped = ProgramRunError(
       programFile: part,
       eStopped: true,
       lineReached: 4,
@@ -76,7 +76,7 @@ void main() {
       expect(outcome.needsAttention, isFalse);
     });
 
-    final machineOff = ProgramExecutionError(
+    final machineOff = ProgramRunError(
       programFile: part,
       machineOff: true,
       lineReached: 4,
@@ -105,7 +105,7 @@ void main() {
 
     test('an interrupted run says its link closed', () {
       final outcome = runOutcomeOf(
-        ProgramExecutionInterrupted(
+        ProgramRunInterrupted(
           programFile: part,
           elapsedTime: const Duration(seconds: 10),
         ),
@@ -117,7 +117,7 @@ void main() {
 
     test('states no duration it cannot show one link observed', () {
       final outcome = runOutcomeOf(
-        ProgramExecutionStopped(
+        ProgramRunStopped(
           programFile: part,
           elapsedTime: const Duration(minutes: 7),
         ),
@@ -130,7 +130,7 @@ void main() {
     // action where one exists.
     test('an outcome that names a line offers to show it', () {
       final outcome = runOutcomeOf(
-        ProgramExecutionStopped(
+        ProgramRunStopped(
           programFile: part,
           elapsedTime: const Duration(seconds: 30),
           lineReached: 19,
@@ -145,7 +145,7 @@ void main() {
 
     test('an outcome with no line offers nothing to show', () {
       final outcome = runOutcomeOf(
-        ProgramExecutionInterrupted(
+        ProgramRunInterrupted(
           programFile: part,
           elapsedTime: const Duration(seconds: 10),
         ),
@@ -158,7 +158,7 @@ void main() {
     });
 
     test('a run in progress has no outcome', () {
-      expect(runOutcomeOf(const ProgramExecutionIdle()), isNull);
+      expect(runOutcomeOf(const ProgramRunIdle()), isNull);
     });
   });
 }

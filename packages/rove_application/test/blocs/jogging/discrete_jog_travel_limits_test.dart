@@ -19,7 +19,7 @@ class _MockSystemLifecycleCubit extends Mock implements SystemLifecycleCubit {}
 class _MockMachineCoordinatesCubit extends Mock
     implements MachineCoordinatesCubit {}
 
-class _MockProgramExecutionBloc extends Mock implements ProgramExecutionBloc {}
+class _MockProgramRunBloc extends Mock implements ProgramRunBloc {}
 
 class _MockMachineMessageDistributor extends Mock
     implements MachineMessageDistributor {}
@@ -109,8 +109,8 @@ void main() {
     );
     final coordinates = _MockMachineCoordinatesCubit();
     when(() => coordinates.state).thenReturn(const MachineCoordinatesInitial());
-    final execution = _MockProgramExecutionBloc();
-    when(() => execution.state).thenReturn(const ProgramExecutionInitial());
+    final execution = _MockProgramRunBloc();
+    when(() => execution.state).thenReturn(const ProgramRunInitial());
     when(() => execution.stream).thenAnswer((_) => const Stream.empty());
     when(
       () => execution.startRefusalChanges,
@@ -125,7 +125,7 @@ void main() {
       configurationCubit: configuration,
       machineCoordinatesCubit: coordinates,
       eventJournal: journal,
-      programExecutionBloc: execution,
+      programRunBloc: execution,
       jogActivity: noJogActivity(),
     );
   });

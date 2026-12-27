@@ -129,7 +129,7 @@ class _AppIntegrationLayerState extends State<AppIntegrationLayer> {
             BlocProvider.value(value: _getIt<MachinePerformanceCubit>()),
             BlocProvider.value(value: _getIt<MachinePowerCubit>()),
             BlocProvider.value(value: _getIt<JoggingBloc>()),
-            BlocProvider.value(value: _getIt<ProgramExecutionBloc>()),
+            BlocProvider.value(value: _getIt<ProgramRunBloc>()),
             BlocProvider.value(value: _getIt<RouteManagementCubit>()),
             BlocProvider.value(value: _getIt<SettingsManagementCubit>()),
             BlocProvider.value(value: _getIt<AlarmErrorMetadataCubit>()),

@@ -32,7 +32,7 @@ void main() {
       final atConnect = offsetQueries(run);
 
       run
-        ..request(const ProgramExecutionStartRequested())
+        ..request(const ProgramRunStartRequested())
         ..report(_executing)
         // The controller accepts the G10, then dwells and reports Idle.
         ..acknowledge()
@@ -47,7 +47,7 @@ void main() {
         ..acknowledge()
         ..comeToRest();
 
-      expect(run.ended, isA<ProgramExecutionCompleted>());
+      expect(run.ended, isA<ProgramRunCompleted>());
       expect(offsetQueries(run), atConnect + 1);
     });
   });

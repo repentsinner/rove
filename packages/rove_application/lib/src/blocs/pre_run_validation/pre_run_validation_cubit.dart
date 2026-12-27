@@ -15,7 +15,7 @@ import '../../services/jog_activity.dart';
 import '../../services/pre_run_validation_gate.dart';
 import '../machine_configuration_cubit.dart';
 import '../machine_coordinates_cubit.dart';
-import '../program_execution/program_execution_bloc.dart';
+import '../program_run/program_run_bloc.dart';
 import '../state_changes.dart';
 import '../system_lifecycle/system_lifecycle_cubit.dart';
 import '../system_lifecycle/system_lifecycle_state.dart';
@@ -46,7 +46,7 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
   final SystemLifecycleCubit _systemLifecycleCubit;
   final MachineConfigurationCubit _machineConfigCubit;
   final MachineCoordinatesCubit _machineCoordinatesCubit;
-  final ProgramExecutionBloc _programExecutionBloc;
+  final ProgramRunBloc _programRunBloc;
   final EnvelopeViolationChecker _envelopeChecker;
 
   /// Stage 2 validators, one per program pacing.
@@ -150,7 +150,7 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
   StreamSubscription<SystemLifecycleState>? _lifecycleSub;
   StreamSubscription<MachineConfigurationState>? _configSub;
   StreamSubscription<MachineCoordinatesState>? _coordinatesSub;
-  StreamSubscription<Change<ProgramExecutionState>>? _executionSub;
+  StreamSubscription<Change<ProgramRunState>>? _executionSub;
   StreamSubscription<void>? _factCacheSub;
   StreamSubscription<void>? _jogSub;
 
@@ -192,7 +192,7 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
     required SystemLifecycleCubit systemLifecycleCubit,
     required MachineConfigurationCubit machineConfigCubit,
     required MachineCoordinatesCubit machineCoordinatesCubit,
-    required ProgramExecutionBloc programExecutionBloc,
+    required ProgramRunBloc programRunBloc,
     required EnvelopeViolationChecker envelopeChecker,
     Map<ProgramPacing, ControllerProgramValidator> controllerValidators =
         const {},
@@ -207,7 +207,7 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
        _systemLifecycleCubit = systemLifecycleCubit,
        _machineConfigCubit = machineConfigCubit,
        _machineCoordinatesCubit = machineCoordinatesCubit,
-       _programExecutionBloc = programExecutionBloc,
+       _programRunBloc = programRunBloc,
        _envelopeChecker = envelopeChecker,
        _controllerValidators = controllerValidators,
        _communicationRepository = communicationRepository,
@@ -227,9 +227,7 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
     _coordinatesSub = _machineCoordinatesCubit.stream.listen(
       _onCoordinatesChanged,
     );
-    _executionSub = _programExecutionBloc.changes.listen(
-      _onExecutionStateChanged,
-    );
+    _executionSub = _programRunBloc.changes.listen(_onExecutionStateChanged);
     _jogSub = _jogActivity?.changes.listen((_) => _onConditionsChanged());
     _factCacheSub = _factCache?.changes.listen((_) {
       if (isClosed) return;
@@ -258,7 +256,7 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
   /// the program assumes.
   StartModes _startModes() => PreRunValidationPolicy.startModes(
     held: _heldStartModes,
-    runHoldsLink: _programExecutionBloc.state.holdsLink,
+    runHoldsLink: _programRunBloc.state.holdsLink,
     validationHoldsMachine: _validationHoldsMachine,
     modalState: _factCache?.modalState,
     assumed: _assumedFields,
@@ -270,14 +268,14 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
   ///
   /// A check parses a shape not yet parsed in [startModes], and reads the
   /// key again from that parse. The run's owner publishes where a run
-  /// began ([ProgramExecutionBloc.runStartPosition]).
+  /// began ([ProgramRunBloc.runStartPosition]).
   StartPosition? _startPosition(GCodeFile program, StartModes startModes) =>
       PreRunValidationPolicy.startPosition(
         dependsOnStart: _parseIn(program, startModes)?.dependsOnStartPosition,
         validationHoldsMachine: _validationHoldsMachine,
         validationStart: _stage1Memo?.key.start,
-        runStart: _programExecutionBloc.runStartPosition,
-        runHoldsLink: _programExecutionBloc.state.holdsLink,
+        runStart: _programRunBloc.runStartPosition,
+        runHoldsLink: _programRunBloc.state.holdsLink,
         machinePosition: _machineCoordinatesCubit.state.machinePosition,
         atRest: PreRunValidationPolicy.atRestForStart(
           controllerAtRest: _systemLifecycleCubit.state.lifecycle.isAtRest,
@@ -476,11 +474,11 @@ class PreRunValidationCubit extends Cubit<PreRunValidationState> {
         machineFreeToRun: _isMachineConnectedAndIdle(),
       );
 
-  void _onExecutionStateChanged(Change<ProgramExecutionState> change) {
+  void _onExecutionStateChanged(Change<ProgramRunState> change) {
     final execState = change.nextState;
-    if (execState is ProgramExecutionStarting ||
-        execState is ProgramExecutionRunning ||
-        execState is ProgramExecutionToolChange) {
+    if (execState is ProgramRunStarting ||
+        execState is ProgramRunning ||
+        execState is ProgramRunToolChange) {
       if (_cancelValidation()) _settleOnStage1();
     }
 

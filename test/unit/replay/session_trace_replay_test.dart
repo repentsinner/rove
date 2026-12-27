@@ -1,10 +1,10 @@
 import 'package:cnc_machine_domain/testing.dart';
 import 'package:grblhal_protocol/grblhal_protocol.dart'
     show GrblMessageParser, GrblRealtimeReportParser;
-import 'package:rove_domain/rove_domain.dart';
 import 'package:rove_backend_grblhal/src/grblhal_backend_parser.dart';
 import 'package:rove_backend_grblhal/src/grblhal_message_translator.dart';
 import 'package:rove_backend_linuxcnc/src/linuxcnc_backend_parser.dart';
+import 'package:rove_domain/rove_domain.dart';
 import 'package:test/test.dart';
 
 import '../../utils/empty_alarm_error_metadata.dart';

@@ -61,7 +61,7 @@ class RovePresentationPackageModule extends _i526.MicroPackageModule {
     gh.lazySingleton<_i232.RunJobPanelCubit>(
       () => presentationModule.runJobPanelCubit(
         gh<_i727.FileManagementBloc>(),
-        gh<_i727.ProgramExecutionBloc>(),
+        gh<_i727.ProgramRunBloc>(),
         gh<_i727.SystemLifecycleCubit>(),
         gh<_i727.MachineConfigurationCubit>(),
         gh<_i727.SceneManager>(),
@@ -70,7 +70,7 @@ class RovePresentationPackageModule extends _i526.MicroPackageModule {
     gh.lazySingleton<_i1042.GCodeOverlayViewCubit>(
       () => presentationModule.gCodeOverlayViewCubit(
         gh<_i727.FileManagementBloc>(),
-        gh<_i727.ProgramExecutionBloc>(),
+        gh<_i727.ProgramRunBloc>(),
         gh<_i330.InlayHintSettingsCubit>(),
       ),
     );

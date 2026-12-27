@@ -70,7 +70,7 @@ bool _sameProfile(ExecutionTimeProfile? a, ExecutionTimeProfile? b) =>
 
 void main() {
   late _MockConfiguration configuration;
-  late ProgramExecutionBloc bloc;
+  late ProgramRunBloc bloc;
 
   setUp(() {
     final useCase = _MockUseCase();
@@ -93,7 +93,7 @@ void main() {
       () => configuration.state,
     ).thenReturn(const MachineConfigurationInitial());
 
-    bloc = ProgramExecutionBloc(
+    bloc = ProgramRunBloc(
       machineCoordinatesCubit: NoMachinePosition(),
       programExecutionUseCase: useCase,
       userTasksRepository: _MockUserTasks(),

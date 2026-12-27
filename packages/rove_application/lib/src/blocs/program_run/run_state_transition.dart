@@ -1,11 +1,11 @@
 import 'package:rove_domain/rove_domain.dart';
 
-import 'program_execution_bloc.dart';
+import 'program_run_bloc.dart';
 
 /// What follows a run's status, for the state shown when it arrives.
 final class RunStateTransition {
   /// The states to show, in order. Empty when the status changes nothing.
-  final List<ProgramExecutionState> states;
+  final List<ProgramRunState> states;
 
   /// Whether the status is the outcome of a run no state shows any more.
   /// The app ended that run itself, so the outcome is answered and
@@ -43,7 +43,7 @@ typedef RunFacts = ({
 /// caller knows it. Without it the run was already going, so its cursor
 /// starts on [reportedLine].
 RunStateTransition runStateTransition(
-  ProgramExecutionState current,
+  ProgramRunState current,
   RunStatus status, {
   required ProgramRunPlan? startedPlan,
   required ProgramRunPlan? runnerPlan,
@@ -52,12 +52,12 @@ RunStateTransition runStateTransition(
   required DateTime now,
   DateTime? at,
 }) {
-  List<ProgramExecutionState> underWay({required bool running}) {
+  List<ProgramRunState> underWay({required bool running}) {
     final shown = _shownUnderWay(
       current,
       running: running,
       plan: switch (current) {
-        ProgramExecutionStarting() => startedPlan,
+        ProgramRunStarting() => startedPlan,
         _ => startPending ? null : runnerPlan,
       },
       reportedLine: reportedLine,
@@ -74,19 +74,19 @@ RunStateTransition runStateTransition(
 
   // The steps that bring a state behind the run up to running, and what
   // [next] makes of the running run.
-  List<ProgramExecutionState> fromRunning(
-    ProgramExecutionState Function(ProgramExecutionRunning run) next,
+  List<ProgramRunState> fromRunning(
+    ProgramRunState Function(ProgramRunning run) next,
   ) {
-    final steps = current is ProgramExecutionRunning
-        ? const <ProgramExecutionState>[]
+    final steps = current is ProgramRunning
+        ? const <ProgramRunState>[]
         : underWay(running: true);
     final run = steps.lastOrNull ?? current;
-    return [...steps, if (run is ProgramExecutionRunning) next(run)];
+    return [...steps, if (run is ProgramRunning) next(run)];
   }
 
   final facts = runInProgress(current);
   RunStateTransition ending(
-    List<ProgramExecutionState> Function(RunFacts run) states,
+    List<ProgramRunState> Function(RunFacts run) states,
   ) => facts == null
       ? const RunStateTransition.answersEndedRun()
       : RunStateTransition(states(facts));
@@ -102,7 +102,7 @@ RunStateTransition runStateTransition(
     ),
     RunPaused() => RunStateTransition(underWay(running: false)),
     RunToolChange() => RunStateTransition([
-      if (facts != null && current is! ProgramExecutionToolChange)
+      if (facts != null && current is! ProgramRunToolChange)
         ...fromRunning(_toolChangeFrom),
     ]),
     RunAborting() => RunStateTransition([
@@ -113,8 +113,8 @@ RunStateTransition runStateTransition(
     ),
     RunStopped() => ending(
       (run) => [
-        ProgramExecutionStopping(programFile: run.programFile, stopTime: now),
-        ProgramExecutionStopped(
+        ProgramRunStopping(programFile: run.programFile, stopTime: now),
+        ProgramRunStopped(
           programFile: run.programFile,
           elapsedTime: now.difference(run.startTime),
           lineReached: run.lineReached,
@@ -126,13 +126,13 @@ RunStateTransition runStateTransition(
       (run) => [_abortedFrom(run, haltedBy: haltedBy)],
     ),
     RunAborted() => ending(
-      (run) => current is ProgramExecutionAborting
+      (run) => current is ProgramRunAborting
           ? [_abortedFrom(run)]
           : fromRunning((run) => _abortedFrom(runInProgress(run)!)),
     ),
     RunFailed(:final halt, :final alarmCode) => ending(
       (run) => [
-        ProgramExecutionError(
+        ProgramRunError(
           programFile: run.programFile,
           alarmCode: alarmCode,
           eStopped: halt == MachineHalt.eStop,
@@ -144,41 +144,39 @@ RunStateTransition runStateTransition(
       ],
     ),
     RunStartRefused() => ending(
-      (_) => [
-        if (current is ProgramExecutionStarting) const ProgramExecutionIdle(),
-      ],
+      (_) => [if (current is ProgramRunStarting) const ProgramRunIdle()],
     ),
   };
 }
 
 /// The facts an outcome keeps of the run in progress in [execution], or
 /// null when no run is in progress.
-RunFacts? runInProgress(ProgramExecutionState execution) => switch (execution) {
-  ProgramExecutionStarting(:final programFile, :final startTime) => (
+RunFacts? runInProgress(ProgramRunState execution) => switch (execution) {
+  ProgramRunStarting(:final programFile, :final startTime) => (
     programFile: programFile,
     startTime: startTime,
     lineReached: null,
     errorCount: 0,
   ),
-  ProgramExecutionRunning(
+  ProgramRunning(
     :final programFile,
     :final startTime,
     :final currentLineIndex,
     :final streamingErrors,
   ) ||
-  ProgramExecutionPaused(
+  ProgramRunPaused(
     :final programFile,
     :final startTime,
     :final currentLineIndex,
     :final streamingErrors,
   ) ||
-  ProgramExecutionToolChange(
+  ProgramRunToolChange(
     :final programFile,
     :final startTime,
     :final currentLineIndex,
     :final streamingErrors,
   ) ||
-  ProgramExecutionAborting(
+  ProgramRunAborting(
     :final programFile,
     :final startTime,
     :final currentLineIndex,
@@ -189,13 +187,13 @@ RunFacts? runInProgress(ProgramExecutionState execution) => switch (execution) {
     lineReached: currentLineIndex,
     errorCount: streamingErrors.length,
   ),
-  ProgramExecutionInitial() ||
-  ProgramExecutionIdle() ||
-  ProgramExecutionStopping() ||
-  ProgramExecutionStopped() ||
-  ProgramExecutionCompleted() ||
-  ProgramExecutionError() ||
-  ProgramExecutionInterrupted() => null,
+  ProgramRunInitial() ||
+  ProgramRunIdle() ||
+  ProgramRunStopping() ||
+  ProgramRunStopped() ||
+  ProgramRunCompleted() ||
+  ProgramRunError() ||
+  ProgramRunInterrupted() => null,
 };
 
 /// The state a run its runner reports under way is shown in: running when
@@ -204,8 +202,8 @@ RunFacts? runInProgress(ProgramExecutionState execution) => switch (execution) {
 ///
 /// A run not shown yet takes [plan], and is not shown without one. A run
 /// already shown follows the runner between running and paused.
-ProgramExecutionState? _shownUnderWay(
-  ProgramExecutionState current, {
+ProgramRunState? _shownUnderWay(
+  ProgramRunState current, {
   required bool running,
   required ProgramRunPlan? plan,
   required LineNumberUpdate reportedLine,
@@ -213,9 +211,7 @@ ProgramExecutionState? _shownUnderWay(
   required DateTime? at,
 }) {
   switch (current) {
-    case ProgramExecutionInitial() ||
-        ProgramExecutionIdle() ||
-        ProgramExecutionStarting():
+    case ProgramRunInitial() || ProgramRunIdle() || ProgramRunStarting():
       if (plan == null) return null;
       final run = _runningFromPlan(
         plan,
@@ -224,32 +220,32 @@ ProgramExecutionState? _shownUnderWay(
         at: at,
       );
       return running ? run : _pausedFrom(run);
-    case ProgramExecutionRunning():
+    case ProgramRunning():
       return running ? current : _pausedFrom(current);
     case final HeldRun held:
       return running ? _runningFrom(held, now: now) : current;
-    case ProgramExecutionAborting() ||
-        ProgramExecutionStopping() ||
-        ProgramExecutionStopped() ||
-        ProgramExecutionCompleted() ||
-        ProgramExecutionError() ||
-        ProgramExecutionInterrupted():
+    case ProgramRunAborting() ||
+        ProgramRunStopping() ||
+        ProgramRunStopped() ||
+        ProgramRunCompleted() ||
+        ProgramRunError() ||
+        ProgramRunInterrupted():
       return null;
   }
 }
 
 /// [steps] with the end of the feed after them, when [finishing] and the
 /// run they lead to, or [current], does not show it yet.
-List<ProgramExecutionState> _finished(
-  ProgramExecutionState current,
-  List<ProgramExecutionState> steps,
+List<ProgramRunState> _finished(
+  ProgramRunState current,
+  List<ProgramRunState> steps,
   bool finishing, {
   required DateTime now,
 }) {
   final run = steps.lastOrNull ?? current;
   return [
     ...steps,
-    if (finishing && run is ProgramExecutionRunning && !run.streamingComplete)
+    if (finishing && run is ProgramRunning && !run.streamingComplete)
       run.copyWith(streamingComplete: true, lastUpdate: now),
   ];
 }
@@ -263,7 +259,7 @@ List<ProgramExecutionState> _finished(
 /// well into the program, so its cursor starts on [reportedLine], or on
 /// the holding command after it when the controller reports a hold with
 /// motion drained (§spec:program-execution, held line).
-ProgramExecutionRunning _runningFromPlan(
+ProgramRunning _runningFromPlan(
   ProgramRunPlan plan, {
   required LineNumberUpdate reportedLine,
   required DateTime now,
@@ -272,7 +268,7 @@ ProgramExecutionRunning _runningFromPlan(
   final startTime = at ?? now;
   final reported = reportedLine.lineNumber;
 
-  return ProgramExecutionRunning(
+  return ProgramRunning(
     programFile: plan.program,
     totalCommands: plan.totalCommands,
     commandsSent: 0,
@@ -301,28 +297,27 @@ ProgramExecutionRunning _runningFromPlan(
 /// (§spec:execution-pacing, §spec:memoized-derivations): a run first shown
 /// without its bytes takes them once the app holds them, and keeps its
 /// start time and position. [shown] itself otherwise.
-ProgramExecutionState _withProgramOf(
+ProgramRunState _withProgramOf(
   ProgramRunPlan? plan,
-  ProgramExecutionState shown, {
+  ProgramRunState shown, {
   required DateTime now,
 }) {
   if (plan == null) return shown;
 
-  ProgramExecutionRunning withProgram(ProgramExecutionRunning run) =>
-      run.copyWith(
-        programFile: plan.program,
-        totalCommands: plan.totalCommands,
-        programLines: plan.programLines,
-        reportedLines: plan.reportedLines,
-        commandToMotionIndex: plan.commandToMotionIndex,
-        totalMotionCommands: plan.totalMotionCommands,
-        lastUpdate: now,
-      );
+  ProgramRunning withProgram(ProgramRunning run) => run.copyWith(
+    programFile: plan.program,
+    totalCommands: plan.totalCommands,
+    programLines: plan.programLines,
+    reportedLines: plan.reportedLines,
+    commandToMotionIndex: plan.commandToMotionIndex,
+    totalMotionCommands: plan.totalMotionCommands,
+    lastUpdate: now,
+  );
   return switch (shown) {
-    ProgramExecutionRunning(:final programFile)
+    ProgramRunning(:final programFile)
         when !identical(programFile, plan.program) =>
       withProgram(shown),
-    ProgramExecutionPaused(:final programFile)
+    ProgramRunPaused(:final programFile)
         when !identical(programFile, plan.program) =>
       _pausedFrom(withProgram(_runningFrom(shown, now: now))),
     _ => shown,
@@ -330,25 +325,24 @@ ProgramExecutionState _withProgramOf(
 }
 
 /// A paused run with the program and cursor of [source].
-ProgramExecutionPaused _pausedFrom(ProgramExecutionRunning source) =>
-    ProgramExecutionPaused(
-      programFile: source.programFile,
-      totalCommands: source.totalCommands,
-      commandsSent: source.commandsSent,
-      commandsAcknowledged: source.commandsAcknowledged,
-      streamingErrors: source.streamingErrors,
-      startTime: source.startTime,
-      currentLineIndex: source.currentLineIndex,
-      reportedLines: source.reportedLines,
-      programLines: source.programLines,
-      commandToMotionIndex: source.commandToMotionIndex,
-      totalMotionCommands: source.totalMotionCommands,
-    );
+ProgramRunPaused _pausedFrom(ProgramRunning source) => ProgramRunPaused(
+  programFile: source.programFile,
+  totalCommands: source.totalCommands,
+  commandsSent: source.commandsSent,
+  commandsAcknowledged: source.commandsAcknowledged,
+  streamingErrors: source.streamingErrors,
+  startTime: source.startTime,
+  currentLineIndex: source.currentLineIndex,
+  reportedLines: source.reportedLines,
+  programLines: source.programLines,
+  commandToMotionIndex: source.commandToMotionIndex,
+  totalMotionCommands: source.totalMotionCommands,
+);
 
 /// A running run with the program and cursor of [source], a state that
 /// held it.
-ProgramExecutionRunning _runningFrom(HeldRun source, {required DateTime now}) =>
-    ProgramExecutionRunning(
+ProgramRunning _runningFrom(HeldRun source, {required DateTime now}) =>
+    ProgramRunning(
       lastUpdate: now,
       programFile: source.programFile,
       totalCommands: source.totalCommands,
@@ -365,8 +359,8 @@ ProgramExecutionRunning _runningFrom(HeldRun source, {required DateTime now}) =>
 
 /// A tool change under [running]: the controller waits on the operator,
 /// and the run's runner has stopped whatever feed it has.
-ProgramExecutionToolChange _toolChangeFrom(ProgramExecutionRunning running) =>
-    ProgramExecutionToolChange(
+ProgramRunToolChange _toolChangeFrom(ProgramRunning running) =>
+    ProgramRunToolChange(
       programFile: running.programFile,
       totalCommands: running.totalCommands,
       commandsSent: running.commandsSent,
@@ -383,10 +377,10 @@ ProgramExecutionToolChange _toolChangeFrom(ProgramExecutionRunning running) =>
 /// The aborting phase of [running] (§spec:linuxcnc-program-execution): the
 /// interpreter faulted, and committed motion drains to rest. The cursor
 /// keeps tracking through the drain, so the state carries what it reads.
-ProgramExecutionAborting _abortingFrom(
-  ProgramExecutionRunning running,
+ProgramRunAborting _abortingFrom(
+  ProgramRunning running,
   RunAborting aborting,
-) => ProgramExecutionAborting(
+) => ProgramRunAborting(
   readFrontierLineIndex: aborting.faultLineIndex,
   controllerMessage: aborting.controllerMessage,
   programFile: running.programFile,
@@ -400,10 +394,10 @@ ProgramExecutionAborting _abortingFrom(
 );
 
 /// [running] run to the end of its program, with the machine at rest.
-ProgramExecutionCompleted _completedFrom(
-  ProgramExecutionRunning running, {
+ProgramRunCompleted _completedFrom(
+  ProgramRunning running, {
   required DateTime now,
-}) => ProgramExecutionCompleted(
+}) => ProgramRunCompleted(
   programFile: running.programFile,
   totalCommands: running.totalCommands,
   streamingErrors: running.streamingErrors,
@@ -415,8 +409,8 @@ ProgramExecutionCompleted _completedFrom(
 /// A run the controller ended short of the program's end, with the machine
 /// at rest: by itself, or on a halt ([haltedBy]). The executing line is
 /// the resting line, the true position the machine halted at.
-ProgramExecutionError _abortedFrom(RunFacts run, {MachineHalt? haltedBy}) =>
-    ProgramExecutionError(
+ProgramRunError _abortedFrom(RunFacts run, {MachineHalt? haltedBy}) =>
+    ProgramRunError(
       programFile: run.programFile,
       eStopped: haltedBy == MachineHalt.eStop,
       machineOff: haltedBy == MachineHalt.machineOff,

@@ -32,12 +32,9 @@ FileManagementState _fileState(GCodeFile file) {
   );
 }
 
-ProgramExecutionRunning _runningState({
-  required GCodeFile file,
-  int? currentLineIndex,
-}) {
+ProgramRunning _runningState({required GCodeFile file, int? currentLineIndex}) {
   final lines = file.content.split('\n');
-  return ProgramExecutionRunning(
+  return ProgramRunning(
     programFile: file,
     totalCommands: lines.length,
     commandsSent: 1,
@@ -49,12 +46,12 @@ ProgramExecutionRunning _runningState({
   );
 }
 
-ProgramExecutionPaused _pausedState({
+ProgramRunPaused _pausedState({
   required GCodeFile file,
   int? currentLineIndex,
 }) {
   final lines = file.content.split('\n');
-  return ProgramExecutionPaused(
+  return ProgramRunPaused(
     programFile: file,
     totalCommands: lines.length,
     commandsSent: 1,
@@ -65,20 +62,18 @@ ProgramExecutionPaused _pausedState({
   );
 }
 
-ProgramExecutionError _errorState({
-  required GCodeFile file,
-  int? lineReached,
-}) => ProgramExecutionError(
-  programFile: file,
-  lineReached: lineReached,
-  startTime: DateTime.now(),
-);
+ProgramRunError _errorState({required GCodeFile file, int? lineReached}) =>
+    ProgramRunError(
+      programFile: file,
+      lineReached: lineReached,
+      startTime: DateTime.now(),
+    );
 
 /// Build a [GCodeOverlayViewState] from optional components, using
 /// defaults for unspecified fields.
 GCodeOverlayViewState _overlayViewState({
   FileManagementState? fileState,
-  ProgramExecutionState? executionState,
+  ProgramRunState? executionState,
   InlayHintSettings? hintSettings,
   int? revealLine,
 }) => projectOverlayView(
@@ -166,7 +161,7 @@ void main() {
       when(() => overlayView.state).thenReturn(
         _overlayViewState(
           fileState: _fileState(file),
-          executionState: ProgramExecutionAborting(
+          executionState: ProgramRunAborting(
             programFile: file,
             startTime: DateTime.now(),
             currentLineIndex: 1,

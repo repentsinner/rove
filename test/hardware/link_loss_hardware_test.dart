@@ -6,8 +6,6 @@ library;
 import 'dart:async';
 
 import 'package:logging/logging.dart';
-import 'package:rove_application/rove_application.dart';
-import 'package:rove_domain/rove_domain.dart';
 import 'package:rove_backend_grblhal/src/grblhal_initialization.dart';
 import 'package:rove_backend_grblhal/src/grblhal_initialization_tasks.dart';
 import 'package:test/test.dart';

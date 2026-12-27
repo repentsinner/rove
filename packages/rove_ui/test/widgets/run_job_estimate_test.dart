@@ -25,7 +25,7 @@ void main() {
     elapsedObserved: elapsedObserved,
     moveProgress: moveProgress,
     selectedFile: file,
-    programExecutionState: ProgramExecutionRunning(
+    programRunState: ProgramRunning(
       programFile: file,
       totalCommands: 10,
       commandsSent: 0,

@@ -11,8 +11,8 @@ import '../blocs/machine_performance_cubit.dart';
 import '../blocs/machine_safety_cubit.dart';
 import '../blocs/pre_run_validation/pre_run_validation_cubit.dart';
 import '../blocs/pre_run_validation/pre_run_validation_state.dart';
-import '../blocs/program_execution/execution_cursor.dart';
-import '../blocs/program_execution/program_execution_bloc.dart';
+import '../blocs/program_run/execution_cursor.dart';
+import '../blocs/program_run/program_run_bloc.dart';
 import '../blocs/route_management/route_management_cubit.dart';
 import '../blocs/route_management/route_management_state.dart';
 import '../blocs/system_lifecycle/system_lifecycle_cubit.dart';
@@ -216,13 +216,13 @@ class LifecycleSceneContributor
 
 /// The execution cursor from the program execution bloc.
 class ProgramExecutionSceneContributor
-    extends _StreamSceneContributor<ProgramExecutionState> {
+    extends _StreamSceneContributor<ProgramRunState> {
   ProgramExecutionSceneContributor(this._bloc);
 
-  final ProgramExecutionBloc _bloc;
+  final ProgramRunBloc _bloc;
 
   @override
-  Stream<ProgramExecutionState> get states => _bloc.stream;
+  Stream<ProgramRunState> get states => _bloc.stream;
 
   @override
   String get source => 'Program execution';
@@ -234,7 +234,7 @@ class ProgramExecutionSceneContributor
   // where committed motion is still draining and the visualizer keeps
   // following the machine to its resting line rather than freezing.
   @override
-  ScenePatch translate(ProgramExecutionState state) => ExecutionPatch(
+  ScenePatch translate(ProgramRunState state) => ExecutionPatch(
     cursor: resolveExecutionCursor(state),
     clearsProgress: !state.keepsRun,
     runPhase: runPhaseOf(state),
@@ -243,19 +243,19 @@ class ProgramExecutionSceneContributor
   );
 
   /// The program the run in [state] executes, or null with no run.
-  static GCodeFile? _runProgram(ProgramExecutionState state) => switch (state) {
+  static GCodeFile? _runProgram(ProgramRunState state) => switch (state) {
     // A stop sent with no run of Rove's names no program.
-    ProgramExecutionStarting(:final GCodeFile? programFile) ||
-    ProgramExecutionRunning(:final GCodeFile? programFile) ||
-    ProgramExecutionPaused(:final GCodeFile? programFile) ||
-    ProgramExecutionToolChange(:final GCodeFile? programFile) ||
-    ProgramExecutionAborting(:final GCodeFile? programFile) ||
-    ProgramExecutionError(:final GCodeFile? programFile) ||
-    ProgramExecutionInterrupted(:final GCodeFile? programFile) ||
-    ProgramExecutionCompleted(:final GCodeFile? programFile) ||
-    ProgramExecutionStopping(:final GCodeFile? programFile) ||
-    ProgramExecutionStopped(:final GCodeFile? programFile) => programFile,
-    ProgramExecutionInitial() || ProgramExecutionIdle() => null,
+    ProgramRunStarting(:final GCodeFile? programFile) ||
+    ProgramRunning(:final GCodeFile? programFile) ||
+    ProgramRunPaused(:final GCodeFile? programFile) ||
+    ProgramRunToolChange(:final GCodeFile? programFile) ||
+    ProgramRunAborting(:final GCodeFile? programFile) ||
+    ProgramRunError(:final GCodeFile? programFile) ||
+    ProgramRunInterrupted(:final GCodeFile? programFile) ||
+    ProgramRunCompleted(:final GCodeFile? programFile) ||
+    ProgramRunStopping(:final GCodeFile? programFile) ||
+    ProgramRunStopped(:final GCodeFile? programFile) => programFile,
+    ProgramRunInitial() || ProgramRunIdle() => null,
   };
 }
 
@@ -410,7 +410,7 @@ class CubitSceneSnapshots implements SceneSnapshots {
     required MachineCoordinatesCubit coordinates,
     required RouteManagementCubit routes,
     required SystemLifecycleCubit lifecycle,
-    required ProgramExecutionBloc execution,
+    required ProgramRunBloc execution,
     required MachinePerformanceCubit performance,
   }) : _coordinates = coordinates,
        _routes = routes,
@@ -421,7 +421,7 @@ class CubitSceneSnapshots implements SceneSnapshots {
   final MachineCoordinatesCubit _coordinates;
   final RouteManagementCubit _routes;
   final SystemLifecycleCubit _lifecycle;
-  final ProgramExecutionBloc _execution;
+  final ProgramRunBloc _execution;
   final MachinePerformanceCubit _performance;
 
   @override
@@ -468,7 +468,7 @@ List<SceneInputContributor> cubitSceneContributors({
   required MachineConfigurationCubit configuration,
   required MachineCoordinatesCubit coordinates,
   required SystemLifecycleCubit lifecycle,
-  required ProgramExecutionBloc execution,
+  required ProgramRunBloc execution,
   PreRunValidationCubit? validation,
   ZReferenceChainCubit? zReferenceChain,
   ProfileRepository? profiles,

@@ -9,22 +9,20 @@ void main() {
     lineCount: 1,
   );
 
-  ProgramExecutionRunning running({
-    required int totalCommands,
-    int? currentLineIndex,
-  }) => ProgramExecutionRunning(
-    programFile: file,
-    totalCommands: totalCommands,
-    commandsSent: 0,
-    commandsAcknowledged: 0,
-    startTime: DateTime(2026),
-    lastUpdate: DateTime(2026),
-    currentLineIndex: currentLineIndex,
-  );
+  ProgramRunning running({required int totalCommands, int? currentLineIndex}) =>
+      ProgramRunning(
+        programFile: file,
+        totalCommands: totalCommands,
+        commandsSent: 0,
+        commandsAcknowledged: 0,
+        startTime: DateTime(2026),
+        lastUpdate: DateTime(2026),
+        currentLineIndex: currentLineIndex,
+      );
 
   const profileTotal = Duration(seconds: 100);
 
-  group('ProgramExecutionRunning time estimates', () {
+  group('ProgramRunning time estimates', () {
     test('remaining scales the total by remaining progress', () {
       // currentLineIndex 4 of 10 → progress 0.5 → 50s remaining.
       final state = running(totalCommands: 10, currentLineIndex: 4);

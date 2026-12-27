@@ -20,10 +20,10 @@ void main() {
     ) {
       run
         ..connect()
-        ..request(const ProgramExecutionStartRequested())
+        ..request(const ProgramRunStartRequested())
         ..report(const ActivityExecuting(context: ExecutionContext.program));
 
-      expect(run.state, isA<ProgramExecutionRunning>());
+      expect(run.state, isA<ProgramRunning>());
       expect(run.stack.bloc.runObservedWhole, isTrue);
     });
   });
@@ -35,12 +35,12 @@ void main() {
     ) {
       run
         ..connect()
-        ..request(const ProgramExecutionStartRequested())
+        ..request(const ProgramRunStartRequested())
         ..report(const ActivityExecuting(context: ExecutionContext.program))
         ..goStale()
         ..report(const ActivityExecuting(context: ExecutionContext.program));
 
-      expect(run.state, isNot(isA<ProgramExecutionIdle>()));
+      expect(run.state, isNot(isA<ProgramRunIdle>()));
       expect(run.stack.bloc.runObservedWhole, isFalse);
     });
   });

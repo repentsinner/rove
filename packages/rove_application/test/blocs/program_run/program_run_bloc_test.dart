@@ -163,11 +163,11 @@ void main() {
     lifecycleStreamController.close();
   });
 
-  ProgramExecutionBloc buildBloc({
+  ProgramRunBloc buildBloc({
     JogActivity? jogActivity,
     MachineCoordinatesCubit? machineCoordinatesCubit,
     Stream<GCodeFile?>? selectionChanges,
-  }) => ProgramExecutionBloc(
+  }) => ProgramRunBloc(
     programExecutionUseCase: mockUseCase,
     userTasksRepository: mockUserTasksRepo,
     eventJournal: journal,
@@ -182,7 +182,7 @@ void main() {
   );
 
   /// A run the state shows running, for a test of how it ends on a halt.
-  ProgramExecutionRunning shownRunningForHalt() => ProgramExecutionRunning(
+  ProgramRunning shownRunningForHalt() => ProgramRunning(
     programFile: testFile,
     totalCommands: 3,
     commandsSent: 2,
@@ -236,9 +236,9 @@ void main() {
       addTearDown(bloc.close);
       expect(bloc.runStartPosition, isNull);
 
-      bloc.add(const ProgramExecutionStartRequested());
+      bloc.add(const ProgramRunStartRequested());
       await pumpEventQueue();
-      expect(bloc.state, isA<ProgramExecutionRunning>());
+      expect(bloc.state, isA<ProgramRunning>());
       machineAt(midRun);
 
       expect(bloc.runStartPosition, atStart);
@@ -247,14 +247,14 @@ void main() {
     test('is let go when the run stops', () async {
       final bloc = buildBloc(machineCoordinatesCubit: coordinates);
       addTearDown(bloc.close);
-      bloc.add(const ProgramExecutionStartRequested());
+      bloc.add(const ProgramRunStartRequested());
       await pumpEventQueue();
 
-      bloc.add(const ProgramExecutionStopRequested());
+      bloc.add(const ProgramRunStopRequested());
       await pumpEventQueue();
 
       // A run that ends returns to idle; how it ended is an event.
-      expect(bloc.state, isA<ProgramExecutionIdle>());
+      expect(bloc.state, isA<ProgramRunIdle>());
       expect(bloc.runStartPosition, isNull);
     });
 
@@ -262,16 +262,16 @@ void main() {
         'after a run that ended in an alarm', () async {
       final bloc = buildBloc(machineCoordinatesCubit: coordinates);
       addTearDown(bloc.close);
-      bloc.add(const ProgramExecutionStartRequested());
+      bloc.add(const ProgramRunStartRequested());
       await pumpEventQueue();
       bloc.emit(
-        ProgramExecutionError(programFile: testFile, startTime: DateTime(2026)),
+        ProgramRunError(programFile: testFile, startTime: DateTime(2026)),
       );
       expect(bloc.runStartPosition, atStart, reason: 'an alarm keeps the run');
 
       // Another run the controller reports, which no start of Rove's began.
       bloc.emit(
-        ProgramExecutionRunning(
+        ProgramRunning(
           programFile: testFile,
           totalCommands: 3,
           commandsSent: 0,
@@ -294,7 +294,7 @@ void main() {
         ..report(const RunRunning());
       await pumpEventQueue();
 
-      expect(bloc.state, isA<ProgramExecutionRunning>());
+      expect(bloc.state, isA<ProgramRunning>());
       expect(bloc.runStartPosition, isNull);
     });
   });
@@ -328,8 +328,8 @@ void main() {
 
     test('in the same turn as the first reaches the use case once', () async {
       final bloc = buildBloc()
-        ..add(const ProgramExecutionStartRequested())
-        ..add(const ProgramExecutionStartRequested());
+        ..add(const ProgramRunStartRequested())
+        ..add(const ProgramRunStartRequested());
       await pumpEventQueue();
 
       verify(() => mockUseCase.startProgram()).called(1);
@@ -344,9 +344,9 @@ void main() {
     test(
       'while the first awaits its program reaches the use case once',
       () async {
-        final bloc = buildBloc()..add(const ProgramExecutionStartRequested());
+        final bloc = buildBloc()..add(const ProgramRunStartRequested());
         await pumpEventQueue();
-        bloc.add(const ProgramExecutionStartRequested());
+        bloc.add(const ProgramRunStartRequested());
         await pumpEventQueue();
 
         verify(() => mockUseCase.startProgram()).called(1);
@@ -361,7 +361,7 @@ void main() {
   });
 
   /// @spec §spec:jogging — a program does not start while a jog is active
-  blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+  blocTest<ProgramRunBloc, ProgramRunState>(
     'a start while a jog is in motion is refused and reported',
     setUp: () {
       when(() => mockLifecycleCubit.state).thenReturn(
@@ -375,8 +375,8 @@ void main() {
     build: () => buildBloc(
       jogActivity: JogActivity(FakeLinkMotionRecord(jogInMotion: true)),
     ),
-    act: (bloc) => bloc.add(const ProgramExecutionStartRequested()),
-    expect: () => <ProgramExecutionState>[],
+    act: (bloc) => bloc.add(const ProgramRunStartRequested()),
+    expect: () => <ProgramRunState>[],
     verify: (_) {
       verifyNever(() => mockUseCase.startProgram());
       expect(reported(), hasLength(1));
@@ -384,10 +384,10 @@ void main() {
   );
 
   group('ProgramLineNumberUpdated', () {
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'maps a reported N-word to the line it was sent with',
       build: () => buildBloc(),
-      seed: () => ProgramExecutionRunning(
+      seed: () => ProgramRunning(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 3,
@@ -399,7 +399,7 @@ void main() {
       ),
       act: (bloc) => bloc.add(const ProgramLineNumberUpdated(20)),
       expect: () => [
-        isA<ProgramExecutionRunning>().having(
+        isA<ProgramRunning>().having(
           (s) => s.currentLineIndex,
           'currentLineIndex',
           1,
@@ -407,10 +407,10 @@ void main() {
       ],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'a run that sent no line numbers does not read one as a file line',
       build: () => buildBloc(),
-      seed: () => ProgramExecutionRunning(
+      seed: () => ProgramRunning(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 3,
@@ -421,15 +421,15 @@ void main() {
         programLines: programLines,
       ),
       act: (bloc) => bloc.add(const ProgramLineNumberUpdated(2)),
-      expect: () => <ProgramExecutionState>[],
+      expect: () => <ProgramRunState>[],
     );
 
     // The Run Job pane's Elapsed reads lastUpdate, so a line-only advance
     // on a controller-paced run, which streams nothing, still moves it.
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'a line-only advance on a controller-paced run moves lastUpdate',
       build: () => buildBloc(),
-      seed: () => ProgramExecutionRunning(
+      seed: () => ProgramRunning(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 0,
@@ -441,7 +441,7 @@ void main() {
       ),
       act: (bloc) => bloc.add(const ProgramLineNumberUpdated(20)),
       expect: () => [
-        isA<ProgramExecutionRunning>().having(
+        isA<ProgramRunning>().having(
           (s) => s.lastUpdate.isAfter(DateTime(2026)),
           'lastUpdate advanced',
           isTrue,
@@ -449,10 +449,10 @@ void main() {
       ],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'ignores N-word with no mapping',
       build: () => buildBloc(),
-      seed: () => ProgramExecutionRunning(
+      seed: () => ProgramRunning(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 3,
@@ -463,21 +463,21 @@ void main() {
         programLines: programLines,
       ),
       act: (bloc) => bloc.add(const ProgramLineNumberUpdated(999)),
-      expect: () => <ProgramExecutionState>[],
+      expect: () => <ProgramRunState>[],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'ignores line number update when not in running state',
       build: () => buildBloc(),
       act: (bloc) => bloc.add(const ProgramLineNumberUpdated(10)),
-      expect: () => <ProgramExecutionState>[],
+      expect: () => <ProgramRunState>[],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'updates currentLineIndex in Paused state '
       '(distributor fires status before Ln:)',
       build: () => buildBloc(),
-      seed: () => ProgramExecutionPaused(
+      seed: () => ProgramRunPaused(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 3,
@@ -488,7 +488,7 @@ void main() {
       ),
       act: (bloc) => bloc.add(const ProgramLineNumberUpdated(20)),
       expect: () => [
-        isA<ProgramExecutionPaused>().having(
+        isA<ProgramRunPaused>().having(
           (s) => s.currentLineIndex,
           'currentLineIndex',
           1,
@@ -496,10 +496,10 @@ void main() {
       ],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'Ln: update via performance cubit reaches Paused bloc',
       build: () => buildBloc(),
-      seed: () => ProgramExecutionPaused(
+      seed: () => ProgramRunPaused(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 3,
@@ -519,7 +519,7 @@ void main() {
       },
       wait: const Duration(milliseconds: 50),
       expect: () => [
-        isA<ProgramExecutionPaused>().having(
+        isA<ProgramRunPaused>().having(
           (s) => s.currentLineIndex,
           'currentLineIndex',
           2,
@@ -540,24 +540,23 @@ void main() {
     const optionalStopLines = ['G0 X10', 'M1', 'G1 X20'];
     // Each line's motion command: the M word shares the rapid's.
     const pauseMotionIndex = {0: 0, 1: 0, 2: 1};
-    ProgramExecutionPaused pausedAt(List<String> lines) =>
-        ProgramExecutionPaused(
-          programFile: testFile,
-          totalCommands: 0,
-          commandsSent: 0,
-          commandsAcknowledged: 0,
-          startTime: DateTime(2026),
-          programLines: lines,
-          commandToMotionIndex: pauseMotionIndex,
-        );
+    ProgramRunPaused pausedAt(List<String> lines) => ProgramRunPaused(
+      programFile: testFile,
+      totalCommands: 0,
+      commandsSent: 0,
+      commandsAcknowledged: 0,
+      startTime: DateTime(2026),
+      programLines: lines,
+      commandToMotionIndex: pauseMotionIndex,
+    );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'a held line after a rapid lands the cursor on the M0',
       build: () => buildBloc(),
       seed: () => pausedAt(pauseLines),
       act: (bloc) => bloc.add(const ProgramLineNumberUpdated(1, held: true)),
       expect: () => [
-        isA<ProgramExecutionPaused>().having(
+        isA<ProgramRunPaused>().having(
           (s) => s.currentLineIndex,
           'currentLineIndex',
           1,
@@ -565,13 +564,13 @@ void main() {
       ],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'a pause mid-move leaves the cursor on the move',
       build: () => buildBloc(),
       seed: () => pausedAt(pauseLines),
       act: (bloc) => bloc.add(const ProgramLineNumberUpdated(1)),
       expect: () => [
-        isA<ProgramExecutionPaused>().having(
+        isA<ProgramRunPaused>().having(
           (s) => s.currentLineIndex,
           'currentLineIndex',
           0,
@@ -579,10 +578,10 @@ void main() {
       ],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'an M1 run past with optional stop off does not advance the cursor',
       build: () => buildBloc(),
-      seed: () => ProgramExecutionRunning(
+      seed: () => ProgramRunning(
         programFile: testFile,
         totalCommands: 0,
         commandsSent: 0,
@@ -595,7 +594,7 @@ void main() {
       // The interpreter reads on past the M1, so no hold is reported.
       act: (bloc) => bloc.add(const ProgramLineNumberUpdated(1)),
       expect: () => [
-        isA<ProgramExecutionRunning>().having(
+        isA<ProgramRunning>().having(
           (s) => s.currentLineIndex,
           'currentLineIndex',
           0,
@@ -605,7 +604,7 @@ void main() {
 
     // A pause that drains the queue before an M1 with optional stop off is
     // not the M1 holding: it holds only while the switch is on.
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'a held line before an M1 with optional stop on lands on the M1',
       build: () => buildBloc(),
       seed: () => pausedAt(optionalStopLines),
@@ -613,7 +612,7 @@ void main() {
         const ProgramLineNumberUpdated(1, held: true, optionalStop: true),
       ),
       expect: () => [
-        isA<ProgramExecutionPaused>().having(
+        isA<ProgramRunPaused>().having(
           (s) => s.currentLineIndex,
           'currentLineIndex',
           1,
@@ -621,7 +620,7 @@ void main() {
       ],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'optional stop reaches the bloc through the performance cubit',
       build: () => buildBloc(),
       seed: () => pausedAt(optionalStopLines),
@@ -636,7 +635,7 @@ void main() {
       ),
       wait: const Duration(milliseconds: 50),
       expect: () => [
-        isA<ProgramExecutionPaused>().having(
+        isA<ProgramRunPaused>().having(
           (s) => s.currentLineIndex,
           'currentLineIndex',
           1,
@@ -644,13 +643,13 @@ void main() {
       ],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'a held line before an M1 with optional stop off stays on the move',
       build: () => buildBloc(),
       seed: () => pausedAt(optionalStopLines),
       act: (bloc) => bloc.add(const ProgramLineNumberUpdated(1, held: true)),
       expect: () => [
-        isA<ProgramExecutionPaused>().having(
+        isA<ProgramRunPaused>().having(
           (s) => s.currentLineIndex,
           'currentLineIndex',
           0,
@@ -658,7 +657,7 @@ void main() {
       ],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'a held line reaches the bloc through the performance cubit',
       build: () => buildBloc(),
       seed: () => pausedAt(pauseLines),
@@ -669,7 +668,7 @@ void main() {
       ),
       wait: const Duration(milliseconds: 50),
       expect: () => [
-        isA<ProgramExecutionPaused>().having(
+        isA<ProgramRunPaused>().having(
           (s) => s.currentLineIndex,
           'currentLineIndex',
           1,
@@ -677,10 +676,10 @@ void main() {
       ],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'reported line maps directly to a 0-based index (no N-word map)',
       build: () => buildBloc(),
-      seed: () => ProgramExecutionRunning(
+      seed: () => ProgramRunning(
         programFile: testFile,
         totalCommands: 0,
         commandsSent: 0,
@@ -692,7 +691,7 @@ void main() {
       // motion_line 2 → file index 1 (2 − 1), no N-word lookup.
       act: (bloc) => bloc.add(const ProgramLineNumberUpdated(2)),
       expect: () => [
-        isA<ProgramExecutionRunning>().having(
+        isA<ProgramRunning>().having(
           (s) => s.currentLineIndex,
           'currentLineIndex',
           1,
@@ -705,8 +704,8 @@ void main() {
   // tells an abort from a finish by the line the interpreter read. The bloc
   // shows what the runner reports, and cites the line the machine rests at.
   group('abort-aware completion (§spec:linuxcnc-program-execution)', () {
-    ProgramExecutionRunning runningControllerPaced({int? currentLineIndex}) =>
-        ProgramExecutionRunning(
+    ProgramRunning runningControllerPaced({int? currentLineIndex}) =>
+        ProgramRunning(
           programFile: testFile,
           totalCommands: 0,
           commandsSent: 0,
@@ -719,7 +718,7 @@ void main() {
 
     // The runner ends its run as an abort when the machine turns off
     // under it, and names the line the interpreter had read.
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'a run its runner reports aborted on the machine turning off ends as '
       'machine off, through the abort task',
       build: buildBloc,
@@ -729,13 +728,13 @@ void main() {
       ),
       wait: const Duration(milliseconds: 50),
       expect: () => [
-        isA<ProgramExecutionError>()
+        isA<ProgramRunError>()
             .having((s) => s.machineOff, 'machineOff', isTrue)
             .having((s) => s.eStopped, 'eStopped', isFalse)
             .having((s) => s.alarmCode, 'alarmCode', isNull)
             .having((s) => s.lineReached, 'lineReached', 0)
             .having((s) => s.errorCount, 'errorCount', 1),
-        isA<ProgramExecutionIdle>(),
+        isA<ProgramRunIdle>(),
       ],
       verify: (_) {
         expect(
@@ -758,7 +757,7 @@ void main() {
       },
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'a run its runner reports aborted on an e-stop ends as e-stopped, '
       'through the abort task',
       build: buildBloc,
@@ -768,12 +767,12 @@ void main() {
       ),
       wait: const Duration(milliseconds: 50),
       expect: () => [
-        isA<ProgramExecutionError>()
+        isA<ProgramRunError>()
             .having((s) => s.eStopped, 'eStopped', isTrue)
             .having((s) => s.machineOff, 'machineOff', isFalse)
             .having((s) => s.lineReached, 'lineReached', 1)
             .having((s) => s.errorCount, 'errorCount', 1),
-        isA<ProgramExecutionIdle>(),
+        isA<ProgramRunIdle>(),
       ],
       verify: (_) {
         expect(
@@ -799,10 +798,10 @@ void main() {
     );
 
     // A run that was held when the halt came has no line read to cite.
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'an abort on an e-stop with no line read cites the resting line alone',
       build: buildBloc,
-      seed: () => ProgramExecutionPaused(
+      seed: () => ProgramRunPaused(
         programFile: testFile,
         totalCommands: 0,
         commandsSent: 0,
@@ -814,10 +813,10 @@ void main() {
       act: (bloc) => run.report(const RunAborted(haltedBy: MachineHalt.eStop)),
       wait: const Duration(milliseconds: 50),
       expect: () => [
-        isA<ProgramExecutionError>()
+        isA<ProgramRunError>()
             .having((s) => s.eStopped, 'eStopped', isTrue)
             .having((s) => s.lineReached, 'lineReached', 1),
-        isA<ProgramExecutionIdle>(),
+        isA<ProgramRunIdle>(),
       ],
       verify: (_) {
         expect(
@@ -837,7 +836,7 @@ void main() {
       },
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'a run its runner reports aborted at rest is an error, not completion',
       build: buildBloc,
       seed: () => runningControllerPaced(currentLineIndex: 0),
@@ -845,12 +844,8 @@ void main() {
       act: (bloc) => run.report(const RunAborted(faultLineIndex: 1)),
       wait: const Duration(milliseconds: 50),
       expect: () => [
-        isA<ProgramExecutionError>().having(
-          (s) => s.lineReached,
-          'lineReached',
-          0,
-        ),
-        isA<ProgramExecutionIdle>(),
+        isA<ProgramRunError>().having((s) => s.lineReached, 'lineReached', 0),
+        isA<ProgramRunIdle>(),
       ],
       verify: (_) {
         expect(
@@ -870,16 +865,16 @@ void main() {
       },
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'an abort with no line read is an error all the same',
       build: buildBloc,
       seed: runningControllerPaced,
       act: (bloc) => run.report(const RunAborted()),
       wait: const Duration(milliseconds: 50),
-      expect: () => [isA<ProgramExecutionError>(), isA<ProgramExecutionIdle>()],
+      expect: () => [isA<ProgramRunError>(), isA<ProgramRunIdle>()],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'a run its runner reports aborting enters the aborting phase and '
       'surfaces the fault immediately with the interpreter line',
       build: buildBloc,
@@ -897,7 +892,7 @@ void main() {
         // Does NOT go straight to Error — the machine is still draining
         // committed motion. Aborting holds the cursor at the executing line
         // and keeps tracking.
-        isA<ProgramExecutionAborting>()
+        isA<ProgramRunAborting>()
             .having((s) => s.currentLineIndex, 'currentLineIndex', 0)
             .having((s) => s.readFrontierLineIndex, 'readFrontierLineIndex', 1)
             .having(
@@ -938,11 +933,11 @@ void main() {
       },
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'the aborting phase keeps tracking the executing line as committed '
       'motion drains',
       build: buildBloc,
-      seed: () => ProgramExecutionAborting(
+      seed: () => ProgramRunAborting(
         programFile: testFile,
         startTime: DateTime(2026),
         currentLineIndex: 0,
@@ -955,7 +950,7 @@ void main() {
       act: (bloc) => bloc.add(const ProgramLineNumberUpdated(20)),
       wait: const Duration(milliseconds: 50),
       expect: () => [
-        isA<ProgramExecutionAborting>().having(
+        isA<ProgramRunAborting>().having(
           (s) => s.currentLineIndex,
           'currentLineIndex advanced to resting line',
           1,
@@ -963,11 +958,11 @@ void main() {
       ],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'the aborting phase finalizes to Error at rest with the resting line',
       build: buildBloc,
       // The drain has carried the cursor to file line index 2 (1-based 3).
-      seed: () => ProgramExecutionAborting(
+      seed: () => ProgramRunAborting(
         programFile: testFile,
         startTime: DateTime(2026),
         currentLineIndex: 2,
@@ -985,12 +980,12 @@ void main() {
       expect: () => [
         // Error holds the cursor at the resting line (index 2), not the
         // read frontier.
-        isA<ProgramExecutionError>().having(
+        isA<ProgramRunError>().having(
           (s) => s.lineReached,
           'lineReached (resting line)',
           2,
         ),
-        isA<ProgramExecutionIdle>(),
+        isA<ProgramRunIdle>(),
       ],
       verify: (_) {
         // The finalize re-reports the abort with the resting line (1-based 3)
@@ -1022,7 +1017,7 @@ void main() {
 
     // A runner can report the fault and the rest between two reads of its
     // status, and the message is not lost with the phase the state missed.
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'an abort whose drain the state never showed still cites the message',
       build: buildBloc,
       seed: () => runningControllerPaced(currentLineIndex: 1),
@@ -1030,7 +1025,7 @@ void main() {
         const RunAborted(faultLineIndex: 1, controllerMessage: 'no tool'),
       ),
       wait: const Duration(milliseconds: 50),
-      expect: () => [isA<ProgramExecutionError>(), isA<ProgramExecutionIdle>()],
+      expect: () => [isA<ProgramRunError>(), isA<ProgramRunIdle>()],
       verify: (_) {
         expect(
           reportedMatching(
@@ -1061,7 +1056,7 @@ void main() {
 
   group('progress calculation', () {
     test('uses line-based progress when currentLineIndex is available', () {
-      final state = ProgramExecutionRunning(
+      final state = ProgramRunning(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 1,
@@ -1076,7 +1071,7 @@ void main() {
     });
 
     test('falls back to ack-based progress when no line number', () {
-      final state = ProgramExecutionRunning(
+      final state = ProgramRunning(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 1,
@@ -1090,7 +1085,7 @@ void main() {
     });
 
     test('paused state uses line-based progress when available', () {
-      final state = ProgramExecutionPaused(
+      final state = ProgramRunPaused(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 1,
@@ -1105,7 +1100,7 @@ void main() {
     test('line-based progress divides by file lines, not command count', () {
       // 5 file lines, but only 3 executable commands (comments/blank skipped
       // by the grbl N-word injector). currentLineIndex is a file-line index.
-      final state = ProgramExecutionRunning(
+      final state = ProgramRunning(
         programFile: testFile,
         totalCommands: 3, // executable-command count (grbl basis)
         commandsSent: 3,
@@ -1122,10 +1117,10 @@ void main() {
   });
 
   group('MachinePerformanceCubit subscription', () {
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'forwards Ln: updates from performance cubit as ProgramLineNumberUpdated',
       build: () => buildBloc(),
-      seed: () => ProgramExecutionRunning(
+      seed: () => ProgramRunning(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 3,
@@ -1145,7 +1140,7 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 50));
       },
       expect: () => [
-        isA<ProgramExecutionRunning>().having(
+        isA<ProgramRunning>().having(
           (s) => s.currentLineIndex,
           'currentLineIndex',
           2,
@@ -1154,12 +1149,12 @@ void main() {
     );
   });
 
-  group('stop produces ProgramExecutionStopped', () {
+  group('stop produces ProgramRunStopped', () {
     final startTime = DateTime(2026);
     late Completer<void> stopWritten;
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
-      'emits ProgramExecutionStopped with its summary, then settles to idle',
+    blocTest<ProgramRunBloc, ProgramRunState>(
+      'emits ProgramRunStopped with its summary, then settles to idle',
       build: () {
         when(() => mockUseCase.stopProgram()).thenAnswer(
           (_) async => const Result.success(
@@ -1168,7 +1163,7 @@ void main() {
         );
         return buildBloc();
       },
-      seed: () => ProgramExecutionRunning(
+      seed: () => ProgramRunning(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 2,
@@ -1177,14 +1172,14 @@ void main() {
         lastUpdate: startTime,
         currentLineIndex: 1,
       ),
-      act: (bloc) => bloc.add(const ProgramExecutionStopRequested()),
+      act: (bloc) => bloc.add(const ProgramRunStopRequested()),
       expect: () => [
-        isA<ProgramExecutionStopping>(),
-        isA<ProgramExecutionStopped>()
+        isA<ProgramRunStopping>(),
+        isA<ProgramRunStopped>()
             .having((s) => s.lineReached, 'lineReached', 1)
             .having((s) => s.errorCount, 'errorCount', 0)
             .having((s) => s.elapsedTime, 'elapsedTime', isA<Duration>()),
-        isA<ProgramExecutionIdle>(),
+        isA<ProgramRunIdle>(),
       ],
       verify: (_) {
         // The stop is an event the journal holds, with the line reached.
@@ -1194,11 +1189,11 @@ void main() {
 
     /// A run on its first line, with the controller reporting the machine
     /// moving, so a stop stays in flight until a report shows rest.
-    ProgramExecutionRunning movingOnFirstLine() {
+    ProgramRunning movingOnFirstLine() {
       when(() => mockLifecycleCubit.state).thenReturn(
         operational(const ActivityExecuting(context: ExecutionContext.program)),
       );
-      return ProgramExecutionRunning(
+      return ProgramRunning(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 3,
@@ -1231,7 +1226,7 @@ void main() {
 
     // The machine moves on until the stop lands, so the line it rests on
     // is the last the controller reports before it shows rest.
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'a stopped run names the line reported while the stop was in flight',
       build: () {
         when(() => mockUseCase.stopProgram()).thenAnswer(
@@ -1243,7 +1238,7 @@ void main() {
       },
       seed: movingOnFirstLine,
       act: (bloc) async {
-        bloc.add(const ProgramExecutionStopRequested());
+        bloc.add(const ProgramRunStopRequested());
         await Future<void>.delayed(settle);
         reportLine(30);
         await Future<void>.delayed(settle);
@@ -1251,17 +1246,13 @@ void main() {
       },
       wait: settle,
       expect: () => [
-        isA<ProgramExecutionStopping>(),
-        isA<ProgramExecutionStopped>().having(
-          (s) => s.lineReached,
-          'lineReached',
-          2,
-        ),
-        isA<ProgramExecutionIdle>(),
+        isA<ProgramRunStopping>(),
+        isA<ProgramRunStopped>().having((s) => s.lineReached, 'lineReached', 2),
+        isA<ProgramRunIdle>(),
       ],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'a stopped run names the line reported while the stop was being '
       'written',
       build: () {
@@ -1280,7 +1271,7 @@ void main() {
       },
       seed: movingOnFirstLine,
       act: (bloc) async {
-        bloc.add(const ProgramExecutionStopRequested());
+        bloc.add(const ProgramRunStopRequested());
         await Future<void>.delayed(settle);
         reportLine(20);
         await Future<void>.delayed(settle);
@@ -1290,24 +1281,20 @@ void main() {
       },
       wait: settle,
       expect: () => [
-        isA<ProgramExecutionRunning>().having(
+        isA<ProgramRunning>().having(
           (s) => s.currentLineIndex,
           'currentLineIndex',
           1,
         ),
-        isA<ProgramExecutionStopping>(),
-        isA<ProgramExecutionStopped>().having(
-          (s) => s.lineReached,
-          'lineReached',
-          1,
-        ),
-        isA<ProgramExecutionIdle>(),
+        isA<ProgramRunStopping>(),
+        isA<ProgramRunStopped>().having((s) => s.lineReached, 'lineReached', 1),
+        isA<ProgramRunIdle>(),
       ],
     );
 
     // A report that names an earlier line arrived late, and the machine
     // does not move backwards through the program.
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'a line behind the one reached does not move a stopped run back',
       build: () {
         when(() => mockUseCase.stopProgram()).thenAnswer(
@@ -1322,7 +1309,7 @@ void main() {
         lastUpdate: startTime,
       ),
       act: (bloc) async {
-        bloc.add(const ProgramExecutionStopRequested());
+        bloc.add(const ProgramRunStopRequested());
         await Future<void>.delayed(settle);
         reportLine(20);
         await Future<void>.delayed(settle);
@@ -1330,18 +1317,14 @@ void main() {
       },
       wait: settle,
       expect: () => [
-        isA<ProgramExecutionStopping>(),
-        isA<ProgramExecutionStopped>().having(
-          (s) => s.lineReached,
-          'lineReached',
-          2,
-        ),
-        isA<ProgramExecutionIdle>(),
+        isA<ProgramRunStopping>(),
+        isA<ProgramRunStopped>().having((s) => s.lineReached, 'lineReached', 2),
+        isA<ProgramRunIdle>(),
       ],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
-      'emits ProgramExecutionStopped from paused state',
+    blocTest<ProgramRunBloc, ProgramRunState>(
+      'emits ProgramRunStopped from paused state',
       build: () {
         when(() => mockUseCase.stopProgram()).thenAnswer(
           (_) async => const Result.success(
@@ -1350,7 +1333,7 @@ void main() {
         );
         return buildBloc();
       },
-      seed: () => ProgramExecutionPaused(
+      seed: () => ProgramRunPaused(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 2,
@@ -1358,17 +1341,17 @@ void main() {
         startTime: startTime,
         currentLineIndex: 1,
       ),
-      act: (bloc) => bloc.add(const ProgramExecutionStopRequested()),
+      act: (bloc) => bloc.add(const ProgramRunStopRequested()),
       expect: () => [
-        isA<ProgramExecutionStopping>(),
-        isA<ProgramExecutionStopped>()
+        isA<ProgramRunStopping>(),
+        isA<ProgramRunStopped>()
             .having((s) => s.lineReached, 'lineReached', 1)
             .having((s) => s.errorCount, 'errorCount', 0),
-        isA<ProgramExecutionIdle>(),
+        isA<ProgramRunIdle>(),
       ],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'a stop the link failed to send leaves Stop available',
       build: () {
         when(() => mockUseCase.stopProgram()).thenAnswer(
@@ -1378,7 +1361,7 @@ void main() {
         );
         return buildBloc();
       },
-      seed: () => ProgramExecutionRunning(
+      seed: () => ProgramRunning(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 2,
@@ -1387,12 +1370,12 @@ void main() {
         lastUpdate: startTime,
       ),
       act: (bloc) async {
-        bloc.add(const ProgramExecutionStopRequested());
+        bloc.add(const ProgramRunStopRequested());
         await Future<void>.delayed(Duration.zero);
-        bloc.add(const ProgramExecutionStopRequested());
+        bloc.add(const ProgramRunStopRequested());
       },
       // Nothing is in flight, so the run state does not change.
-      expect: () => <ProgramExecutionState>[],
+      expect: () => <ProgramRunState>[],
       verify: (_) {
         verify(() => mockUseCase.stopProgram()).called(2);
         expect(
@@ -1411,17 +1394,14 @@ void main() {
     /// Stop is honoured whenever the machine may move
     /// (§spec:program-execution), so neither a start not yet confirmed nor
     /// an abort still draining refuses it.
-    for (final (name, seed) in <(String, ProgramExecutionState Function())>[
+    for (final (name, seed) in <(String, ProgramRunState Function())>[
       (
         'a start not yet confirmed',
-        () => ProgramExecutionStarting(
-          programFile: testFile,
-          startTime: startTime,
-        ),
+        () => ProgramRunStarting(programFile: testFile, startTime: startTime),
       ),
       (
         'an abort still draining',
-        () => ProgramExecutionAborting(
+        () => ProgramRunAborting(
           programFile: testFile,
           startTime: startTime,
           currentLineIndex: 1,
@@ -1429,7 +1409,7 @@ void main() {
         ),
       ),
     ]) {
-      blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+      blocTest<ProgramRunBloc, ProgramRunState>(
         'stops $name',
         build: () {
           when(() => mockUseCase.stopProgram()).thenAnswer(
@@ -1439,11 +1419,11 @@ void main() {
           return buildBloc();
         },
         seed: seed,
-        act: (bloc) => bloc.add(const ProgramExecutionStopRequested()),
+        act: (bloc) => bloc.add(const ProgramRunStopRequested()),
         expect: () => [
-          isA<ProgramExecutionStopping>(),
-          isA<ProgramExecutionStopped>(),
-          isA<ProgramExecutionIdle>(),
+          isA<ProgramRunStopping>(),
+          isA<ProgramRunStopped>(),
+          isA<ProgramRunIdle>(),
         ],
         verify: (_) => verify(() => mockUseCase.stopProgram()).called(1),
       );
@@ -1455,7 +1435,7 @@ void main() {
   group("a finished run's record", () {
     late StreamController<GCodeFile?> selection;
     final otherFile = GCodeFile(filename: 'other.gcode', content: 'G0 X5');
-    final stopped = ProgramExecutionStopped(
+    final stopped = ProgramRunStopped(
       programFile: testFile,
       elapsedTime: const Duration(seconds: 10),
       lineReached: 2,
@@ -1466,18 +1446,18 @@ void main() {
     });
     tearDown(() => selection.close());
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'ends when another program is selected',
       build: () => buildBloc(selectionChanges: selection.stream),
       seed: () => stopped,
       act: (_) => selection.add(otherFile),
-      expect: () => [isA<ProgramExecutionIdle>()],
+      expect: () => [isA<ProgramRunIdle>()],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'ends a completed run when another program is selected',
       build: () => buildBloc(selectionChanges: selection.stream),
-      seed: () => ProgramExecutionCompleted(
+      seed: () => ProgramRunCompleted(
         programFile: testFile,
         totalCommands: 3,
         startTime: DateTime(2026),
@@ -1485,10 +1465,10 @@ void main() {
         executionDuration: const Duration(minutes: 1),
       ),
       act: (_) => selection.add(otherFile),
-      expect: () => [isA<ProgramExecutionIdle>()],
+      expect: () => [isA<ProgramRunIdle>()],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'stays when the controller reports the program it ran again',
       build: () => buildBloc(selectionChanges: selection.stream),
       seed: () => stopped,
@@ -1497,30 +1477,30 @@ void main() {
       act: (_) => selection.add(
         testFile.copyWith(controllerPath: '/home/cnc/nc_files/rove/test.gcode'),
       ),
-      expect: () => <ProgramExecutionState>[],
+      expect: () => <ProgramRunState>[],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'clears the stale line map when it ends',
       build: () => buildBloc(selectionChanges: selection.stream),
       seed: () => stopped,
       act: (_) => selection.add(otherFile),
-      expect: () => [isA<ProgramExecutionIdle>()],
+      expect: () => [isA<ProgramRunIdle>()],
       verify: (_) => verify(() => mockUseCase.reset()).called(1),
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'ends when the program is deselected',
       build: () => buildBloc(selectionChanges: selection.stream),
       seed: () => stopped,
       act: (_) => selection.add(null),
-      expect: () => [isA<ProgramExecutionIdle>()],
+      expect: () => [isA<ProgramRunIdle>()],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'leaves a run in progress alone',
       build: () => buildBloc(selectionChanges: selection.stream),
-      seed: () => ProgramExecutionPaused(
+      seed: () => ProgramRunPaused(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 1,
@@ -1528,10 +1508,10 @@ void main() {
         startTime: DateTime(2026),
       ),
       act: (_) => selection.add(otherFile),
-      expect: () => <ProgramExecutionState>[],
+      expect: () => <ProgramRunState>[],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'gives way to a start of the program again',
       build: () {
         when(() => mockUseCase.startProgram()).thenAnswer(
@@ -1542,8 +1522,8 @@ void main() {
         return buildBloc();
       },
       seed: () => stopped,
-      act: (bloc) => bloc.add(const ProgramExecutionStartRequested()),
-      expect: () => [isA<ProgramExecutionIdle>()],
+      act: (bloc) => bloc.add(const ProgramRunStartRequested()),
+      expect: () => [isA<ProgramRunIdle>()],
       verify: (_) {
         verify(() => mockUseCase.startProgram()).called(1);
       },
@@ -1551,7 +1531,7 @@ void main() {
   });
 
   group('alarm gate on start', () {
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'reports UserTask and does not start when machine is alarmed',
       build: () {
         when(() => mockLifecycleCubit.state).thenReturn(
@@ -1561,9 +1541,9 @@ void main() {
         );
         return buildBloc();
       },
-      seed: () => const ProgramExecutionIdle(),
-      act: (bloc) => bloc.add(const ProgramExecutionStartRequested()),
-      expect: () => <ProgramExecutionState>[],
+      seed: () => const ProgramRunIdle(),
+      act: (bloc) => bloc.add(const ProgramRunStartRequested()),
+      expect: () => <ProgramRunState>[],
       verify: (_) {
         expect(
           reportedMatching(
@@ -1579,7 +1559,7 @@ void main() {
       },
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'allows start when machine is idle (not alarmed)',
       build: () {
         when(() => mockLifecycleCubit.state).thenReturn(
@@ -1604,8 +1584,8 @@ void main() {
         );
         return buildBloc();
       },
-      seed: () => const ProgramExecutionIdle(),
-      act: (bloc) => bloc.add(const ProgramExecutionStartRequested()),
+      seed: () => const ProgramRunIdle(),
+      act: (bloc) => bloc.add(const ProgramRunStartRequested()),
       verify: (_) {
         verify(() => mockUseCase.startProgram()).called(1);
       },
@@ -1626,7 +1606,7 @@ void main() {
       ],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'does not start when validation has blocking findings and no override',
       build: () {
         validationGate.state = PreRunValidationCompleted(
@@ -1635,15 +1615,15 @@ void main() {
         );
         return buildBloc();
       },
-      seed: () => const ProgramExecutionIdle(),
-      act: (bloc) => bloc.add(const ProgramExecutionStartRequested()),
-      expect: () => <ProgramExecutionState>[],
+      seed: () => const ProgramRunIdle(),
+      act: (bloc) => bloc.add(const ProgramRunStartRequested()),
+      expect: () => <ProgramRunState>[],
       verify: (_) {
         verifyNever(() => mockUseCase.startProgram());
       },
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'starts despite blocking findings when override is set',
       build: () {
         validationGate.state = PreRunValidationCompleted(
@@ -1658,8 +1638,8 @@ void main() {
         );
         return buildBloc();
       },
-      seed: () => const ProgramExecutionIdle(),
-      act: (bloc) => bloc.add(const ProgramExecutionStartRequested()),
+      seed: () => const ProgramRunIdle(),
+      act: (bloc) => bloc.add(const ProgramRunStartRequested()),
       verify: (_) {
         verify(() => mockUseCase.startProgram()).called(1);
       },
@@ -1667,7 +1647,7 @@ void main() {
 
     /// @spec §spec:pre-run-validation — an override applies only to the
     /// program it was given for
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'does not start a selected program the verdict is not for',
       build: () {
         validationGate.state = PreRunValidationCompleted(
@@ -1678,30 +1658,30 @@ void main() {
         when(() => mockUseCase.selectedProgram).thenReturn(testFile);
         return buildBloc();
       },
-      seed: () => const ProgramExecutionIdle(),
-      act: (bloc) => bloc.add(const ProgramExecutionStartRequested()),
-      expect: () => <ProgramExecutionState>[],
+      seed: () => const ProgramRunIdle(),
+      act: (bloc) => bloc.add(const ProgramRunStartRequested()),
+      expect: () => <ProgramRunState>[],
       verify: (_) {
         verifyNever(() => mockUseCase.startProgram());
       },
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'does not start a selected program that is being read',
       build: () {
         validationGate.state = const PreRunValidationReading();
         when(() => mockUseCase.selectedProgram).thenReturn(testFile);
         return buildBloc();
       },
-      seed: () => const ProgramExecutionIdle(),
-      act: (bloc) => bloc.add(const ProgramExecutionStartRequested()),
-      expect: () => <ProgramExecutionState>[],
+      seed: () => const ProgramRunIdle(),
+      act: (bloc) => bloc.add(const ProgramRunStartRequested()),
+      expect: () => <ProgramRunState>[],
       verify: (_) {
         verifyNever(() => mockUseCase.startProgram());
       },
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'starts normally when validation is clean',
       build: () {
         // validationGate defaults to a clean (empty) report.
@@ -1712,8 +1692,8 @@ void main() {
         );
         return buildBloc();
       },
-      seed: () => const ProgramExecutionIdle(),
-      act: (bloc) => bloc.add(const ProgramExecutionStartRequested()),
+      seed: () => const ProgramRunIdle(),
+      act: (bloc) => bloc.add(const ProgramRunStartRequested()),
       verify: (_) {
         verify(() => mockUseCase.startProgram()).called(1);
       },
@@ -1758,27 +1738,25 @@ void main() {
 
       final bloc = buildBloc();
       addTearDown(bloc.close);
-      bloc.emit(const ProgramExecutionIdle());
+      bloc.emit(const ProgramRunIdle());
 
-      bloc.add(const ProgramExecutionStartRequested());
+      bloc.add(const ProgramRunStartRequested());
       await Future<void>.delayed(const Duration(milliseconds: 20));
       final before = bloc.timeProfileFor(
-        (bloc.state as ProgramExecutionRunning).programFile,
+        (bloc.state as ProgramRunning).programFile,
       );
       expect(before, isNotNull);
 
-      bloc.add(const ProgramExecutionPauseRequested());
+      bloc.add(const ProgramRunPauseRequested());
       await Future<void>.delayed(const Duration(milliseconds: 20));
-      expect(bloc.state, isA<ProgramExecutionPaused>());
+      expect(bloc.state, isA<ProgramRunPaused>());
 
-      bloc.add(const ProgramExecutionResumeRequested());
+      bloc.add(const ProgramRunResumeRequested());
       await Future<void>.delayed(const Duration(milliseconds: 20));
       // The resumed run names the same program, so the estimate is the
       // held profile and does not fall back to the naive estimate.
       expect(
-        bloc.timeProfileFor(
-          (bloc.state as ProgramExecutionRunning).programFile,
-        ),
+        bloc.timeProfileFor((bloc.state as ProgramRunning).programFile),
         same(before),
       );
     });
@@ -1820,11 +1798,11 @@ void main() {
       addTearDown(bloc.close);
 
       // The controller refuses the local start, so the bloc returns to Idle.
-      bloc.add(const ProgramExecutionStartRequested());
+      bloc.add(const ProgramRunStartRequested());
       await pumpEventQueue();
       run.report(const RunStartRefused('not homed'));
       await pumpEventQueue();
-      expect(bloc.state, isA<ProgramExecutionIdle>());
+      expect(bloc.state, isA<ProgramRunIdle>());
 
       // The controller then runs another program, held and released at the
       // pendant.
@@ -1837,7 +1815,7 @@ void main() {
       run.report(const RunRunning());
       await pumpEventQueue();
 
-      final running = bloc.state as ProgramExecutionRunning;
+      final running = bloc.state as ProgramRunning;
       expect(running.programFile, same(projected));
       expect(
         bloc.timeProfileFor(running.programFile)?.totalTime,
@@ -1875,10 +1853,10 @@ void main() {
       final bloc = buildBloc();
       addTearDown(bloc.close);
 
-      bloc.add(const ProgramExecutionStartRequested());
+      bloc.add(const ProgramRunStartRequested());
       await pumpEventQueue();
       // No state shows the run yet, and no runner has one.
-      expect(bloc.state, isA<ProgramExecutionInitial>());
+      expect(bloc.state, isA<ProgramRunInitial>());
       expect(bloc.runExcludesJog, isTrue);
 
       starting.complete(
@@ -1893,11 +1871,11 @@ void main() {
   });
 
   group('M6 tool change handling', () {
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'a run its runner reports waiting on a tool change emits ToolChange '
       'state',
       build: buildBloc,
-      seed: () => ProgramExecutionRunning(
+      seed: () => ProgramRunning(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 2,
@@ -1921,7 +1899,7 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 50));
       },
       expect: () => [
-        isA<ProgramExecutionToolChange>()
+        isA<ProgramRunToolChange>()
             .having((s) => s.programFile, 'programFile', testFile)
             .having((s) => s.totalCommands, 'totalCommands', 3)
             .having((s) => s.commandsSent, 'commandsSent', 2)
@@ -1929,10 +1907,10 @@ void main() {
       ],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'a tool change already shown is not shown again',
       build: buildBloc,
-      seed: () => ProgramExecutionToolChange(
+      seed: () => ProgramRunToolChange(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 2,
@@ -1943,10 +1921,10 @@ void main() {
       ),
       act: (bloc) => run.report(const RunToolChange()),
       wait: const Duration(milliseconds: 20),
-      expect: () => <ProgramExecutionState>[],
+      expect: () => <ProgramRunState>[],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'Tool state is ignored when not in running state',
       build: () => buildBloc(),
       act: (bloc) async {
@@ -1959,10 +1937,10 @@ void main() {
         );
         await Future<void>.delayed(const Duration(milliseconds: 50));
       },
-      expect: () => <ProgramExecutionState>[],
+      expect: () => <ProgramRunState>[],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'tool change confirmation acknowledges the change and resumes Running',
       build: () {
         when(
@@ -1970,7 +1948,7 @@ void main() {
         ).thenAnswer((_) => run.accepts(const RunRunning()));
         return buildBloc();
       },
-      seed: () => ProgramExecutionToolChange(
+      seed: () => ProgramRunToolChange(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 2,
@@ -1979,9 +1957,9 @@ void main() {
         reportedLines: reportedLines,
         programLines: programLines,
       ),
-      act: (bloc) => bloc.add(const ProgramExecutionToolChangeConfirmed()),
+      act: (bloc) => bloc.add(const ProgramRunToolChangeConfirmed()),
       expect: () => [
-        isA<ProgramExecutionRunning>()
+        isA<ProgramRunning>()
             .having((s) => s.programFile, 'programFile', testFile)
             .having((s) => s.totalCommands, 'totalCommands', 3),
       ],
@@ -1990,17 +1968,17 @@ void main() {
       },
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'tool change confirmation is ignored when not in ToolChange state',
       build: () => buildBloc(),
-      act: (bloc) => bloc.add(const ProgramExecutionToolChangeConfirmed()),
-      expect: () => <ProgramExecutionState>[],
+      act: (bloc) => bloc.add(const ProgramRunToolChangeConfirmed()),
+      expect: () => <ProgramRunState>[],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'tool change confirmation is ignored when in Running state',
       build: () => buildBloc(),
-      seed: () => ProgramExecutionRunning(
+      seed: () => ProgramRunning(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 2,
@@ -2010,8 +1988,8 @@ void main() {
         reportedLines: reportedLines,
         programLines: programLines,
       ),
-      act: (bloc) => bloc.add(const ProgramExecutionToolChangeConfirmed()),
-      expect: () => <ProgramExecutionState>[],
+      act: (bloc) => bloc.add(const ProgramRunToolChangeConfirmed()),
+      expect: () => <ProgramRunState>[],
     );
   });
 
@@ -2022,19 +2000,18 @@ void main() {
   group('run status projection (§spec:execution-pacing)', () {
     const executing = ActivityExecuting(context: ExecutionContext.program);
 
-    ProgramExecutionRunning shownRunning({int? currentLineIndex}) =>
-        ProgramExecutionRunning(
-          programFile: testFile,
-          totalCommands: 3,
-          commandsSent: 0,
-          commandsAcknowledged: 0,
-          startTime: DateTime(2026),
-          lastUpdate: DateTime(2026),
-          programLines: programLines,
-          currentLineIndex: currentLineIndex,
-        );
+    ProgramRunning shownRunning({int? currentLineIndex}) => ProgramRunning(
+      programFile: testFile,
+      totalCommands: 3,
+      commandsSent: 0,
+      commandsAcknowledged: 0,
+      startTime: DateTime(2026),
+      lastUpdate: DateTime(2026),
+      programLines: programLines,
+      currentLineIndex: currentLineIndex,
+    );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'a run its runner took up enters Running at the live motion_line',
       build: buildBloc,
       act: (bloc) {
@@ -2050,14 +2027,14 @@ void main() {
       },
       wait: const Duration(milliseconds: 20),
       expect: () => [
-        isA<ProgramExecutionRunning>()
+        isA<ProgramRunning>()
             .having((s) => s.programFile, 'programFile', same(testFile))
             .having((s) => s.programLines, 'programLines', programLines)
             .having((s) => s.currentLineIndex, 'currentLineIndex', 1),
       ],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'a run taken up takes no line the performance cubit no longer holds',
       build: buildBloc,
       act: (bloc) => run
@@ -2065,7 +2042,7 @@ void main() {
         ..report(const RunRunning()),
       wait: const Duration(milliseconds: 20),
       expect: () => [
-        isA<ProgramExecutionRunning>().having(
+        isA<ProgramRunning>().having(
           (s) => s.currentLineIndex,
           'currentLineIndex',
           isNull,
@@ -2073,7 +2050,7 @@ void main() {
       ],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'a run taken up while held enters Paused on the command that holds it',
       build: buildBloc,
       act: (bloc) {
@@ -2093,7 +2070,7 @@ void main() {
       },
       wait: const Duration(milliseconds: 20),
       expect: () => [
-        isA<ProgramExecutionPaused>().having(
+        isA<ProgramRunPaused>().having(
           (s) => s.currentLineIndex,
           'currentLineIndex',
           1,
@@ -2101,15 +2078,15 @@ void main() {
       ],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'a status with no plan behind it enters no run',
       build: buildBloc,
       act: (bloc) => run.report(const RunRunning()),
       wait: const Duration(milliseconds: 20),
-      expect: () => <ProgramExecutionState>[],
+      expect: () => <ProgramRunState>[],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'motion_line updates advance the cursor of a run taken up',
       build: buildBloc,
       act: (bloc) async {
@@ -2121,8 +2098,8 @@ void main() {
       },
       wait: const Duration(milliseconds: 20),
       expect: () => [
-        isA<ProgramExecutionRunning>(),
-        isA<ProgramExecutionRunning>().having(
+        isA<ProgramRunning>(),
+        isA<ProgramRunning>().having(
           (s) => s.currentLineIndex,
           'currentLineIndex',
           2,
@@ -2130,7 +2107,7 @@ void main() {
       ],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'a run shown follows its runner between running and paused, and '
       'keeps its start time and position',
       build: buildBloc,
@@ -2142,16 +2119,16 @@ void main() {
       },
       wait: const Duration(milliseconds: 20),
       expect: () => [
-        isA<ProgramExecutionPaused>()
+        isA<ProgramRunPaused>()
             .having((s) => s.currentLineIndex, 'currentLineIndex', 1)
             .having((s) => s.startTime, 'startTime', DateTime(2026)),
-        isA<ProgramExecutionRunning>()
+        isA<ProgramRunning>()
             .having((s) => s.currentLineIndex, 'currentLineIndex', 1)
             .having((s) => s.startTime, 'startTime', DateTime(2026)),
       ],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'a status the state already shows changes nothing',
       build: buildBloc,
       seed: shownRunning,
@@ -2159,13 +2136,13 @@ void main() {
         ..report(const RunRunning())
         ..report(const RunRunning()),
       wait: const Duration(milliseconds: 20),
-      expect: () => <ProgramExecutionState>[],
+      expect: () => <ProgramRunState>[],
     );
 
     // A reconnect shows a run before the Explorer has fetched its program,
     // with a name and no lines. The runner's plan changes once the app
     // holds the bytes, and the run takes them.
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'a run first shown without its bytes takes them when the plan does, '
       'and keeps its start time and position',
       build: buildBloc,
@@ -2185,18 +2162,18 @@ void main() {
       },
       wait: const Duration(milliseconds: 20),
       expect: () => [
-        isA<ProgramExecutionRunning>()
+        isA<ProgramRunning>()
             .having((s) => s.programFile.filename, 'filename', 'job.nc')
             .having((s) => s.programLines, 'programLines', isEmpty)
             .having((s) => s.currentLineIndex, 'currentLineIndex', 1),
-        isA<ProgramExecutionRunning>()
+        isA<ProgramRunning>()
             .having((s) => s.programFile, 'programFile', same(testFile))
             .having((s) => s.programLines, 'programLines', programLines)
             .having((s) => s.currentLineIndex, 'currentLineIndex', 1),
       ],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'a plan of the program already shown replaces nothing',
       build: buildBloc,
       seed: () => shownRunning(),
@@ -2204,10 +2181,10 @@ void main() {
         ..plan = takenUp(testFile)
         ..report(const RunRunning()),
       wait: const Duration(milliseconds: 20),
-      expect: () => <ProgramExecutionState>[],
+      expect: () => <ProgramRunState>[],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'every report of activity goes to the runner, and the state shows '
       'what the runner made of it in the same step',
       build: buildBloc,
@@ -2224,10 +2201,7 @@ void main() {
           ..add(operational(const ActivityIdle()));
       },
       wait: const Duration(milliseconds: 20),
-      expect: () => [
-        isA<ProgramExecutionCompleted>(),
-        isA<ProgramExecutionIdle>(),
-      ],
+      expect: () => [isA<ProgramRunCompleted>(), isA<ProgramRunIdle>()],
       verify: (_) {
         verifyInOrder([
           () => mockUseCase.observeMachine(
@@ -2242,7 +2216,7 @@ void main() {
       },
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'a report of activity the runner makes nothing of changes nothing',
       build: buildBloc,
       seed: () => shownRunning(),
@@ -2251,20 +2225,17 @@ void main() {
         lifecycleStreamController.add(operational(const ActivityIdle()));
       },
       wait: const Duration(milliseconds: 20),
-      expect: () => <ProgramExecutionState>[],
+      expect: () => <ProgramRunState>[],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'a run its runner reports complete ends as completed, and the runner '
       'is told the outcome was shown',
       build: buildBloc,
       seed: shownRunning,
       act: (bloc) => run.report(const RunCompleted()),
       wait: const Duration(milliseconds: 20),
-      expect: () => [
-        isA<ProgramExecutionCompleted>(),
-        isA<ProgramExecutionIdle>(),
-      ],
+      expect: () => [isA<ProgramRunCompleted>(), isA<ProgramRunIdle>()],
       verify: (_) {
         verify(() => mockUseCase.runEnded()).called(1);
         expect(run.status, const RunNotRunning());
@@ -2273,10 +2244,10 @@ void main() {
 
     // A runner can release a hold and finish between two reads of its
     // status, and the state catches up with the run before it ends it.
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'an outcome of a run that was running reaches a state still paused',
       build: buildBloc,
-      seed: () => ProgramExecutionPaused(
+      seed: () => ProgramRunPaused(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 0,
@@ -2287,67 +2258,61 @@ void main() {
       act: (bloc) => run.report(const RunCompleted()),
       wait: const Duration(milliseconds: 20),
       expect: () => [
-        isA<ProgramExecutionRunning>(),
-        isA<ProgramExecutionCompleted>(),
-        isA<ProgramExecutionIdle>(),
+        isA<ProgramRunning>(),
+        isA<ProgramRunCompleted>(),
+        isA<ProgramRunIdle>(),
       ],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'a run its runner reports ended from outside ends as stopped',
       build: buildBloc,
       seed: () => shownRunning(currentLineIndex: 1),
       act: (bloc) => run.report(const RunStopped()),
       wait: const Duration(milliseconds: 20),
       expect: () => [
-        isA<ProgramExecutionStopping>(),
-        isA<ProgramExecutionStopped>().having(
-          (s) => s.lineReached,
-          'lineReached',
-          1,
-        ),
-        isA<ProgramExecutionIdle>(),
+        isA<ProgramRunStopping>(),
+        isA<ProgramRunStopped>().having((s) => s.lineReached, 'lineReached', 1),
+        isA<ProgramRunIdle>(),
       ],
     );
 
     // The bloc ended the run itself, as on an alarm, so an outcome its
     // runner still holds is answered and shows nothing.
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'an outcome of a run the state no longer shows is answered and '
       'dropped',
       build: buildBloc,
-      seed: () => const ProgramExecutionIdle(),
+      seed: () => const ProgramRunIdle(),
       act: (bloc) => run.report(const RunCompleted()),
       wait: const Duration(milliseconds: 20),
-      expect: () => <ProgramExecutionState>[],
+      expect: () => <ProgramRunState>[],
       verify: (_) {
         verify(() => mockUseCase.runEnded()).called(1);
       },
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'a run in progress its runner reports while a stop is in flight is '
       'not entered',
       build: buildBloc,
-      seed: () => ProgramExecutionStopping(
-        programFile: testFile,
-        stopTime: DateTime(2026),
-      ),
+      seed: () =>
+          ProgramRunStopping(programFile: testFile, stopTime: DateTime(2026)),
       act: (bloc) => run
         ..plan = takenUp(testFile)
         ..report(const RunRunning()),
       wait: const Duration(milliseconds: 20),
-      expect: () => <ProgramExecutionState>[],
+      expect: () => <ProgramRunState>[],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'a feed its runner reports finished opens the wait on the machine',
       build: buildBloc,
       seed: () => shownRunning(),
       act: (bloc) => run.report(const RunRunning(finishing: true)),
       wait: const Duration(milliseconds: 20),
       expect: () => [
-        isA<ProgramExecutionRunning>().having(
+        isA<ProgramRunning>().having(
           (s) => s.streamingComplete,
           'streamingComplete',
           isTrue,
@@ -2370,7 +2335,7 @@ void main() {
           ),
         );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'does not latch Running, and a refusal returns it to startable with '
       "the runner's reason",
       build: () {
@@ -2378,15 +2343,12 @@ void main() {
         return buildBloc();
       },
       act: (bloc) async {
-        bloc.add(const ProgramExecutionStartRequested());
+        bloc.add(const ProgramRunStartRequested());
         await pumpEventQueue();
         run.report(const RunStartRefused('the controller did not begin'));
       },
       wait: const Duration(milliseconds: 20),
-      expect: () => [
-        isA<ProgramExecutionStarting>(),
-        isA<ProgramExecutionIdle>(),
-      ],
+      expect: () => [isA<ProgramRunStarting>(), isA<ProgramRunIdle>()],
       verify: (_) {
         expect(
           reportedMatching(
@@ -2408,7 +2370,7 @@ void main() {
       },
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'enters Running with the data the start returned once its runner '
       'reports the run under way',
       build: () {
@@ -2416,40 +2378,37 @@ void main() {
         return buildBloc();
       },
       act: (bloc) async {
-        bloc.add(const ProgramExecutionStartRequested());
+        bloc.add(const ProgramRunStartRequested());
         await pumpEventQueue();
         run.report(const RunRunning());
       },
       wait: const Duration(milliseconds: 20),
       expect: () => [
-        isA<ProgramExecutionStarting>(),
-        isA<ProgramExecutionRunning>()
+        isA<ProgramRunStarting>(),
+        isA<ProgramRunning>()
             .having((s) => s.programFile, 'programFile', same(testFile))
             .having((s) => s.programLines, 'programLines', programLines),
       ],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'enters Paused when the controller holds the run at once',
       build: () {
         startAwaitsConfirmation();
         return buildBloc();
       },
       act: (bloc) async {
-        bloc.add(const ProgramExecutionStartRequested());
+        bloc.add(const ProgramRunStartRequested());
         await pumpEventQueue();
         run.report(const RunPaused());
       },
       wait: const Duration(milliseconds: 20),
-      expect: () => [
-        isA<ProgramExecutionStarting>(),
-        isA<ProgramExecutionPaused>(),
-      ],
+      expect: () => [isA<ProgramRunStarting>(), isA<ProgramRunPaused>()],
     );
 
     // The runner's status changes inside the start, before the start
     // returns, and announcing it then enters no run of its own.
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'a status announced while the start is in flight is shown by the '
       'start, once',
       build: () {
@@ -2469,25 +2428,22 @@ void main() {
         });
         return buildBloc();
       },
-      act: (bloc) => bloc.add(const ProgramExecutionStartRequested()),
+      act: (bloc) => bloc.add(const ProgramRunStartRequested()),
       wait: const Duration(milliseconds: 20),
-      expect: () => [
-        isA<ProgramExecutionStarting>(),
-        isA<ProgramExecutionRunning>(),
-      ],
+      expect: () => [isA<ProgramRunStarting>(), isA<ProgramRunning>()],
     );
   });
 
   group('transition table audit', () {
     /// @spec §spec:fsm-type-safety — Exhaustive sealed-type transition validation
     test('valid transitions match spec', () {
-      const initial = ProgramExecutionInitial();
-      const idle = ProgramExecutionIdle();
-      final starting = ProgramExecutionStarting(
+      const initial = ProgramRunInitial();
+      const idle = ProgramRunIdle();
+      final starting = ProgramRunStarting(
         programFile: testFile,
         startTime: DateTime(2026),
       );
-      final running = ProgramExecutionRunning(
+      final running = ProgramRunning(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 0,
@@ -2495,45 +2451,45 @@ void main() {
         startTime: DateTime(2026),
         lastUpdate: DateTime(2026),
       );
-      final toolChange = ProgramExecutionToolChange(
+      final toolChange = ProgramRunToolChange(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 2,
         commandsAcknowledged: 1,
         startTime: DateTime(2026),
       );
-      final paused = ProgramExecutionPaused(
+      final paused = ProgramRunPaused(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 1,
         commandsAcknowledged: 1,
         startTime: DateTime(2026),
       );
-      final stopping = ProgramExecutionStopping(
+      final stopping = ProgramRunStopping(
         programFile: testFile,
         stopTime: DateTime(2026),
       );
-      final stopped = ProgramExecutionStopped(
+      final stopped = ProgramRunStopped(
         programFile: testFile,
         elapsedTime: Duration.zero,
       );
-      final completed = ProgramExecutionCompleted(
+      final completed = ProgramRunCompleted(
         programFile: testFile,
         totalCommands: 3,
         startTime: DateTime(2026),
         completionTime: DateTime(2026),
         executionDuration: Duration.zero,
       );
-      final aborting = ProgramExecutionAborting(
+      final aborting = ProgramRunAborting(
         programFile: testFile,
         startTime: DateTime(2026),
       );
-      final errorState = ProgramExecutionError(
+      final errorState = ProgramRunError(
         programFile: testFile,
         startTime: DateTime(2026),
       );
 
-      final interrupted = ProgramExecutionInterrupted(
+      final interrupted = ProgramRunInterrupted(
         programFile: testFile,
         elapsedTime: Duration.zero,
       );
@@ -2548,7 +2504,7 @@ void main() {
         aborting,
       ]) {
         expect(
-          ProgramExecutionBloc.isValidTransition(inProgress, interrupted),
+          ProgramRunBloc.isValidTransition(inProgress, interrupted),
           isTrue,
           reason: '${inProgress.runtimeType}',
         );
@@ -2563,138 +2519,99 @@ void main() {
         interrupted,
       ]) {
         expect(
-          ProgramExecutionBloc.isValidTransition(notInProgress, interrupted),
+          ProgramRunBloc.isValidTransition(notInProgress, interrupted),
           isFalse,
           reason: '${notInProgress.runtimeType}',
         );
       }
-      expect(ProgramExecutionBloc.isValidTransition(interrupted, idle), isTrue);
-      expect(
-        ProgramExecutionBloc.isValidTransition(interrupted, running),
-        isFalse,
-      );
+      expect(ProgramRunBloc.isValidTransition(interrupted, idle), isTrue);
+      expect(ProgramRunBloc.isValidTransition(interrupted, running), isFalse);
 
       // Initial -> Idle, Starting, and (controller-paced projection) Running,
       // Paused — a reconnect onto a running/paused job (§spec:execution-pacing).
-      expect(ProgramExecutionBloc.isValidTransition(initial, idle), isTrue);
-      expect(ProgramExecutionBloc.isValidTransition(initial, starting), isTrue);
-      expect(ProgramExecutionBloc.isValidTransition(initial, running), isTrue);
-      expect(ProgramExecutionBloc.isValidTransition(initial, paused), isTrue);
+      expect(ProgramRunBloc.isValidTransition(initial, idle), isTrue);
+      expect(ProgramRunBloc.isValidTransition(initial, starting), isTrue);
+      expect(ProgramRunBloc.isValidTransition(initial, running), isTrue);
+      expect(ProgramRunBloc.isValidTransition(initial, paused), isTrue);
 
       // Idle -> Starting, and (controller-paced projection) Running, Paused.
-      expect(ProgramExecutionBloc.isValidTransition(idle, starting), isTrue);
-      expect(ProgramExecutionBloc.isValidTransition(idle, running), isTrue);
-      expect(ProgramExecutionBloc.isValidTransition(idle, paused), isTrue);
+      expect(ProgramRunBloc.isValidTransition(idle, starting), isTrue);
+      expect(ProgramRunBloc.isValidTransition(idle, running), isTrue);
+      expect(ProgramRunBloc.isValidTransition(idle, paused), isTrue);
 
       // Starting -> Running, Stopping, Paused (start confirmed but holding), and
       // Idle (controller refused the start, §spec:execution-pacing).
-      expect(ProgramExecutionBloc.isValidTransition(starting, running), isTrue);
-      expect(
-        ProgramExecutionBloc.isValidTransition(starting, stopping),
-        isTrue,
-      );
-      expect(ProgramExecutionBloc.isValidTransition(starting, paused), isTrue);
-      expect(ProgramExecutionBloc.isValidTransition(starting, idle), isTrue);
+      expect(ProgramRunBloc.isValidTransition(starting, running), isTrue);
+      expect(ProgramRunBloc.isValidTransition(starting, stopping), isTrue);
+      expect(ProgramRunBloc.isValidTransition(starting, paused), isTrue);
+      expect(ProgramRunBloc.isValidTransition(starting, idle), isTrue);
       // An e-stop ends a start.
-      expect(
-        ProgramExecutionBloc.isValidTransition(starting, errorState),
-        isTrue,
-      );
+      expect(ProgramRunBloc.isValidTransition(starting, errorState), isTrue);
 
       // Running -> Running, Paused, ToolChange, Stopping, Completed
-      expect(ProgramExecutionBloc.isValidTransition(running, running), isTrue);
-      expect(ProgramExecutionBloc.isValidTransition(running, paused), isTrue);
-      expect(
-        ProgramExecutionBloc.isValidTransition(running, toolChange),
-        isTrue,
-      );
-      expect(ProgramExecutionBloc.isValidTransition(running, stopping), isTrue);
-      expect(
-        ProgramExecutionBloc.isValidTransition(running, completed),
-        isTrue,
-      );
+      expect(ProgramRunBloc.isValidTransition(running, running), isTrue);
+      expect(ProgramRunBloc.isValidTransition(running, paused), isTrue);
+      expect(ProgramRunBloc.isValidTransition(running, toolChange), isTrue);
+      expect(ProgramRunBloc.isValidTransition(running, stopping), isTrue);
+      expect(ProgramRunBloc.isValidTransition(running, completed), isTrue);
       // Running -> Aborting (controller-paced abort begins) and -> Error.
-      expect(ProgramExecutionBloc.isValidTransition(running, aborting), isTrue);
-      expect(
-        ProgramExecutionBloc.isValidTransition(running, errorState),
-        isTrue,
-      );
-      expect(ProgramExecutionBloc.isValidTransition(running, idle), isFalse);
+      expect(ProgramRunBloc.isValidTransition(running, aborting), isTrue);
+      expect(ProgramRunBloc.isValidTransition(running, errorState), isTrue);
+      expect(ProgramRunBloc.isValidTransition(running, idle), isFalse);
 
       // Aborting -> Aborting (cursor tracks the drain), Error (finalize at
       // Idle). Nothing else.
-      expect(
-        ProgramExecutionBloc.isValidTransition(aborting, aborting),
-        isTrue,
-      );
-      expect(
-        ProgramExecutionBloc.isValidTransition(aborting, errorState),
-        isTrue,
-      );
-      expect(
-        ProgramExecutionBloc.isValidTransition(aborting, running),
-        isFalse,
-      );
-      expect(ProgramExecutionBloc.isValidTransition(aborting, idle), isFalse);
+      expect(ProgramRunBloc.isValidTransition(aborting, aborting), isTrue);
+      expect(ProgramRunBloc.isValidTransition(aborting, errorState), isTrue);
+      expect(ProgramRunBloc.isValidTransition(aborting, running), isFalse);
+      expect(ProgramRunBloc.isValidTransition(aborting, idle), isFalse);
 
       // ToolChange -> ToolChange (Ln: update), Running, Stopping
-      expect(
-        ProgramExecutionBloc.isValidTransition(toolChange, toolChange),
-        isTrue,
-      );
-      expect(
-        ProgramExecutionBloc.isValidTransition(toolChange, running),
-        isTrue,
-      );
-      expect(
-        ProgramExecutionBloc.isValidTransition(toolChange, stopping),
-        isTrue,
-      );
-      expect(ProgramExecutionBloc.isValidTransition(toolChange, idle), isFalse);
+      expect(ProgramRunBloc.isValidTransition(toolChange, toolChange), isTrue);
+      expect(ProgramRunBloc.isValidTransition(toolChange, running), isTrue);
+      expect(ProgramRunBloc.isValidTransition(toolChange, stopping), isTrue);
+      expect(ProgramRunBloc.isValidTransition(toolChange, idle), isFalse);
 
       // Paused -> Paused (Ln: update), Running, Stopping
-      expect(ProgramExecutionBloc.isValidTransition(paused, paused), isTrue);
-      expect(ProgramExecutionBloc.isValidTransition(paused, running), isTrue);
-      expect(ProgramExecutionBloc.isValidTransition(paused, stopping), isTrue);
-      expect(ProgramExecutionBloc.isValidTransition(paused, idle), isFalse);
+      expect(ProgramRunBloc.isValidTransition(paused, paused), isTrue);
+      expect(ProgramRunBloc.isValidTransition(paused, running), isTrue);
+      expect(ProgramRunBloc.isValidTransition(paused, stopping), isTrue);
+      expect(ProgramRunBloc.isValidTransition(paused, idle), isFalse);
 
       // Stopping -> Stopped
-      expect(ProgramExecutionBloc.isValidTransition(stopping, stopped), isTrue);
-      expect(ProgramExecutionBloc.isValidTransition(stopping, idle), isFalse);
+      expect(ProgramRunBloc.isValidTransition(stopping, stopped), isTrue);
+      expect(ProgramRunBloc.isValidTransition(stopping, idle), isFalse);
 
       // Stopped -> Idle
-      expect(ProgramExecutionBloc.isValidTransition(stopped, idle), isTrue);
-      expect(ProgramExecutionBloc.isValidTransition(stopped, running), isFalse);
+      expect(ProgramRunBloc.isValidTransition(stopped, idle), isTrue);
+      expect(ProgramRunBloc.isValidTransition(stopped, running), isFalse);
 
       // Completed -> Idle
-      expect(ProgramExecutionBloc.isValidTransition(completed, idle), isTrue);
-      expect(
-        ProgramExecutionBloc.isValidTransition(completed, running),
-        isFalse,
-      );
+      expect(ProgramRunBloc.isValidTransition(completed, idle), isTrue);
+      expect(ProgramRunBloc.isValidTransition(completed, running), isFalse);
     });
   });
 
   group('transition validation', () {
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'blocks pause when not running',
       build: () => buildBloc(),
-      act: (bloc) => bloc.add(const ProgramExecutionPauseRequested()),
-      expect: () => <ProgramExecutionState>[],
+      act: (bloc) => bloc.add(const ProgramRunPauseRequested()),
+      expect: () => <ProgramRunState>[],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'blocks resume when not paused',
       build: () => buildBloc(),
-      act: (bloc) => bloc.add(const ProgramExecutionResumeRequested()),
-      expect: () => <ProgramExecutionState>[],
+      act: (bloc) => bloc.add(const ProgramRunResumeRequested()),
+      expect: () => <ProgramRunState>[],
     );
   });
 
   group('execution completion timeout (§spec:operation-timeout)', () {
-    ProgramExecutionBloc buildBlocWithTimeout({
+    ProgramRunBloc buildBlocWithTimeout({
       Duration timeout = const Duration(milliseconds: 100),
-    }) => ProgramExecutionBloc(
+    }) => ProgramRunBloc(
       machineCoordinatesCubit: NoMachinePosition(),
       programExecutionUseCase: mockUseCase,
       userTasksRepository: mockUserTasksRepo,
@@ -2707,10 +2624,10 @@ void main() {
       completionTimeout: timeout,
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'surfaces UserTask after timeout when machine does not return to Idle',
       build: () => buildBlocWithTimeout(),
-      seed: () => ProgramExecutionRunning(
+      seed: () => ProgramRunning(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 3,
@@ -2745,7 +2662,7 @@ void main() {
       },
       // Since we can't trigger _onStreamingCompleted from a seed, this
       // test just verifies no crash. The real timer test is below.
-      expect: () => <ProgramExecutionState>[],
+      expect: () => <ProgramRunState>[],
     );
 
     test(
@@ -2772,7 +2689,7 @@ void main() {
         );
 
         final bloc = buildBlocWithTimeout();
-        bloc.add(const ProgramExecutionStartRequested());
+        bloc.add(const ProgramRunStartRequested());
 
         // Deterministic: the bloc subscribing to the progress stream is
         // the start path completing.
@@ -2830,7 +2747,7 @@ void main() {
         final bloc = buildBlocWithTimeout(
           timeout: const Duration(milliseconds: 500),
         );
-        bloc.add(const ProgramExecutionStartRequested());
+        bloc.add(const ProgramRunStartRequested());
 
         await subscribed.future;
 
@@ -2839,7 +2756,7 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 50));
         expect(
           bloc.state,
-          isA<ProgramExecutionRunning>().having(
+          isA<ProgramRunning>().having(
             (s) => s.streamingComplete,
             'streamingComplete',
             isTrue,
@@ -2899,10 +2816,10 @@ void main() {
   /// @spec §spec:execution-pacing — the runner judges a halt of the
   /// machine, and the bloc shows the outcome it reports.
   group('a run its runner reports failed on a halt of the machine', () {
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'transitions Running → Error with the alarm code',
       build: buildBloc,
-      seed: () => ProgramExecutionRunning(
+      seed: () => ProgramRunning(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 2,
@@ -2914,14 +2831,14 @@ void main() {
       act: (bloc) =>
           run.report(const RunFailed(MachineHalt.alarm, alarmCode: 1)),
       expect: () => [
-        isA<ProgramExecutionError>()
+        isA<ProgramRunError>()
             .having((s) => s.alarmCode, 'alarmCode', 1)
             .having((s) => s.eStopped, 'eStopped', isFalse)
             .having((s) => s.machineOff, 'machineOff', isFalse)
             .having((s) => s.lineReached, 'lineReached', 1)
             .having((s) => s.errorCount, 'errorCount', 0)
             .having((s) => s.programFile, 'programFile', testFile),
-        isA<ProgramExecutionIdle>(),
+        isA<ProgramRunIdle>(),
       ],
       verify: (_) {
         // The outcome reports the failure, and no abort task does.
@@ -2930,10 +2847,10 @@ void main() {
       },
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'transitions Paused → Error with the alarm code',
       build: buildBloc,
-      seed: () => ProgramExecutionPaused(
+      seed: () => ProgramRunPaused(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 2,
@@ -2944,81 +2861,75 @@ void main() {
       act: (bloc) =>
           run.report(const RunFailed(MachineHalt.alarm, alarmCode: 3)),
       expect: () => [
-        isA<ProgramExecutionError>()
+        isA<ProgramRunError>()
             .having((s) => s.alarmCode, 'alarmCode', 3)
             .having((s) => s.lineReached, 'lineReached', 1),
-        isA<ProgramExecutionIdle>(),
+        isA<ProgramRunIdle>(),
       ],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'an alarm with no code is a failed run with none',
       build: buildBloc,
       seed: () => shownRunningForHalt(),
       act: (bloc) => run.report(const RunFailed(MachineHalt.alarm)),
       expect: () => [
-        isA<ProgramExecutionError>()
+        isA<ProgramRunError>()
             .having((s) => s.alarmCode, 'alarmCode', isNull)
             .having((s) => s.eStopped, 'eStopped', isFalse)
             .having((s) => s.machineOff, 'machineOff', isFalse),
-        isA<ProgramExecutionIdle>(),
+        isA<ProgramRunIdle>(),
       ],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'an e-stop is an e-stopped run with no alarm code',
       build: buildBloc,
       seed: () => shownRunningForHalt(),
       act: (bloc) => run.report(const RunFailed(MachineHalt.eStop)),
       expect: () => [
-        isA<ProgramExecutionError>()
+        isA<ProgramRunError>()
             .having((s) => s.eStopped, 'eStopped', isTrue)
             .having((s) => s.machineOff, 'machineOff', isFalse)
             .having((s) => s.alarmCode, 'alarmCode', isNull),
-        isA<ProgramExecutionIdle>(),
+        isA<ProgramRunIdle>(),
       ],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'the machine turning off is a machine-off run',
       build: buildBloc,
       seed: () => shownRunningForHalt(),
       act: (bloc) => run.report(const RunFailed(MachineHalt.machineOff)),
       expect: () => [
-        isA<ProgramExecutionError>()
+        isA<ProgramRunError>()
             .having((s) => s.machineOff, 'machineOff', isTrue)
             .having((s) => s.eStopped, 'eStopped', isFalse),
-        isA<ProgramExecutionIdle>(),
+        isA<ProgramRunIdle>(),
       ],
     );
 
     // An e-stop stops all motion, so a run that has not been seen
     // executing ends too.
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'transitions Starting → Error on e-stop',
       build: buildBloc,
-      seed: () => ProgramExecutionStarting(
-        programFile: testFile,
-        startTime: DateTime(2026),
-      ),
+      seed: () =>
+          ProgramRunStarting(programFile: testFile, startTime: DateTime(2026)),
       act: (bloc) => run.report(const RunFailed(MachineHalt.eStop)),
       expect: () => [
-        isA<ProgramExecutionError>().having(
-          (s) => s.eStopped,
-          'eStopped',
-          isTrue,
-        ),
-        isA<ProgramExecutionIdle>(),
+        isA<ProgramRunError>().having((s) => s.eStopped, 'eStopped', isTrue),
+        isA<ProgramRunIdle>(),
       ],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'a failed run the state does not show is answered and changes nothing',
       build: buildBloc,
-      seed: () => const ProgramExecutionIdle(),
+      seed: () => const ProgramRunIdle(),
       act: (bloc) =>
           run.report(const RunFailed(MachineHalt.alarm, alarmCode: 1)),
-      expect: () => <ProgramExecutionState>[],
+      expect: () => <ProgramRunState>[],
       verify: (_) {
         verify(() => mockUseCase.runEnded()).called(1);
         expect(reported(), isEmpty);
@@ -3033,7 +2944,7 @@ void main() {
       SafetySleep(),
       SafetyOk(),
     ]) {
-      blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+      blocTest<ProgramRunBloc, ProgramRunState>(
         'a report of ${safety.runtimeType} goes to the runner, and the '
         'state shows what the runner made of it in the same step',
         build: buildBloc,
@@ -3051,10 +2962,7 @@ void main() {
             ),
           );
         },
-        expect: () => [
-          isA<ProgramExecutionError>(),
-          isA<ProgramExecutionIdle>(),
-        ],
+        expect: () => [isA<ProgramRunError>(), isA<ProgramRunIdle>()],
         verify: (_) {
           verify(
             () => mockUseCase.observeMachine(
@@ -3066,10 +2974,10 @@ void main() {
       );
     }
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'an alarm the runner makes nothing of changes nothing',
       build: buildBloc,
-      seed: () => const ProgramExecutionIdle(),
+      seed: () => const ProgramRunIdle(),
       act: (bloc) {
         lifecycleStreamController.add(
           SystemLifecycleState(
@@ -3079,7 +2987,7 @@ void main() {
           ),
         );
       },
-      expect: () => <ProgramExecutionState>[],
+      expect: () => <ProgramRunState>[],
     );
   });
 
@@ -3101,7 +3009,7 @@ void main() {
         .where((event) => event.subject == runOutcomeSubject)
         .lastOrNull;
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'a run its runner ends as interrupted is shown interrupted, then '
       'returns to the seed state',
       build: buildBloc,
@@ -3112,11 +3020,11 @@ void main() {
         linkCloses();
       },
       expect: () => [
-        isA<ProgramExecutionInterrupted>()
+        isA<ProgramRunInterrupted>()
             .having((s) => s.programFile, 'programFile', testFile)
             .having((s) => s.lineReached, 'lineReached', 1)
             .having((s) => s.errorCount, 'errorCount', 0),
-        isA<ProgramExecutionInitial>(),
+        isA<ProgramRunInitial>(),
       ],
       verify: (_) {
         expect(
@@ -3131,7 +3039,7 @@ void main() {
       },
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'a run its runner clears returns to the seed state with no outcome',
       build: buildBloc,
       seed: shownRunningForHalt,
@@ -3140,7 +3048,7 @@ void main() {
         runnersLeave(const RunNotRunning());
         linkCloses();
       },
-      expect: () => [isA<ProgramExecutionInitial>()],
+      expect: () => [isA<ProgramRunInitial>()],
       verify: (_) {
         expect(outcome(), isNull);
         verify(mockUseCase.reset).called(1);
@@ -3149,7 +3057,7 @@ void main() {
 
     // The bloc clears whatever the runners report, so a run is never left
     // showing on a closed link.
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'a run its runner still reports in progress is cleared all the same',
       build: buildBloc,
       seed: shownRunningForHalt,
@@ -3157,19 +3065,19 @@ void main() {
         run.stands(const RunRunning());
         linkCloses();
       },
-      expect: () => [isA<ProgramExecutionInitial>()],
+      expect: () => [isA<ProgramRunInitial>()],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'an idle state returns to the seed state',
       build: buildBloc,
-      seed: () => const ProgramExecutionIdle(),
+      seed: () => const ProgramRunIdle(),
       act: (bloc) => linkCloses(),
-      expect: () => [isA<ProgramExecutionInitial>()],
+      expect: () => [isA<ProgramRunInitial>()],
       verify: (_) => verify(mockUseCase.linkClosed).called(1),
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'the seed state has nothing to clear, and the runners are told each '
       'time the closed link is reported',
       build: buildBloc,
@@ -3177,21 +3085,21 @@ void main() {
         linkCloses();
         linkCloses();
       },
-      expect: () => <ProgramExecutionState>[],
+      expect: () => <ProgramRunState>[],
       verify: (_) {
         verify(mockUseCase.linkClosed).called(2);
         verifyNever(mockUseCase.reset);
       },
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'an interrupted run the state never showed is answered',
       build: buildBloc,
       act: (bloc) {
         runnersLeave(const RunInterrupted());
         linkCloses();
       },
-      expect: () => <ProgramExecutionState>[],
+      expect: () => <ProgramRunState>[],
       verify: (_) {
         expect(run.status, const RunNotRunning());
         expect(outcome(), isNull);
@@ -3200,7 +3108,7 @@ void main() {
 
     // The runner reported the outcome while the link was open, and the
     // bloc had not yet shown it.
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'an outcome standing when the link closes is shown, not cleared',
       build: buildBloc,
       seed: shownRunningForHalt,
@@ -3209,33 +3117,33 @@ void main() {
         linkCloses();
       },
       expect: () => [
-        isA<ProgramExecutionCompleted>(),
-        isA<ProgramExecutionIdle>(),
-        isA<ProgramExecutionInitial>(),
+        isA<ProgramRunCompleted>(),
+        isA<ProgramRunIdle>(),
+        isA<ProgramRunInitial>(),
       ],
       verify: (_) => expect(outcome()?.summary, 'Completed test.gcode'),
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'a run its runner reports in progress is not shown on the way to '
       'clearing it',
       build: buildBloc,
-      seed: () => const ProgramExecutionIdle(),
+      seed: () => const ProgramRunIdle(),
       act: (bloc) {
         run
           ..plan = takenUp(testFile)
           ..stands(const RunRunning());
         linkCloses();
       },
-      expect: () => [isA<ProgramExecutionInitial>()],
+      expect: () => [isA<ProgramRunInitial>()],
     );
   });
 
   group('isValidTransition with Error state', () {
     test('Running → Error is valid', () {
       expect(
-        ProgramExecutionBloc.isValidTransition(
-          ProgramExecutionRunning(
+        ProgramRunBloc.isValidTransition(
+          ProgramRunning(
             programFile: testFile,
             totalCommands: 1,
             commandsSent: 0,
@@ -3243,10 +3151,7 @@ void main() {
             startTime: DateTime(2026),
             lastUpdate: DateTime(2026),
           ),
-          ProgramExecutionError(
-            programFile: testFile,
-            startTime: DateTime(2026),
-          ),
+          ProgramRunError(programFile: testFile, startTime: DateTime(2026)),
         ),
         isTrue,
       );
@@ -3254,18 +3159,15 @@ void main() {
 
     test('Paused → Error is valid', () {
       expect(
-        ProgramExecutionBloc.isValidTransition(
-          ProgramExecutionPaused(
+        ProgramRunBloc.isValidTransition(
+          ProgramRunPaused(
             programFile: testFile,
             totalCommands: 1,
             commandsSent: 0,
             commandsAcknowledged: 0,
             startTime: DateTime(2026),
           ),
-          ProgramExecutionError(
-            programFile: testFile,
-            startTime: DateTime(2026),
-          ),
+          ProgramRunError(programFile: testFile, startTime: DateTime(2026)),
         ),
         isTrue,
       );
@@ -3273,12 +3175,9 @@ void main() {
 
     test('Error → Idle is valid', () {
       expect(
-        ProgramExecutionBloc.isValidTransition(
-          ProgramExecutionError(
-            programFile: testFile,
-            startTime: DateTime(2026),
-          ),
-          const ProgramExecutionIdle(),
+        ProgramRunBloc.isValidTransition(
+          ProgramRunError(programFile: testFile, startTime: DateTime(2026)),
+          const ProgramRunIdle(),
         ),
         isTrue,
       );
@@ -3286,10 +3185,10 @@ void main() {
   });
 
   group('Ln: updates in ToolChange state', () {
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'accepts ProgramLineNumberUpdated when in ToolChange state',
       build: () => buildBloc(),
-      seed: () => ProgramExecutionToolChange(
+      seed: () => ProgramRunToolChange(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 2,
@@ -3300,7 +3199,7 @@ void main() {
       ),
       act: (bloc) => bloc.add(const ProgramLineNumberUpdated(20)),
       expect: () => [
-        isA<ProgramExecutionToolChange>().having(
+        isA<ProgramRunToolChange>().having(
           (s) => s.currentLineIndex,
           'currentLineIndex',
           1,
@@ -3308,10 +3207,10 @@ void main() {
       ],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'ignores unmapped N-word in ToolChange state',
       build: () => buildBloc(),
-      seed: () => ProgramExecutionToolChange(
+      seed: () => ProgramRunToolChange(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 2,
@@ -3321,15 +3220,15 @@ void main() {
         programLines: programLines,
       ),
       act: (bloc) => bloc.add(const ProgramLineNumberUpdated(999)),
-      expect: () => <ProgramExecutionState>[],
+      expect: () => <ProgramRunState>[],
     );
   });
 
   group('external reset reconciliation (§spec:program-execution)', () {
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'Paused → Stopping → Stopped when its runner reports a reset from outside',
       build: () => buildBloc(),
-      seed: () => ProgramExecutionPaused(
+      seed: () => ProgramRunPaused(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 2,
@@ -3342,20 +3241,16 @@ void main() {
       act: (bloc) => run.report(const RunStopped()),
       wait: const Duration(milliseconds: 50),
       expect: () => [
-        isA<ProgramExecutionStopping>(),
-        isA<ProgramExecutionStopped>().having(
-          (s) => s.lineReached,
-          'lineReached',
-          1,
-        ),
-        isA<ProgramExecutionIdle>(),
+        isA<ProgramRunStopping>(),
+        isA<ProgramRunStopped>().having((s) => s.lineReached, 'lineReached', 1),
+        isA<ProgramRunIdle>(),
       ],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'ToolChange → Stopping → Stopped when its runner reports a reset from outside',
       build: () => buildBloc(),
-      seed: () => ProgramExecutionToolChange(
+      seed: () => ProgramRunToolChange(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 2,
@@ -3370,44 +3265,38 @@ void main() {
       act: (bloc) => run.report(const RunStopped()),
       wait: const Duration(milliseconds: 50),
       expect: () => [
-        isA<ProgramExecutionStopping>(),
-        isA<ProgramExecutionStopped>().having(
-          (s) => s.lineReached,
-          'lineReached',
-          1,
-        ),
-        isA<ProgramExecutionIdle>(),
+        isA<ProgramRunStopping>(),
+        isA<ProgramRunStopped>().having((s) => s.lineReached, 'lineReached', 1),
+        isA<ProgramRunIdle>(),
       ],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'Starting → Stopping → Stopped when its runner reports a reset from outside',
       build: () => buildBloc(),
-      seed: () => ProgramExecutionStarting(
-        programFile: testFile,
-        startTime: DateTime(2026),
-      ),
+      seed: () =>
+          ProgramRunStarting(programFile: testFile, startTime: DateTime(2026)),
       // The runner judges the idle report: no run of its pacing rests
       // here, so the controller was reset from outside.
       act: (bloc) => run.report(const RunStopped()),
       wait: const Duration(milliseconds: 50),
       expect: () => [
-        isA<ProgramExecutionStopping>(),
-        isA<ProgramExecutionStopped>().having(
+        isA<ProgramRunStopping>(),
+        isA<ProgramRunStopped>().having(
           (s) => s.lineReached,
           'lineReached',
           isNull,
         ),
-        isA<ProgramExecutionIdle>(),
+        isA<ProgramRunIdle>(),
       ],
     );
   });
 
   group('line index regression guard', () {
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'Ln: update does not regress currentLineIndex behind existing value',
       build: () => buildBloc(),
-      seed: () => ProgramExecutionRunning(
+      seed: () => ProgramRunning(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 3,
@@ -3421,13 +3310,13 @@ void main() {
       act: (bloc) =>
           // Stale Ln: report for N20 (line index 1) — should be rejected
           bloc.add(const ProgramLineNumberUpdated(20)),
-      expect: () => <ProgramExecutionState>[],
+      expect: () => <ProgramRunState>[],
     );
 
-    blocTest<ProgramExecutionBloc, ProgramExecutionState>(
+    blocTest<ProgramRunBloc, ProgramRunState>(
       'Ln: update advances currentLineIndex when newer',
       build: () => buildBloc(),
-      seed: () => ProgramExecutionRunning(
+      seed: () => ProgramRunning(
         programFile: testFile,
         totalCommands: 3,
         commandsSent: 3,
@@ -3442,7 +3331,7 @@ void main() {
           // Fresh Ln: report for N30 (line index 2) — should advance
           bloc.add(const ProgramLineNumberUpdated(30)),
       expect: () => [
-        isA<ProgramExecutionRunning>().having(
+        isA<ProgramRunning>().having(
           (s) => s.currentLineIndex,
           'currentLineIndex',
           2,
@@ -3470,7 +3359,7 @@ void main() {
         );
 
         final bloc = buildBloc();
-        bloc.add(const ProgramExecutionStartRequested());
+        bloc.add(const ProgramRunStartRequested());
         await Future<void>.delayed(const Duration(milliseconds: 50));
 
         // Advance to line 2 via Ln: report (N30 maps to index 2)
@@ -3480,7 +3369,7 @@ void main() {
           ),
         );
         await Future<void>.delayed(const Duration(milliseconds: 50));
-        expect((bloc.state as ProgramExecutionRunning).currentLineIndex, 2);
+        expect((bloc.state as ProgramRunning).currentLineIndex, 2);
 
         // Emit progress with stale executingLineIndex (0) behind current (2)
         progressController.add(
@@ -3496,7 +3385,7 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 50));
 
         // currentLineIndex must remain at 2 — not regressed to 0
-        expect((bloc.state as ProgramExecutionRunning).currentLineIndex, 2);
+        expect((bloc.state as ProgramRunning).currentLineIndex, 2);
 
         await bloc.close();
         await progressController.close().catchError((_) {});
@@ -3525,7 +3414,7 @@ void main() {
         );
 
         final bloc = buildBloc();
-        bloc.add(const ProgramExecutionStartRequested());
+        bloc.add(const ProgramRunStartRequested());
         await Future<void>.delayed(const Duration(milliseconds: 50));
 
         // Emit progress with executingLineIndex set
@@ -3542,8 +3431,8 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 50));
 
         final state = bloc.state;
-        expect(state, isA<ProgramExecutionRunning>());
-        expect((state as ProgramExecutionRunning).currentLineIndex, 2);
+        expect(state, isA<ProgramRunning>());
+        expect((state as ProgramRunning).currentLineIndex, 2);
 
         await bloc.close();
         await progressController.close().catchError((_) {});
@@ -3570,7 +3459,7 @@ void main() {
         );
 
         final bloc = buildBloc();
-        bloc.add(const ProgramExecutionStartRequested());
+        bloc.add(const ProgramRunStartRequested());
         await Future<void>.delayed(const Duration(milliseconds: 50));
 
         // Set currentLineIndex via Ln: update
@@ -3580,7 +3469,7 @@ void main() {
           ),
         );
         await Future<void>.delayed(const Duration(milliseconds: 50));
-        expect((bloc.state as ProgramExecutionRunning).currentLineIndex, 1);
+        expect((bloc.state as ProgramRunning).currentLineIndex, 1);
 
         // Emit progress without executingLineIndex — should not override
         progressController.add(
@@ -3594,7 +3483,7 @@ void main() {
         );
         await Future<void>.delayed(const Duration(milliseconds: 50));
 
-        expect((bloc.state as ProgramExecutionRunning).currentLineIndex, 1);
+        expect((bloc.state as ProgramRunning).currentLineIndex, 1);
 
         await bloc.close();
         await progressController.close().catchError((_) {});

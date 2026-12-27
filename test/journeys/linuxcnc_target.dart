@@ -4,9 +4,9 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:linuxcnc_protocol/linuxcnc_protocol.dart' as lcnc;
 import 'package:rove_application/rove_application.dart'
-    show ProgramExecutionError, ProgramExecutionState;
-import 'package:rove_domain/rove_domain.dart';
+    show ProgramRunError, ProgramRunState;
 import 'package:rove_backend_linuxcnc/src/http_program_directory_source.dart';
+import 'package:rove_domain/rove_domain.dart';
 import 'package:rove_presentation/rove_presentation.dart';
 
 import '../hardware/linuxcnc_sim_fixture.dart';
@@ -183,8 +183,8 @@ class LinuxCncTarget implements JourneyTarget, JourneyOperator, JourneyOracle {
   /// reports the machine off for a frame on its way into the emergency
   /// stop, which is not the machine turned off.
   @override
-  bool endedByStopUnderRun(ProgramExecutionState ended) => switch (ended) {
-    ProgramExecutionError(eStopped: true, machineOff: false) => true,
+  bool endedByStopUnderRun(ProgramRunState ended) => switch (ended) {
+    ProgramRunError(eStopped: true, machineOff: false) => true,
     _ => false,
   };
 

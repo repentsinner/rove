@@ -2,13 +2,13 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gcode_core/gcode_core.dart' show ClearanceRoute, Point;
-import 'package:mocktail/mocktail.dart';
 import 'package:grblhal_protocol/grblhal_protocol.dart'
     show GrblMessageParser, GrblRealtimeReportParser;
+import 'package:mocktail/mocktail.dart';
 import 'package:rove_application/rove_application.dart';
 import 'package:rove_application/src/services/machine_message_distributor.dart';
-import 'package:rove_domain/rove_domain.dart';
 import 'package:rove_backend_grblhal/src/grblhal_backend_parser.dart';
+import 'package:rove_domain/rove_domain.dart';
 
 import '../utils/empty_alarm_error_metadata.dart';
 import '../utils/scripted_link.dart';

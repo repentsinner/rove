@@ -58,7 +58,7 @@
     "_GCodeOverlayContent": 25,
     "_InheritedProviderScope<DROViewCubit?>": 125,
     "_InheritedProviderScope<GCodeOverlayViewCubit?>": 25,
-    "_InheritedProviderScope<ProgramExecutionBloc?>": 125
+    "_InheritedProviderScope<ProgramRunBloc?>": 125
   },
   "runJobSidebar": {
     "LinearProgressIndicator": 25,

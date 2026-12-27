@@ -23,7 +23,7 @@ class MockSystemLifecycleCubit extends Mock implements SystemLifecycleCubit {}
 class MockMachineCoordinatesCubit extends Mock
     implements MachineCoordinatesCubit {}
 
-class MockProgramExecutionBloc extends Mock implements ProgramExecutionBloc {}
+class MockProgramRunBloc extends Mock implements ProgramRunBloc {}
 
 void main() {
   group('JoggingBloc', () {
@@ -42,7 +42,7 @@ void main() {
       for (final entry in journal.state.entries) ?entry.event.attention,
     ];
 
-    late MockProgramExecutionBloc mockProgramExecutionBloc;
+    late MockProgramRunBloc mockProgramRunBloc;
     late FakeLinkMotionRecord linkRecord;
 
     /// Holds a discrete jog's send open until the test completes it, as a
@@ -76,7 +76,7 @@ void main() {
       configurationCubit: mockConfigurationCubit,
       machineCoordinatesCubit: mockMachineCoordinatesCubit,
       eventJournal: journal,
-      programExecutionBloc: mockProgramExecutionBloc,
+      programRunBloc: mockProgramRunBloc,
       jogActivity: JogActivity(linkRecord),
     );
 
@@ -134,9 +134,9 @@ void main() {
       mockMachineCoordinatesCubit = MockMachineCoordinatesCubit();
       journal = EventJournal();
       addTearDown(journal.close);
-      mockProgramExecutionBloc = MockProgramExecutionBloc();
+      mockProgramRunBloc = MockProgramRunBloc();
       linkRecord = FakeLinkMotionRecord();
-      when(() => mockProgramExecutionBloc.runExcludesJog).thenReturn(false);
+      when(() => mockProgramRunBloc.runExcludesJog).thenReturn(false);
 
       // Set up default cubit states. Provide a neutral definition with
       // axis max rates so discrete-jog tests can dispatch; the §spec:jogging/§spec:machine-definition-status-split
@@ -182,13 +182,13 @@ void main() {
         () => mockMachineCoordinatesCubit.state,
       ).thenReturn(const MachineCoordinatesInitial());
       when(
-        () => mockProgramExecutionBloc.state,
-      ).thenReturn(const ProgramExecutionInitial());
+        () => mockProgramRunBloc.state,
+      ).thenReturn(const ProgramRunInitial());
       when(
-        () => mockProgramExecutionBloc.stream,
+        () => mockProgramRunBloc.stream,
       ).thenAnswer((_) => const Stream.empty());
       when(
-        () => mockProgramExecutionBloc.startRefusalChanges,
+        () => mockProgramRunBloc.startRefusalChanges,
       ).thenAnswer((_) => const Stream.empty());
 
       // Set up use case default responses
@@ -417,7 +417,7 @@ void main() {
           configurationCubit: mockConfigurationCubit,
           machineCoordinatesCubit: mockMachineCoordinatesCubit,
           eventJournal: journal,
-          programExecutionBloc: mockProgramExecutionBloc,
+          programRunBloc: mockProgramRunBloc,
           jogActivity: JogActivity(linkRecord),
         );
       }
@@ -617,8 +617,8 @@ void main() {
             () => mockLifecycleCubit.state,
           ).thenReturn(SystemLifecycleState(SystemLifecycle.operational()));
           // The run waits on the tool change.
-          when(() => mockProgramExecutionBloc.state).thenReturn(
-            ProgramExecutionToolChange(
+          when(() => mockProgramRunBloc.state).thenReturn(
+            ProgramRunToolChange(
               programFile: GCodeFile(filename: 'test.nc', content: 'G0 X0\n'),
               totalCommands: 1,
               commandsSent: 1,
@@ -748,7 +748,7 @@ void main() {
         'a hold jog requested while a sender-paced run starts is refused and '
         'reported',
         setUp: () {
-          when(() => mockProgramExecutionBloc.runExcludesJog).thenReturn(true);
+          when(() => mockProgramRunBloc.runExcludesJog).thenReturn(true);
         },
         build: () => joggingBloc,
         seed: () => JoggingReady(settings: JogSettings.defaultSettings),
@@ -769,7 +769,7 @@ void main() {
 
     /// @spec §spec:jogging — the stop control always stops a jog in motion
     group('Jog cancel and a feeding run', () {
-      ProgramExecutionRunning runHoldingLines() => ProgramExecutionRunning(
+      ProgramRunning runHoldingLines() => ProgramRunning(
         programFile: GCodeFile(filename: 'test.nc', content: 'G0 X0\n'),
         totalCommands: 3,
         commandsSent: 3,
@@ -782,10 +782,8 @@ void main() {
         'a release whose jog the record shows at rest sends no cancel while '
         'a sender-paced run has unanswered lines, whatever the bloc state',
         setUp: () {
-          when(
-            () => mockProgramExecutionBloc.state,
-          ).thenReturn(runHoldingLines());
-          when(() => mockProgramExecutionBloc.runExcludesJog).thenReturn(false);
+          when(() => mockProgramRunBloc.state).thenReturn(runHoldingLines());
+          when(() => mockProgramRunBloc.runExcludesJog).thenReturn(false);
           linkRecord.unansweredRunLines = 2;
         },
         build: () => joggingBloc,
@@ -799,22 +797,18 @@ void main() {
 
       test('jog availability is published again when a run ends with the '
           'machine idle', () async {
-        final phases = StreamController<ProgramExecutionState>.broadcast(
-          sync: true,
-        );
+        final phases = StreamController<ProgramRunState>.broadcast(sync: true);
         addTearDown(phases.close);
-        when(
-          () => mockProgramExecutionBloc.stream,
-        ).thenAnswer((_) => phases.stream);
-        when(() => mockProgramExecutionBloc.runExcludesJog).thenReturn(true);
+        when(() => mockProgramRunBloc.stream).thenAnswer((_) => phases.stream);
+        when(() => mockProgramRunBloc.runExcludesJog).thenReturn(true);
         final bloc = buildJogging();
         addTearDown(bloc.close);
         final published = <bool>[];
         bloc.jogAvailableChanges.listen(published.add);
         expect(bloc.jogAvailable, isFalse);
 
-        when(() => mockProgramExecutionBloc.runExcludesJog).thenReturn(false);
-        phases.add(const ProgramExecutionIdle());
+        when(() => mockProgramRunBloc.runExcludesJog).thenReturn(false);
+        phases.add(const ProgramRunIdle());
 
         expect(published, [true]);
         expect(bloc.jogAvailable, isTrue);
@@ -824,10 +818,8 @@ void main() {
         'a release with no jog in motion sends no cancel while a '
         'sender-paced run has unanswered lines',
         setUp: () {
-          when(
-            () => mockProgramExecutionBloc.state,
-          ).thenReturn(runHoldingLines());
-          when(() => mockProgramExecutionBloc.runExcludesJog).thenReturn(false);
+          when(() => mockProgramRunBloc.state).thenReturn(runHoldingLines());
+          when(() => mockProgramRunBloc.runExcludesJog).thenReturn(false);
           linkRecord.unansweredRunLines = 2;
         },
         build: () => joggingBloc,
@@ -845,14 +837,14 @@ void main() {
         'a release with no jog in motion sends no cancel while the lines of '
         'a run that ended wait in the receive buffer',
         setUp: () {
-          when(() => mockProgramExecutionBloc.state).thenReturn(
-            ProgramExecutionError(
+          when(() => mockProgramRunBloc.state).thenReturn(
+            ProgramRunError(
               programFile: GCodeFile(filename: 'test.nc', content: 'G0 X0\n'),
               alarmCode: 2,
               startTime: DateTime(2026),
             ),
           );
-          when(() => mockProgramExecutionBloc.runExcludesJog).thenReturn(false);
+          when(() => mockProgramRunBloc.runExcludesJog).thenReturn(false);
           linkRecord.unansweredRunLines = 2;
         },
         build: () => joggingBloc,
@@ -872,7 +864,7 @@ void main() {
       final verdicts = StreamController<StartRefusal?>.broadcast(sync: true);
       addTearDown(verdicts.close);
       when(
-        () => mockProgramExecutionBloc.startRefusalChanges,
+        () => mockProgramRunBloc.startRefusalChanges,
       ).thenAnswer((_) => verdicts.stream);
       await joggingBloc.close();
       joggingBloc = buildJogging();
@@ -882,10 +874,10 @@ void main() {
       expect(joggingBloc.jogAvailable, isTrue);
 
       // The start passed the gate and awaits its program.
-      when(() => mockProgramExecutionBloc.runExcludesJog).thenReturn(true);
+      when(() => mockProgramRunBloc.runExcludesJog).thenReturn(true);
       verdicts.add(StartRefusal.notIdle);
       // The start failed, and the execution state never changed.
-      when(() => mockProgramExecutionBloc.runExcludesJog).thenReturn(false);
+      when(() => mockProgramRunBloc.runExcludesJog).thenReturn(false);
       verdicts.add(null);
 
       expect(published, [false, true]);

@@ -122,7 +122,7 @@ class StreamControllerLayerRule extends RepositoryRule {
     'packages/rove_domain/lib/src/testing/fake_link_motion_record.dart',
     // Application: announces a change of a value the owner derives on read
     'packages/rove_application/lib/src/blocs/jogging/jogging_bloc.dart',
-    'packages/rove_application/lib/src/blocs/program_execution/program_execution_bloc.dart',
+    'packages/rove_application/lib/src/blocs/program_run/program_run_bloc.dart',
     'packages/rove_application/lib/src/blocs/route_management/route_management_cubit.dart',
     'packages/rove_application/lib/src/services/jog_activity.dart',
     // Application: publishes a record or a sequence the service owns

@@ -133,7 +133,7 @@ void _driveSceneFrom(_ScriptedRun run) {
           coordinates: getIt<MachineCoordinatesCubit>(),
           routes: getIt<RouteManagementCubit>(),
           lifecycle: getIt<SystemLifecycleCubit>(),
-          execution: getIt<ProgramExecutionBloc>(),
+          execution: getIt<ProgramRunBloc>(),
           performance: getIt<MachinePerformanceCubit>(),
         ),
         getIt<CameraDirectorService>(),

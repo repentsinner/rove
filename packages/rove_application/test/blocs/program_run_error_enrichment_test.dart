@@ -25,8 +25,8 @@ class MockMachineConfigurationCubit extends Mock
     implements MachineConfigurationCubit {}
 
 void main() {
-  group('ProgramExecutionBloc error enrichment', () {
-    late ProgramExecutionBloc bloc;
+  group('ProgramRunBloc error enrichment', () {
+    late ProgramRunBloc bloc;
     late MockProgramExecutionUseCase mockUseCase;
     late MockUserTasksRepository mockTasksRepo;
     late MockMachinePerformanceCubit mockPerfCubit;
@@ -73,7 +73,7 @@ void main() {
         () => mockLifecycleCubit.stream,
       ).thenAnswer((_) => const Stream.empty());
 
-      bloc = ProgramExecutionBloc(
+      bloc = ProgramRunBloc(
         machineCoordinatesCubit: NoMachinePosition(),
         programExecutionUseCase: mockUseCase,
         userTasksRepository: mockTasksRepo,
@@ -120,8 +120,8 @@ void main() {
         ),
       );
 
-      bloc.emit(const ProgramExecutionIdle());
-      bloc.add(const ProgramExecutionStartRequested());
+      bloc.emit(const ProgramRunIdle());
+      bloc.add(const ProgramRunStartRequested());
       await Future<void>.delayed(const Duration(milliseconds: 10));
 
       // Act: streaming reports an error on line 0 with code 20
@@ -145,8 +145,8 @@ void main() {
 
       // Assert: the error stored in state has description populated
       final state = bloc.state;
-      expect(state, isA<ProgramExecutionRunning>());
-      final running = state as ProgramExecutionRunning;
+      expect(state, isA<ProgramRunning>());
+      final running = state as ProgramRunning;
       expect(running.streamingErrors, hasLength(1));
       expect(
         running.streamingErrors.first.description,
@@ -176,8 +176,8 @@ void main() {
         ),
       );
 
-      bloc.emit(const ProgramExecutionIdle());
-      bloc.add(const ProgramExecutionStartRequested());
+      bloc.emit(const ProgramRunIdle());
+      bloc.add(const ProgramRunStartRequested());
       await Future<void>.delayed(const Duration(milliseconds: 10));
 
       // Act
@@ -200,8 +200,8 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 10));
 
       final state = bloc.state;
-      expect(state, isA<ProgramExecutionRunning>());
-      final running = state as ProgramExecutionRunning;
+      expect(state, isA<ProgramRunning>());
+      final running = state as ProgramRunning;
       expect(running.streamingErrors.first.description, isNull);
 
       await progressController.close();

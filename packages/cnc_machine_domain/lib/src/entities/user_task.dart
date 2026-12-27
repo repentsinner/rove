@@ -413,7 +413,7 @@ enum UserTaskActionType {
 /// The UI handler switches exhaustively on this enum. Adding a new value
 /// without handling it is a compile error.
 enum ApplicationActionId {
-  /// Confirm M6 tool change — dispatches [ProgramExecutionToolChangeConfirmed]
+  /// Confirm M6 tool change — dispatches [ProgramRunToolChangeConfirmed]
   /// to the BLoC, which clears the UserTask, transitions state, and resumes
   /// streaming.
   resumeToolChange,

@@ -10,10 +10,10 @@ import 'package:rove_domain/rove_domain.dart';
 
 // Infrastructure services
 import 'package:rove_infrastructure/rove_infrastructure.dart';
-import 'package:rove_infrastructure/src/backends/session_protocol_service.dart';
 import 'package:rove_infrastructure/src/backends/controller_backend_drivers.dart';
 import 'package:rove_infrastructure/src/backends/link_session_holder.dart';
 import 'package:rove_infrastructure/src/backends/session_optional_members.dart';
+import 'package:rove_infrastructure/src/backends/session_protocol_service.dart';
 import 'package:rove_infrastructure/src/services/websocket_transport_service.dart';
 import 'package:rove_presentation/rove_presentation.dart';
 import 'package:rove_rendering/rove_rendering.dart' show ThermionBackend;
@@ -160,7 +160,7 @@ void main() {
 
       test('should resolve all BLoCs', () {
         expect(getIt.isRegistered<JoggingBloc>(), isTrue);
-        expect(getIt.isRegistered<ProgramExecutionBloc>(), isTrue);
+        expect(getIt.isRegistered<ProgramRunBloc>(), isTrue);
         expect(getIt.isRegistered<FileManagementBloc>(), isTrue);
         expect(getIt.isRegistered<ProfileManagementBloc>(), isTrue);
         expect(getIt.isRegistered<PerformanceMonitoringBloc>(), isTrue);

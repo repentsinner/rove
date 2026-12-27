@@ -27,7 +27,7 @@ class MockMachineConfigurationCubit extends Mock
 
 void main() {
   group('Streaming errors → UserTasks', () {
-    late ProgramExecutionBloc bloc;
+    late ProgramRunBloc bloc;
     late MockProgramExecutionUseCase mockUseCase;
     late ScriptedRunStatus run;
     late MockUserTasksRepository mockTasksRepo;
@@ -102,7 +102,7 @@ void main() {
         () => mockMetadataCubit.state,
       ).thenReturn(const AlarmErrorMetadataInitial());
 
-      bloc = ProgramExecutionBloc(
+      bloc = ProgramRunBloc(
         machineCoordinatesCubit: NoMachinePosition(),
         programExecutionUseCase: mockUseCase,
         userTasksRepository: mockTasksRepo,
@@ -135,8 +135,8 @@ void main() {
         ),
       );
 
-      bloc.emit(const ProgramExecutionIdle());
-      bloc.add(const ProgramExecutionStartRequested());
+      bloc.emit(const ProgramRunIdle());
+      bloc.add(const ProgramRunStartRequested());
       await Future<void>.delayed(const Duration(milliseconds: 10));
 
       // Streaming reports an error on line 0 with code 20
@@ -193,8 +193,8 @@ void main() {
         ),
       );
 
-      bloc.emit(const ProgramExecutionIdle());
-      bloc.add(const ProgramExecutionStartRequested());
+      bloc.emit(const ProgramRunIdle());
+      bloc.add(const ProgramRunStartRequested());
       await Future<void>.delayed(const Duration(milliseconds: 10));
 
       const error = StreamingError(
@@ -273,8 +273,8 @@ void main() {
         ),
       );
 
-      bloc.emit(const ProgramExecutionIdle());
-      bloc.add(const ProgramExecutionStartRequested());
+      bloc.emit(const ProgramRunIdle());
+      bloc.add(const ProgramRunStartRequested());
       await Future<void>.delayed(const Duration(milliseconds: 10));
 
       progressController.add(
@@ -311,7 +311,7 @@ void main() {
   });
 
   group('M6 tool change → UserTask', () {
-    late ProgramExecutionBloc bloc;
+    late ProgramRunBloc bloc;
     late MockProgramExecutionUseCase mockUseCase;
     late ScriptedRunStatus run;
     late MockUserTasksRepository mockTasksRepo;
@@ -389,7 +389,7 @@ void main() {
         () => mockMetadataCubit.state,
       ).thenReturn(const AlarmErrorMetadataInitial());
 
-      bloc = ProgramExecutionBloc(
+      bloc = ProgramRunBloc(
         machineCoordinatesCubit: NoMachinePosition(),
         programExecutionUseCase: mockUseCase,
         userTasksRepository: mockTasksRepo,
@@ -417,7 +417,7 @@ void main() {
       ).thenAnswer((_) => run.stands(const RunToolChange()));
 
       bloc.emit(
-        ProgramExecutionRunning(
+        ProgramRunning(
           programFile: testFile,
           totalCommands: 3,
           commandsSent: 2,
@@ -451,7 +451,7 @@ void main() {
       ).thenAnswer((_) => run.accepts(const RunRunning()));
 
       bloc.emit(
-        ProgramExecutionToolChange(
+        ProgramRunToolChange(
           programFile: testFile,
           totalCommands: 3,
           commandsSent: 2,
@@ -460,7 +460,7 @@ void main() {
         ),
       );
 
-      bloc.add(const ProgramExecutionToolChangeConfirmed());
+      bloc.add(const ProgramRunToolChangeConfirmed());
       await Future<void>.delayed(const Duration(milliseconds: 50));
 
       expect(handedOver(), isEmpty);

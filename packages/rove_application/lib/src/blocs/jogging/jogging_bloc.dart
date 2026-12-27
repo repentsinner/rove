@@ -14,7 +14,7 @@ import '../../use_cases/hold_jog_use_case.dart';
 import '../event_journal/event_journal.dart';
 import '../machine_configuration_cubit.dart';
 import '../machine_coordinates_cubit.dart';
-import '../program_execution/program_execution_bloc.dart';
+import '../program_run/program_run_bloc.dart';
 import '../system_lifecycle/system_lifecycle_cubit.dart';
 
 part 'jogging_event.dart';
@@ -36,7 +36,7 @@ class JoggingBloc extends Bloc<JoggingEvent, JoggingState> {
   final MachineConfigurationCubit _configurationCubit;
   final MachineCoordinatesCubit _machineCoordinatesCubit;
   final EventJournal _journal;
-  final ProgramExecutionBloc _programExecutionBloc;
+  final ProgramRunBloc _programRunBloc;
 
   /// Whether a jog is active. This bloc claims it from the decision to
   /// send a jog until the send completes; the link's record owns the rest.
@@ -50,7 +50,7 @@ class JoggingBloc extends Bloc<JoggingEvent, JoggingState> {
     required MachineConfigurationCubit configurationCubit,
     required MachineCoordinatesCubit machineCoordinatesCubit,
     required EventJournal eventJournal,
-    required ProgramExecutionBloc programExecutionBloc,
+    required ProgramRunBloc programRunBloc,
     required JogActivity jogActivity,
   }) : _discreteJogUseCase = discreteJogUseCase,
        _jogActivity = jogActivity,
@@ -60,7 +60,7 @@ class JoggingBloc extends Bloc<JoggingEvent, JoggingState> {
        _configurationCubit = configurationCubit,
        _machineCoordinatesCubit = machineCoordinatesCubit,
        _journal = eventJournal,
-       _programExecutionBloc = programExecutionBloc,
+       _programRunBloc = programRunBloc,
        super(
          JoggingState.forFacts(
            systemLifecycleCubit.state.lifecycle,
@@ -87,10 +87,10 @@ class JoggingBloc extends Bloc<JoggingEvent, JoggingState> {
     // machine state, the run's phase, and the jog activity (§spec:jogging).
     _factSources = [
       _systemLifecycleCubit.stream.listen((_) => _onFactChanged()),
-      _programExecutionBloc.stream.listen((_) => _onFactChanged()),
+      _programRunBloc.stream.listen((_) => _onFactChanged()),
       // The run phase includes a start past the gate, which no execution
       // state shows. Its start verdict changes with it both ways.
-      _programExecutionBloc.startRefusalChanges.listen((_) => _onFactChanged()),
+      _programRunBloc.startRefusalChanges.listen((_) => _onFactChanged()),
       _jogActivity.changes.listen((_) => _onFactChanged()),
     ];
     _lastAvailability = _canJog();
@@ -174,7 +174,7 @@ class JoggingBloc extends Bloc<JoggingEvent, JoggingState> {
     machineCanJog: _systemLifecycleCubit.state.lifecycle.capabilities.contains(
       MachineCapability.canJog,
     ),
-    runExcludesJog: _programExecutionBloc.runExcludesJog,
+    runExcludesJog: _programRunBloc.runExcludesJog,
     unansweredRunLines: _jogActivity.unansweredRunLines,
   );
 

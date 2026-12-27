@@ -5,7 +5,7 @@ import 'package:gcode_core/gcode_core.dart' show Point;
 import 'package:logging/logging.dart';
 import 'package:rove_domain/rove_domain.dart';
 
-import '../blocs/program_execution/program_execution_bloc.dart';
+import '../blocs/program_run/program_run_bloc.dart';
 import 'jog_activity.dart';
 
 final _log = Logger('ControllerFactRefresh');
@@ -117,14 +117,12 @@ class ControllerFactRefresh {
   /// Holds the refreshes while [execution] has a run that holds the link,
   /// or the link's record holds a line of a run or a check-mode stream
   /// unanswered ([JogActivity.unansweredRunLines]).
-  void watchExecution(
-    ProgramExecutionBloc execution,
-    JogActivity jogActivity,
-  ) => watchRun(
-    holdsLink: () =>
-        execution.state.holdsLink || jogActivity.unansweredRunLines > 0,
-    changes: [execution.stream, jogActivity.runLinesAnswered],
-  );
+  void watchExecution(ProgramRunBloc execution, JogActivity jogActivity) =>
+      watchRun(
+        holdsLink: () =>
+            execution.state.holdsLink || jogActivity.unansweredRunLines > 0,
+        changes: [execution.stream, jogActivity.runLinesAnswered],
+      );
 
   /// Holds the refreshes while [holdsLink] says a run or a validation
   /// stream holds the link, and evaluates again on each event of

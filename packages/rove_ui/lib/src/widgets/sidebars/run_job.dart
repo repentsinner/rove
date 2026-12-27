@@ -212,7 +212,7 @@ class _CurrentJobPaneState extends State<_CurrentJobPane> {
   _ExecutionData _readoutNow() {
     final viewState = context.read<RunJobPanelCubit>().state;
     return _getExecutionData(
-      viewState.programExecutionState,
+      viewState.programRunState,
       context.read<PreRunValidationCubit>().state,
       viewState.estimatedTotalTime,
       elapsedObserved: viewState.elapsedObserved,
@@ -640,29 +640,21 @@ class _JobControlsPane extends StatelessWidget {
   }
 }
 
-// Job control methods using focused ProgramExecutionBloc
+// Job control methods using focused ProgramRunBloc
 void _startJob(BuildContext context) {
-  context.read<ProgramExecutionBloc>().add(
-    const ProgramExecutionStartRequested(),
-  );
+  context.read<ProgramRunBloc>().add(const ProgramRunStartRequested());
 }
 
 void _pauseJob(BuildContext context) {
-  context.read<ProgramExecutionBloc>().add(
-    const ProgramExecutionPauseRequested(),
-  );
+  context.read<ProgramRunBloc>().add(const ProgramRunPauseRequested());
 }
 
 void _resumeJob(BuildContext context) {
-  context.read<ProgramExecutionBloc>().add(
-    const ProgramExecutionResumeRequested(),
-  );
+  context.read<ProgramRunBloc>().add(const ProgramRunResumeRequested());
 }
 
 void _stopJob(BuildContext context) {
-  context.read<ProgramExecutionBloc>().add(
-    const ProgramExecutionStopRequested(),
-  );
+  context.read<ProgramRunBloc>().add(const ProgramRunStopRequested());
 }
 
 // ── Runtime Overrides pane ─────────────────────────────────────────────────
@@ -864,7 +856,7 @@ Widget _buildSpindleOverrideRow(
 /// Pure in its arguments, so a figure's selector can compare one field
 /// across emits.
 _ExecutionData _getExecutionData(
-  ProgramExecutionState state,
+  ProgramRunState state,
   PreRunValidationState validationState,
   Duration? estimatedTotalTime, {
   required bool elapsedObserved,
@@ -875,7 +867,7 @@ _ExecutionData _getExecutionData(
   final preStartEstimate = estimatedTotalTime != null
       ? _formatDuration(estimatedTotalTime)
       : '--';
-  if (state case ProgramExecutionRunning(
+  if (state case ProgramRunning(
     :final startTime,
     :final lastUpdate,
     :final progress,
@@ -909,7 +901,7 @@ _ExecutionData _getExecutionData(
           ? _formatDuration(elapsed + (remaining ?? Duration.zero))
           : '--',
     );
-  } else if (state case ProgramExecutionToolChange(
+  } else if (state case ProgramRunToolChange(
     :final progress,
     :final commandsSent,
     :final totalCommands,
@@ -926,7 +918,7 @@ _ExecutionData _getExecutionData(
       remainingTime: '--',
       estimatedTime: '--',
     );
-  } else if (state case ProgramExecutionPaused(
+  } else if (state case ProgramRunPaused(
     :final progress,
     :final commandsSent,
     :final totalCommands,
@@ -941,7 +933,7 @@ _ExecutionData _getExecutionData(
       remainingTime: '--',
       estimatedTime: '--',
     );
-  } else if (state case ProgramExecutionAborting(:final currentLineIndex)) {
+  } else if (state case ProgramRunAborting(:final currentLineIndex)) {
     // The interpreter aborted but motion is still draining to its resting line
     // (§spec:linuxcnc-program-execution) — the chip must say so, not fall
     // through to "Ready"/"Validation Failed" while the machine is still cutting.
@@ -956,7 +948,7 @@ _ExecutionData _getExecutionData(
       remainingTime: '--',
       estimatedTime: '--',
     );
-  } else if (state is ProgramExecutionStopping) {
+  } else if (state is ProgramRunStopping) {
     return const _ExecutionData(
       progress: 0.0,
       statusText: 'Stopping',
@@ -966,7 +958,7 @@ _ExecutionData _getExecutionData(
       remainingTime: '--',
       estimatedTime: '--',
     );
-  } else if (state is ProgramExecutionStarting) {
+  } else if (state is ProgramRunStarting) {
     return _ExecutionData(
       progress: 0.0,
       statusText: 'Starting',
@@ -1208,7 +1200,7 @@ class _StartResumeButton extends StatelessWidget {
     return BlocSelector<RunJobPanelCubit, RunJobViewState, RunControlMode>(
       selector: (state) => resolveExecutionControls(
         activity: state.activityState,
-        exec: state.programExecutionState,
+        exec: state.programRunState,
         capabilities: state.capabilities,
       ).mode,
       builder: (context, mode) {
@@ -1278,7 +1270,7 @@ class _PauseButton extends StatelessWidget {
     return BlocSelector<RunJobPanelCubit, RunJobViewState, bool>(
       selector: (state) => resolveExecutionControls(
         activity: state.activityState,
-        exec: state.programExecutionState,
+        exec: state.programRunState,
         capabilities: state.capabilities,
       ).canFeedHold,
       builder: (context, canPause) {
@@ -1307,7 +1299,7 @@ class _StopButton extends StatelessWidget {
     return BlocSelector<RunJobPanelCubit, RunJobViewState, bool>(
       selector: (state) => resolveExecutionControls(
         activity: state.activityState,
-        exec: state.programExecutionState,
+        exec: state.programRunState,
         capabilities: state.capabilities,
       ).canStop,
       builder: (context, canStop) {

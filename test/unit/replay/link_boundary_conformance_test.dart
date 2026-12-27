@@ -59,18 +59,18 @@ bool _homeAvailable(ScriptedApp app) =>
     HomingBloc.canHome(app.lifecycle.state, app.getIt<HomingBloc>().state);
 
 /// Whether [state] is a run in progress.
-bool _runInProgress(ProgramExecutionState state) => switch (state) {
-  ProgramExecutionStarting() ||
-  ProgramExecutionRunning() ||
-  ProgramExecutionPaused() ||
-  ProgramExecutionToolChange() ||
-  ProgramExecutionAborting() ||
-  ProgramExecutionStopping() => true,
+bool _runInProgress(ProgramRunState state) => switch (state) {
+  ProgramRunStarting() ||
+  ProgramRunning() ||
+  ProgramRunPaused() ||
+  ProgramRunToolChange() ||
+  ProgramRunAborting() ||
+  ProgramRunStopping() => true,
   _ => false,
 };
 
 /// What the link carried when it closed.
-typedef _Cut = ({ProgramExecutionState runBefore, ProgramPacing pacing});
+typedef _Cut = ({ProgramRunState runBefore, ProgramPacing pacing});
 
 /// The link-boundary invariants (§spec:derived-state), each a named
 /// predicate over the app as the UI reads it after [_Cut]. A predicate
@@ -128,11 +128,11 @@ _closedLinkInvariants = {
           entry.event.attention?.title == 'Run Interrupted',
     );
     return switch (cut.pacing) {
-      ProgramPacing.sender when ended is! ProgramExecutionInitial =>
+      ProgramPacing.sender when ended is! ProgramRunInitial =>
         'a sender-paced run ended as ${ended.runtimeType}',
       ProgramPacing.sender when !interrupted =>
         'a sender-paced run ended with no interrupted outcome',
-      ProgramPacing.controller when ended is! ProgramExecutionInitial =>
+      ProgramPacing.controller when ended is! ProgramRunInitial =>
         'a controller-paced run ended as ${ended.runtimeType}',
       _ => null,
     };
@@ -285,11 +285,11 @@ void main() {
             ]),
           );
           await watching.cancel();
-          expect(states, contains(ProgramExecutionRunning));
+          expect(states, contains(ProgramRunning));
           // The run completed and returned to idle; the completion is an
           // outcome the journal holds (§spec:derived-state).
-          expect(states, contains(ProgramExecutionCompleted));
-          expect(bench.app.execution.state, isA<ProgramExecutionIdle>());
+          expect(states, contains(ProgramRunCompleted));
+          expect(bench.app.execution.state, isA<ProgramRunIdle>());
           expect(
             seen,
             _closedLinkInvariants.keys.toSet().difference(

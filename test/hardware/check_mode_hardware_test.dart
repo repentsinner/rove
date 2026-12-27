@@ -13,18 +13,13 @@ import 'package:rove_infrastructure/rove_infrastructure.dart';
 import 'package:rove_infrastructure/src/backends/session_message_plane.dart';
 import 'package:rove_infrastructure/src/backends/session_optional_members.dart';
 import 'package:rove_infrastructure/src/backends/session_protocol_service.dart';
-import 'package:rove_infrastructure/testing.dart';
-import 'package:rove_backend_grblhal/src/check_mode_streaming_service.dart';
-import 'package:rove_backend_grblhal/src/grbl_message_plane.dart';
-import 'package:rove_backend_grblhal/src/grbl_origin_router.dart';
-import 'package:rove_backend_grblhal/src/grbl_protocol_service.dart';
 import 'package:rove_infrastructure/src/services/websocket_transport_service.dart';
+import 'package:rove_infrastructure/testing.dart';
 import 'package:test/test.dart';
 
 import '../utils/test_mocks.dart';
 import 'controller_test_fixture.dart';
 import 'live_app_stack.dart';
-import '../utils/test_backends.dart';
 
 /// The grblHAL error for a feed move with no feed rate set.
 const int _undefinedFeedRate = 22;
@@ -254,7 +249,7 @@ void main() {
       systemLifecycleCubit: live.stack.lifecycle,
       machineConfigCubit: live.configuration,
       machineCoordinatesCubit: live.coordinates,
-      programExecutionBloc: live.stack.bloc,
+      programRunBloc: live.stack.bloc,
       envelopeChecker: EnvelopeViolationChecker(),
       controllerValidators: {
         ProgramPacing.sender: CheckModeProgramValidator(
@@ -349,7 +344,7 @@ void main() {
       systemLifecycleCubit: live.stack.lifecycle,
       machineConfigCubit: live.configuration,
       machineCoordinatesCubit: live.coordinates,
-      programExecutionBloc: live.stack.bloc,
+      programRunBloc: live.stack.bloc,
       envelopeChecker: EnvelopeViolationChecker(),
       controllerValidators: {
         ProgramPacing.sender: CheckModeProgramValidator(

@@ -64,7 +64,7 @@ void main() {
   late MockGCodeProcessingService gcode;
   late MockSystemLifecycleCubit lifecycle;
   late MockMachineCoordinatesCubit coordinates;
-  late MockProgramExecutionBloc execution;
+  late MockProgramRunBloc execution;
   late MockMessageDistributor distributor;
   late MachineConfigurationCubit configuration;
   late FakeConnectionStateProvider link;
@@ -83,7 +83,7 @@ void main() {
   /// Publishes a run failure, as the bloc does when a command is refused.
   void publishRunFailure() => journal.publish(
     OperatorEvent(
-      subject: ProgramExecutionBloc.runSubject,
+      subject: ProgramRunBloc.runSubject,
       source: UserTaskSource.programExecution,
       summary: 'Start failed: not ready',
       attention: UserTaskFactory.programExecutionStartFailed('not ready'),
@@ -112,7 +112,7 @@ void main() {
     gcode = MockGCodeProcessingService();
     lifecycle = MockSystemLifecycleCubit();
     coordinates = MockMachineCoordinatesCubit();
-    execution = MockProgramExecutionBloc();
+    execution = MockProgramRunBloc();
     distributor = MockMessageDistributor();
     tasks = UserTasksRepositoryImpl();
     journal = EventJournal();
@@ -140,7 +140,7 @@ void main() {
     when(() => coordinates.state).thenReturn(const MachineCoordinatesInitial());
 
     when(() => execution.stream).thenAnswer((_) => const Stream.empty());
-    when(() => execution.state).thenReturn(const ProgramExecutionInitial());
+    when(() => execution.state).thenReturn(const ProgramRunInitial());
 
     when(() => distributor.codesUpdates).thenAnswer((_) => codes.stream);
     when(
@@ -198,7 +198,7 @@ void main() {
       systemLifecycleCubit: lifecycle,
       machineConfigCubit: configuration,
       machineCoordinatesCubit: coordinates,
-      programExecutionBloc: execution,
+      programRunBloc: execution,
       envelopeChecker: EnvelopeViolationChecker(),
       userTasksRepository: tasks,
       factCache: factCache,
@@ -413,7 +413,7 @@ void main() {
     // lines and answer with the state they left, too late to inform the
     // start. The comparison is made at rest instead, before the start.
     test('is not asked for when a run starts', () async {
-      final executionStates = StreamController<ProgramExecutionState>.broadcast(
+      final executionStates = StreamController<ProgramRunState>.broadcast(
         sync: true,
       );
       addTearDown(executionStates.close);
@@ -424,7 +424,7 @@ void main() {
         systemLifecycleCubit: lifecycle,
         machineConfigCubit: configuration,
         machineCoordinatesCubit: coordinates,
-        programExecutionBloc: execution,
+        programRunBloc: execution,
         envelopeChecker: EnvelopeViolationChecker(),
         userTasksRepository: tasks,
         factCache: factCache,
@@ -439,7 +439,7 @@ void main() {
       clearInteractions(communication);
 
       executionStates.add(
-        ProgramExecutionStarting(programFile: file, startTime: DateTime(2026)),
+        ProgramRunStarting(programFile: file, startTime: DateTime(2026)),
       );
       await pumpEventQueue();
 
@@ -455,13 +455,13 @@ void main() {
     // composed while a run already held it still sees that run let go.
     test('is asked for when a run that held the link before the check '
         'was composed ends', () async {
-      final executionStates = StreamController<ProgramExecutionState>.broadcast(
+      final executionStates = StreamController<ProgramRunState>.broadcast(
         sync: true,
       );
       addTearDown(executionStates.close);
       when(() => execution.stream).thenAnswer((_) => executionStates.stream);
       when(() => execution.state).thenReturn(
-        ProgramExecutionStarting(programFile: file, startTime: DateTime(2026)),
+        ProgramRunStarting(programFile: file, startTime: DateTime(2026)),
       );
       await cubit.close();
       cubit = PreRunValidationCubit(
@@ -469,7 +469,7 @@ void main() {
         systemLifecycleCubit: lifecycle,
         machineConfigCubit: configuration,
         machineCoordinatesCubit: coordinates,
-        programExecutionBloc: execution,
+        programRunBloc: execution,
         envelopeChecker: EnvelopeViolationChecker(),
         userTasksRepository: tasks,
         factCache: factCache,
@@ -483,8 +483,8 @@ void main() {
       await loadFile();
       clearInteractions(communication);
 
-      when(() => execution.state).thenReturn(const ProgramExecutionIdle());
-      executionStates.add(const ProgramExecutionIdle());
+      when(() => execution.state).thenReturn(const ProgramRunIdle());
+      executionStates.add(const ProgramRunIdle());
       await pumpEventQueue();
 
       verify(
@@ -530,7 +530,7 @@ void main() {
     final failure = UserTaskFactory.programExecutionStartFailed('not ready');
     journal.publish(
       OperatorEvent(
-        subject: ProgramExecutionBloc.runSubject,
+        subject: ProgramRunBloc.runSubject,
         source: UserTaskSource.programExecution,
         summary: 'Start failed: not ready',
         attention: failure,

@@ -4,8 +4,8 @@ library;
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart' show sha256;
-import 'package:rove_domain/rove_domain.dart';
 import 'package:rove_backend_linuxcnc/src/bridge_interpreter_validation_service.dart';
+import 'package:rove_domain/rove_domain.dart';
 import 'package:test/test.dart';
 
 import 'linuxcnc_sim_fixture.dart';

@@ -60,20 +60,20 @@ void main() {
     await app.selectProgram(SimPrograms.stackedPauses);
     // The first pause comes before any motion, so the run may pause
     // before it reads as running.
-    app.execution.add(const ProgramExecutionStartRequested());
+    app.execution.add(const ProgramRunStartRequested());
     await app.waitFor(
       (app) =>
-          app.execution.state is ProgramExecutionRunning ||
-          app.execution.state is ProgramExecutionPaused,
+          app.execution.state is ProgramRunning ||
+          app.execution.state is ProgramRunPaused,
       'the run to start',
     );
 
     final texts = <String?>[];
-    while (app.execution.state is! ProgramExecutionIdle) {
+    while (app.execution.state is! ProgramRunIdle) {
       app.scene.prepareFrame();
       texts.add(backend.calloutTexts[_stackId]);
-      if (app.execution.state is ProgramExecutionPaused) {
-        app.execution.add(const ProgramExecutionResumeRequested());
+      if (app.execution.state is ProgramRunPaused) {
+        app.execution.add(const ProgramRunResumeRequested());
         await Future<void>.delayed(_resumeSettle);
       }
       await Future<void>.delayed(_frameInterval);

@@ -12,12 +12,12 @@ void main() {
   group('Gap 5 – Job Controls start requires operational + idle', () {
     late MockSystemLifecycleCubit lifecycleCubit;
     late MockFileManagementBloc fileBloc;
-    late MockProgramExecutionBloc executionBloc;
+    late MockProgramRunBloc executionBloc;
 
     setUp(() {
       lifecycleCubit = MockSystemLifecycleCubit();
       fileBloc = MockFileManagementBloc();
-      executionBloc = MockProgramExecutionBloc();
+      executionBloc = MockProgramRunBloc();
 
       // File selected so hasJob = true
       when(() => fileBloc.state).thenReturn(
@@ -27,7 +27,7 @@ void main() {
       );
       when(() => fileBloc.stream).thenAnswer((_) => const Stream.empty());
 
-      when(() => executionBloc.state).thenReturn(const ProgramExecutionIdle());
+      when(() => executionBloc.state).thenReturn(const ProgramRunIdle());
       when(() => executionBloc.stream).thenAnswer((_) => const Stream.empty());
     });
 
@@ -40,7 +40,7 @@ void main() {
         const RunJob(),
         lifecycleCubit: lifecycleCubit,
         fileManagementBloc: fileBloc,
-        programExecutionBloc: executionBloc,
+        programRunBloc: executionBloc,
       );
 
       final button = tester.widget<FilledButton>(
@@ -58,7 +58,7 @@ void main() {
         const RunJob(),
         lifecycleCubit: lifecycleCubit,
         fileManagementBloc: fileBloc,
-        programExecutionBloc: executionBloc,
+        programRunBloc: executionBloc,
       );
 
       final button = tester.widget<FilledButton>(
@@ -97,7 +97,7 @@ void main() {
         lifecycleCubit: lifecycleCubit,
         configurationCubit: configCubit,
         fileManagementBloc: fileBloc,
-        programExecutionBloc: executionBloc,
+        programRunBloc: executionBloc,
       );
 
       final button = tester.widget<FilledButton>(
@@ -113,7 +113,7 @@ void main() {
       when(() => lifecycleCubit.stream).thenAnswer((_) => const Stream.empty());
       final finished = DateTime(2026);
       when(() => executionBloc.state).thenReturn(
-        ProgramExecutionCompleted(
+        ProgramRunCompleted(
           programFile: GCodeFile(filename: 'test.nc', sizeBytes: 100),
           totalCommands: 1,
           startTime: finished,
@@ -127,7 +127,7 @@ void main() {
         const RunJob(),
         lifecycleCubit: lifecycleCubit,
         fileManagementBloc: fileBloc,
-        programExecutionBloc: executionBloc,
+        programRunBloc: executionBloc,
       );
 
       final button = tester.widget<FilledButton>(
@@ -145,7 +145,7 @@ void main() {
         const RunJob(),
         lifecycleCubit: lifecycleCubit,
         fileManagementBloc: fileBloc,
-        programExecutionBloc: executionBloc,
+        programRunBloc: executionBloc,
       );
 
       // When running, the button label changes to 'Running' and is disabled

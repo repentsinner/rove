@@ -9,7 +9,7 @@ import 'package:rove_domain/rove_domain.dart';
 import '../inlay_hint_settings/inlay_hint_settings_cubit.dart';
 
 /// View-model cubit that projects [FileManagementBloc],
-/// [ProgramExecutionBloc], and [InlayHintSettingsCubit] onto the fields the
+/// [ProgramRunBloc], and [InlayHintSettingsCubit] onto the fields the
 /// G-code overlay renders: the lines, the active line, the modal snapshots,
 /// and the hint settings.
 ///
@@ -21,11 +21,11 @@ import '../inlay_hint_settings/inlay_hint_settings_cubit.dart';
 /// is.
 class GCodeOverlayViewCubit extends Cubit<GCodeOverlayViewState> {
   final FileManagementBloc _fileManagementBloc;
-  final ProgramExecutionBloc _programExecutionBloc;
+  final ProgramRunBloc _programRunBloc;
   final InlayHintSettingsCubit _inlayHintSettingsCubit;
 
   late final StreamSubscription<FileManagementState> _fileSub;
-  late final StreamSubscription<ProgramExecutionState> _executionSub;
+  late final StreamSubscription<ProgramRunState> _executionSub;
   late final StreamSubscription<InlayHintSettings> _hintsSub;
 
   /// The selected file whose split lines and snapshots are cached below.
@@ -40,15 +40,15 @@ class GCodeOverlayViewCubit extends Cubit<GCodeOverlayViewState> {
 
   GCodeOverlayViewCubit({
     required FileManagementBloc fileManagementBloc,
-    required ProgramExecutionBloc programExecutionBloc,
+    required ProgramRunBloc programRunBloc,
     required InlayHintSettingsCubit inlayHintSettingsCubit,
   }) : _fileManagementBloc = fileManagementBloc,
-       _programExecutionBloc = programExecutionBloc,
+       _programRunBloc = programRunBloc,
        _inlayHintSettingsCubit = inlayHintSettingsCubit,
        super(GCodeOverlayViewState.hidden) {
     _rebuild();
     _fileSub = _fileManagementBloc.stream.listen((_) => _rebuild());
-    _executionSub = _programExecutionBloc.stream.listen((_) => _rebuild());
+    _executionSub = _programRunBloc.stream.listen((_) => _rebuild());
     _hintsSub = _inlayHintSettingsCubit.stream.listen((_) => _rebuild());
   }
 
@@ -74,7 +74,7 @@ class GCodeOverlayViewCubit extends Cubit<GCodeOverlayViewState> {
 
   void _rebuild() {
     final fileState = _fileManagementBloc.state;
-    final executionState = _programExecutionBloc.state;
+    final executionState = _programRunBloc.state;
     _cacheSelection(fileState);
 
     final (program, lines, activeLineIndex) = _resolveLines(
@@ -103,7 +103,7 @@ class GCodeOverlayViewCubit extends Cubit<GCodeOverlayViewState> {
   /// lines hides the overlay.
   (GCodeFile?, List<String>, int?) _resolveLines(
     FileManagementState fileState,
-    ProgramExecutionState executionState,
+    ProgramRunState executionState,
   ) {
     // During execution (Running/Paused/ToolChange/Aborting) the active line
     // comes from the shared [resolveExecutionCursor], the same merge point
@@ -122,14 +122,13 @@ class GCodeOverlayViewCubit extends Cubit<GCodeOverlayViewState> {
   }
 
   /// The program a state with an execution cursor is running.
-  static GCodeFile? _runningProgram(ProgramExecutionState state) =>
-      switch (state) {
-        ProgramExecutionRunning(:final programFile) ||
-        ProgramExecutionPaused(:final programFile) ||
-        ProgramExecutionToolChange(:final programFile) ||
-        ProgramExecutionAborting(:final programFile) => programFile,
-        _ => null,
-      };
+  static GCodeFile? _runningProgram(ProgramRunState state) => switch (state) {
+    ProgramRunning(:final programFile) ||
+    ProgramRunPaused(:final programFile) ||
+    ProgramRunToolChange(:final programFile) ||
+    ProgramRunAborting(:final programFile) => programFile,
+    _ => null,
+  };
 
   @override
   Future<void> close() {

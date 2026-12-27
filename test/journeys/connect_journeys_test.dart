@@ -205,7 +205,7 @@ void main() {
 
     expect(_linkStatus(app), MachineStatus.running);
     expect(_safetyShown(app), isA<SafetyOk>());
-    expect(app.execution.state, isA<ProgramExecutionInitial>());
+    expect(app.execution.state, isA<ProgramRunInitial>());
     expect(
       app.shownTasks.map((task) => task.id),
       isNot(contains(UserTaskIds.stateMachineAlarm)),

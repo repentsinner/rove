@@ -375,7 +375,7 @@ void main() {
       when(() => overlayView.state).thenReturn(
         projectOverlayView(
           fileState: fileState,
-          executionState: const ProgramExecutionIdle(),
+          executionState: const ProgramRunIdle(),
           hintSettings: InlayHintSettings.defaults,
         ),
       );
@@ -506,7 +506,7 @@ void main() {
         lineCount: lineCount,
       );
       final fileState = FileManagementState(selectedFile: file);
-      ProgramExecutionRunning running(int line) => ProgramExecutionRunning(
+      ProgramRunning running(int line) => ProgramRunning(
         programFile: file,
         totalCommands: lineCount,
         commandsSent: line + 1,
@@ -578,7 +578,7 @@ void main() {
         final source = StubSource(
           RunJobViewState(
             selectedFile: file,
-            programExecutionState: ProgramExecutionRunning(
+            programRunState: ProgramRunning(
               programFile: file,
               totalCommands: 10,
               commandsSent: 1,
@@ -613,7 +613,7 @@ void main() {
         source.emit(
           RunJobViewState(
             selectedFile: file,
-            programExecutionState: ProgramExecutionRunning(
+            programRunState: ProgramRunning(
               programFile: file,
               totalCommands: 10,
               commandsSent: 5,
@@ -643,7 +643,7 @@ void main() {
       RunJobViewState at(int line) => RunJobViewState(
         elapsedObserved: true,
         selectedFile: file,
-        programExecutionState: ProgramExecutionRunning(
+        programRunState: ProgramRunning(
           programFile: file,
           totalCommands: 10,
           commandsSent: line + 1,

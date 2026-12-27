@@ -6,11 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gcode_core/gcode_core.dart';
 import 'package:rove_application/rove_application.dart';
 import 'package:rove_application/src/services/execution_time_profile_builder.dart';
-import 'package:rove_application/src/services/toolpath_progress.dart'
-    show activeMotionIndexOf;
 import 'package:rove_application/src/services/scene_composer.dart'
     show SceneComposer;
-import 'package:rove_application/testing.dart';
+import 'package:rove_application/src/services/toolpath_progress.dart'
+    show activeMotionIndexOf;
 import 'package:rove_domain/rove_domain.dart';
 import 'package:rove_presentation/rove_presentation.dart';
 import 'package:rove_ui/rove_ui.dart';
@@ -383,11 +382,11 @@ class _ProgressOracle {
     }
   }
 
-  static GCodeFile? _runProgram(ProgramExecutionState state) => switch (state) {
-    ProgramExecutionRunning(:final programFile) ||
-    ProgramExecutionPaused(:final programFile) ||
-    ProgramExecutionToolChange(:final programFile) ||
-    ProgramExecutionAborting(:final programFile) => programFile,
+  static GCodeFile? _runProgram(ProgramRunState state) => switch (state) {
+    ProgramRunning(:final programFile) ||
+    ProgramRunPaused(:final programFile) ||
+    ProgramRunToolChange(:final programFile) ||
+    ProgramRunAborting(:final programFile) => programFile,
     _ => null,
   };
 
@@ -565,7 +564,7 @@ Map<String, _Reading? Function(ScriptedApp app)> _memos(
   _ProgressOracle progress, {
   required MachineSystemInfoState Function() buildInfoForThisController,
 }) => {
-  'ProgramExecutionBloc run time profile of the selected program': (app) {
+  'ProgramRunBloc run time profile of the selected program': (app) {
     final program = app.files.state.selectedFile;
     return (
       memo: _profileText(app.execution.timeProfileFor(program)),
@@ -584,7 +583,7 @@ Map<String, _Reading? Function(ScriptedApp app)> _memos(
   // checked where the operator reads it.
   _paneEstimate: (app) {
     final state = app.execution.state;
-    final program = state is ProgramExecutionRunning
+    final program = state is ProgramRunning
         ? state.programFile
         : app.files.state.selectedFile;
     return (
@@ -617,7 +616,7 @@ Map<String, _Reading? Function(ScriptedApp app)> _memos(
     // The run's state names no pacing, so the link says whether its
     // controller paces a run.
     final link = app.connection.state;
-    if (state is! ProgramExecutionRunning ||
+    if (state is! ProgramRunning ||
         link is! CncConnected ||
         link.backend.programPacing != ProgramPacing.controller) {
       return null;
@@ -721,7 +720,7 @@ const _runProjection =
     'ProgramExecutionUseCase controller-paced run projection';
 
 const _paneEstimate =
-    'ProgramExecutionBloc run time profile shown in the Run Job pane';
+    'ProgramRunBloc run time profile shown in the Run Job pane';
 
 bool _same(Object? memo, Object? fresh) => switch ((memo, fresh)) {
   (final Map<Object?, Object?> a, final Map<Object?, Object?> b) => mapEquals(
@@ -781,7 +780,7 @@ class _Conformance {
 Map<String, Object? Function(ScriptedApp app)> _heldResults(
   _PresentationMemos presentation,
 ) => {
-  'ProgramExecutionBloc run time profile of the selected program': (app) =>
+  'ProgramRunBloc run time profile of the selected program': (app) =>
       app.execution.timeProfileFor(app.files.state.selectedFile),
   'GCodeOverlay line-error index': (app) {
     final validation = app.getIt<PreRunValidationCubit>().state;
@@ -819,7 +818,7 @@ const Map<String, Set<String>> _emptyThroughout = {
   'grblhal_square': {'GCodeOverlay line-error index', _runProjection},
   'linuxcnc_square': {
     'GCodeOverlay line-error index',
-    'ProgramExecutionBloc run time profile of the selected program',
+    'ProgramRunBloc run time profile of the selected program',
     _paneEstimate,
   },
 };

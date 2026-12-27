@@ -20,7 +20,7 @@ import '../blocs/performance_monitoring/performance_monitoring_bloc.dart';
 import '../blocs/pins_signals_cubit.dart';
 import '../blocs/pre_run_validation/pre_run_validation_cubit.dart';
 import '../blocs/profile_management/profile_management_bloc.dart';
-import '../blocs/program_execution/program_execution_bloc.dart';
+import '../blocs/program_run/program_run_bloc.dart';
 import '../blocs/route_management/route_management_cubit.dart';
 import '../blocs/settings_management/settings_management_cubit.dart';
 import '../blocs/system_lifecycle/system_lifecycle_cubit.dart';
@@ -269,7 +269,7 @@ abstract class BlocModule {
     MachineConfigurationCubit configurationCubit,
     MachineCoordinatesCubit machineCoordinatesCubit,
     EventJournal eventJournal,
-    ProgramExecutionBloc programExecutionBloc,
+    ProgramRunBloc programRunBloc,
     JogActivity jogActivity,
   ) => JoggingBloc(
     discreteJogUseCase: discreteJogUseCase,
@@ -279,7 +279,7 @@ abstract class BlocModule {
     configurationCubit: configurationCubit,
     machineCoordinatesCubit: machineCoordinatesCubit,
     eventJournal: eventJournal,
-    programExecutionBloc: programExecutionBloc,
+    programRunBloc: programRunBloc,
     jogActivity: jogActivity,
   );
 
@@ -313,7 +313,7 @@ abstract class BlocModule {
     SystemLifecycleCubit systemLifecycleCubit,
     MachineConfigurationCubit machineConfigurationCubit,
     MachineCoordinatesCubit machineCoordinatesCubit,
-    ProgramExecutionBloc programExecutionBloc,
+    ProgramRunBloc programRunBloc,
     EnvelopeViolationChecker envelopeViolationChecker,
     InterpreterValidationService interpreterValidationService,
     CheckModeValidationService checkModeValidationService,
@@ -328,7 +328,7 @@ abstract class BlocModule {
     systemLifecycleCubit: systemLifecycleCubit,
     machineConfigCubit: machineConfigurationCubit,
     machineCoordinatesCubit: machineCoordinatesCubit,
-    programExecutionBloc: programExecutionBloc,
+    programRunBloc: programRunBloc,
     envelopeChecker: envelopeViolationChecker,
     // One Stage 2 validator per program pacing.
     controllerValidators: {
@@ -349,7 +349,7 @@ abstract class BlocModule {
   );
 
   @lazySingleton
-  ProgramExecutionBloc programExecutionBloc(
+  ProgramRunBloc programRunBloc(
     ProgramExecutionUseCase programExecutionUseCase,
     UserTasksRepository userTasksRepository,
     EventJournal eventJournal,
@@ -362,7 +362,7 @@ abstract class BlocModule {
     JogActivity jogActivity,
     MachineCoordinatesCubit machineCoordinatesCubit,
   ) {
-    final bloc = ProgramExecutionBloc(
+    final bloc = ProgramRunBloc(
       programExecutionUseCase: programExecutionUseCase,
       userTasksRepository: userTasksRepository,
       eventJournal: eventJournal,
@@ -393,7 +393,7 @@ abstract class BlocModule {
     MachineMessageDistributor messageDistributor,
     ConnectionStateProvider connectionStateProvider,
     CommunicationRepository communicationRepository,
-    ProgramExecutionBloc programExecutionBloc,
+    ProgramRunBloc programRunBloc,
   ) => FileManagementBloc(
     programDirectorySource: programDirectorySource,
     fileManagementUseCase: fileManagementUseCase,
@@ -404,7 +404,7 @@ abstract class BlocModule {
     systemLifecycleCubit: systemLifecycleCubit,
     messageDistributor: messageDistributor,
     communicationRepository: communicationRepository,
-    programExecution: programExecutionBloc,
+    programExecution: programRunBloc,
   );
 
   @lazySingleton
@@ -508,7 +508,7 @@ abstract class BlocModule {
     SystemLifecycleCubit systemLifecycleCubit,
     CameraDirectorService cameraDirectorService,
     GCodeProcessingService gCodeProcessingService,
-    ProgramExecutionBloc programExecutionBloc,
+    ProgramRunBloc programRunBloc,
     PreRunValidationCubit preRunValidationCubit,
     ZReferenceChainCubit zReferenceChainCubit,
     LabelTextResolver labelTextResolver,
@@ -524,7 +524,7 @@ abstract class BlocModule {
       configuration: machineConfigurationCubit,
       coordinates: machineCoordinatesCubit,
       lifecycle: systemLifecycleCubit,
-      execution: programExecutionBloc,
+      execution: programRunBloc,
       validation: preRunValidationCubit,
       zReferenceChain: zReferenceChainCubit,
       profiles: profileRepository,
@@ -535,7 +535,7 @@ abstract class BlocModule {
       coordinates: machineCoordinatesCubit,
       routes: routeManagementCubit,
       lifecycle: systemLifecycleCubit,
-      execution: programExecutionBloc,
+      execution: programRunBloc,
       performance: machinePerformanceCubit,
     ),
     cameraDirectorService,

@@ -14,13 +14,13 @@ void main() {
   group('Validation gate on Run Job', () {
     late MockSystemLifecycleCubit lifecycleCubit;
     late MockFileManagementBloc fileBloc;
-    late MockProgramExecutionBloc executionBloc;
+    late MockProgramRunBloc executionBloc;
     late MockPreRunValidationCubit validationCubit;
 
     setUp(() {
       lifecycleCubit = MockSystemLifecycleCubit();
       fileBloc = MockFileManagementBloc();
-      executionBloc = MockProgramExecutionBloc();
+      executionBloc = MockProgramRunBloc();
       validationCubit = MockPreRunValidationCubit();
 
       when(() => lifecycleCubit.state).thenReturn(operationalIdle());
@@ -33,7 +33,7 @@ void main() {
       );
       when(() => fileBloc.stream).thenAnswer((_) => const Stream.empty());
 
-      when(() => executionBloc.state).thenReturn(const ProgramExecutionIdle());
+      when(() => executionBloc.state).thenReturn(const ProgramRunIdle());
       when(() => executionBloc.stream).thenAnswer((_) => const Stream.empty());
     });
 
@@ -44,7 +44,7 @@ void main() {
       // handle Aborting rather than falling through to a misleading idle label
       // while motion is still cutting (§spec:program-execution).
       when(() => executionBloc.state).thenReturn(
-        ProgramExecutionAborting(
+        ProgramRunAborting(
           programFile: GCodeFile(filename: 'test.nc', sizeBytes: 100),
           startTime: DateTime.now(),
           currentLineIndex: 42,
@@ -66,7 +66,7 @@ void main() {
         const RunJob(),
         lifecycleCubit: lifecycleCubit,
         fileManagementBloc: fileBloc,
-        programExecutionBloc: executionBloc,
+        programRunBloc: executionBloc,
         preRunValidationCubit: validationCubit,
       );
 
@@ -77,7 +77,7 @@ void main() {
     /// Pumps the sidebar with the execution bloc in [state].
     Future<void> pumpWithExecution(
       WidgetTester tester,
-      ProgramExecutionState state,
+      ProgramRunState state,
     ) async {
       when(() => executionBloc.state).thenReturn(state);
       when(() => validationCubit.state).thenReturn(
@@ -95,7 +95,7 @@ void main() {
         const RunJob(),
         lifecycleCubit: lifecycleCubit,
         fileManagementBloc: fileBloc,
-        programExecutionBloc: executionBloc,
+        programRunBloc: executionBloc,
         preRunValidationCubit: validationCubit,
       );
     }
@@ -103,31 +103,31 @@ void main() {
     // @spec §spec:derived-state — after a run ends, no steady surface shows
     // its outcome, its last line or its duration: how it ended is an event
     // the journal holds.
-    final ended = <String, ProgramExecutionState>{
-      'stopped': ProgramExecutionStopped(
+    final ended = <String, ProgramRunState>{
+      'stopped': ProgramRunStopped(
         programFile: GCodeFile(filename: 'test.nc', sizeBytes: 100),
         elapsedTime: const Duration(minutes: 1, seconds: 3),
         lineReached: 41,
       ),
-      'ended in an alarm': ProgramExecutionError(
+      'ended in an alarm': ProgramRunError(
         programFile: GCodeFile(filename: 'test.nc', sizeBytes: 100),
         alarmCode: 2,
         lineReached: 41,
         startTime: DateTime(2026),
       ),
-      'ended on an e-stop': ProgramExecutionError(
+      'ended on an e-stop': ProgramRunError(
         programFile: GCodeFile(filename: 'test.nc', sizeBytes: 100),
         eStopped: true,
         lineReached: 41,
         startTime: DateTime(2026),
       ),
-      'ended when the machine turned off': ProgramExecutionError(
+      'ended when the machine turned off': ProgramRunError(
         programFile: GCodeFile(filename: 'test.nc', sizeBytes: 100),
         machineOff: true,
         lineReached: 41,
         startTime: DateTime(2026),
       ),
-      'was interrupted': ProgramExecutionInterrupted(
+      'was interrupted': ProgramRunInterrupted(
         programFile: GCodeFile(filename: 'test.nc', sizeBytes: 100),
         elapsedTime: const Duration(minutes: 2, seconds: 5),
         lineReached: 41,
@@ -182,7 +182,7 @@ void main() {
         const RunJob(),
         lifecycleCubit: lifecycleCubit,
         fileManagementBloc: fileBloc,
-        programExecutionBloc: executionBloc,
+        programRunBloc: executionBloc,
         preRunValidationCubit: validationCubit,
       );
 
@@ -220,7 +220,7 @@ void main() {
         const RunJob(),
         lifecycleCubit: lifecycleCubit,
         fileManagementBloc: fileBloc,
-        programExecutionBloc: executionBloc,
+        programRunBloc: executionBloc,
         preRunValidationCubit: validationCubit,
       );
 
@@ -246,7 +246,7 @@ void main() {
         const RunJob(),
         lifecycleCubit: lifecycleCubit,
         fileManagementBloc: fileBloc,
-        programExecutionBloc: executionBloc,
+        programRunBloc: executionBloc,
         preRunValidationCubit: validationCubit,
       );
 
@@ -288,7 +288,7 @@ void main() {
         const RunJob(),
         lifecycleCubit: lifecycleCubit,
         fileManagementBloc: fileBloc,
-        programExecutionBloc: executionBloc,
+        programRunBloc: executionBloc,
         preRunValidationCubit: validationCubit,
       );
 
@@ -324,7 +324,7 @@ void main() {
         const RunJob(),
         lifecycleCubit: lifecycleCubit,
         fileManagementBloc: fileBloc,
-        programExecutionBloc: executionBloc,
+        programRunBloc: executionBloc,
         preRunValidationCubit: validationCubit,
       );
 
@@ -338,7 +338,7 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Start'));
       await tester.pump();
       verify(
-        () => executionBloc.add(const ProgramExecutionStartRequested()),
+        () => executionBloc.add(const ProgramRunStartRequested()),
       ).called(1);
     });
 
@@ -360,7 +360,7 @@ void main() {
         const RunJob(),
         lifecycleCubit: lifecycleCubit,
         fileManagementBloc: fileBloc,
-        programExecutionBloc: executionBloc,
+        programRunBloc: executionBloc,
         preRunValidationCubit: validationCubit,
       );
 
@@ -383,7 +383,7 @@ void main() {
         const RunJob(),
         lifecycleCubit: lifecycleCubit,
         fileManagementBloc: fileBloc,
-        programExecutionBloc: executionBloc,
+        programRunBloc: executionBloc,
         preRunValidationCubit: validationCubit,
       );
 
@@ -417,7 +417,7 @@ void main() {
         const RunJob(),
         lifecycleCubit: lifecycleCubit,
         fileManagementBloc: fileBloc,
-        programExecutionBloc: executionBloc,
+        programRunBloc: executionBloc,
         preRunValidationCubit: validationCubit,
       );
 

@@ -30,9 +30,9 @@ void main() {
       ) {
         run
           ..connect()
-          ..request(const ProgramExecutionStartRequested())
+          ..request(const ProgramRunStartRequested())
           ..report(_executing);
-        expect(run.state, isA<ProgramExecutionRunning>());
+        expect(run.state, isA<ProgramRunning>());
         arrange(run);
         body(run);
       });
@@ -46,7 +46,7 @@ void main() {
     /// Brings the run to a tool change.
     void enterToolChange(ScriptedRun run) {
       run.report(const ActivityToolChanging());
-      expect(run.state, isA<ProgramExecutionToolChange>());
+      expect(run.state, isA<ProgramRunToolChange>());
     }
 
     void testToolChange(
@@ -71,36 +71,36 @@ void main() {
     });
 
     testToolChange('leaves when the operator confirms the change', (run) {
-      run.request(const ProgramExecutionToolChangeConfirmed());
+      run.request(const ProgramRunToolChangeConfirmed());
 
-      expect(run.state, isA<ProgramExecutionRunning>());
+      expect(run.state, isA<ProgramRunning>());
       expect(hasTask(run), isFalse);
     });
 
     testToolChange('leaves when the operator stops the run', (run) {
-      run.request(const ProgramExecutionStopRequested());
+      run.request(const ProgramRunStopRequested());
       // The stop is in flight until the controller shows rest, and the
       // run is no longer waiting on a tool.
-      expect(run.state, isA<ProgramExecutionStopping>());
+      expect(run.state, isA<ProgramRunStopping>());
       expect(hasTask(run), isFalse);
 
       run.report(const ActivityIdle());
 
-      expect(run.ended, isA<ProgramExecutionStopped>());
+      expect(run.ended, isA<ProgramRunStopped>());
       expect(hasTask(run), isFalse);
     });
 
     testToolChange('leaves when the controller is reset from outside', (run) {
       run.report(const ActivityIdle());
 
-      expect(run.ended, isA<ProgramExecutionStopped>());
+      expect(run.ended, isA<ProgramRunStopped>());
       expect(hasTask(run), isFalse);
     });
 
     testToolChange('leaves when an alarm ends the run', (run) {
       run.report(const ActivityIdle(), safety: _alarm);
 
-      expect(run.ended, isA<ProgramExecutionError>());
+      expect(run.ended, isA<ProgramRunError>());
       expect(hasTask(run), isFalse);
     });
 
@@ -122,7 +122,7 @@ void main() {
       }
       expect(
         run.state,
-        isA<ProgramExecutionRunning>().having(
+        isA<ProgramRunning>().having(
           (s) => s.streamingComplete,
           'streamingComplete',
           isTrue,
@@ -150,23 +150,23 @@ void main() {
         'completes', (run) {
       run.comeToRest();
 
-      expect(run.ended, isA<ProgramExecutionCompleted>());
+      expect(run.ended, isA<ProgramRunCompleted>());
       expect(hasTask(run), isFalse);
     });
 
     testOverrun('leaves when the operator stops the run', (run) {
       run
-        ..request(const ProgramExecutionStopRequested())
+        ..request(const ProgramRunStopRequested())
         ..report(const ActivityIdle());
 
-      expect(run.ended, isA<ProgramExecutionStopped>());
+      expect(run.ended, isA<ProgramRunStopped>());
       expect(hasTask(run), isFalse);
     });
 
     testOverrun('leaves when an alarm ends the run', (run) {
       run.report(const ActivityIdle(), safety: _alarm);
 
-      expect(run.ended, isA<ProgramExecutionError>());
+      expect(run.ended, isA<ProgramRunError>());
       expect(hasTask(run), isFalse);
     });
 
@@ -175,7 +175,7 @@ void main() {
       arrange: feedProgram,
       (run) {
         run.comeToRest();
-        expect(run.ended, isA<ProgramExecutionCompleted>());
+        expect(run.ended, isA<ProgramRunCompleted>());
 
         run.elapse(RealRunStack.completionTimeout);
 

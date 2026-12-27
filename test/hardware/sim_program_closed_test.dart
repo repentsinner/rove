@@ -31,7 +31,7 @@ void main() {
     await target.session.sendCommand('mdi', args: {'command': 'G4 P0.5'});
 
     await app.waitFor(
-      (app) => app.execution.state is ProgramExecutionIdle,
+      (app) => app.execution.state is ProgramRunIdle,
       'the run to end',
     );
     expect(

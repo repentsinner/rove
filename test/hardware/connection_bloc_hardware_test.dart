@@ -11,12 +11,11 @@ import 'package:logging/logging.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:rove_application/rove_application.dart';
 import 'package:rove_domain/rove_domain.dart';
-import 'package:rove_infrastructure/rove_infrastructure.dart';
 import 'package:rove_infrastructure/src/services/websocket_transport_service.dart';
 import 'package:test/test.dart';
 
-import 'controller_test_fixture.dart';
 import '../utils/test_backends.dart';
+import 'controller_test_fixture.dart';
 
 /// Hardware integration tests for ConnectionBloc.
 ///

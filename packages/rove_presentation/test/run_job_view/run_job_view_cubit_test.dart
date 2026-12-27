@@ -27,11 +27,11 @@ class MockFileManagementBloc extends Mock implements FileManagementBloc {
 
 class _MockSceneManager extends Mock implements SceneManager {}
 
-class MockProgramExecutionBloc extends Mock implements ProgramExecutionBloc {
-  final _controller = StreamController<ProgramExecutionState>.broadcast();
+class MockProgramRunBloc extends Mock implements ProgramRunBloc {
+  final _controller = StreamController<ProgramRunState>.broadcast();
 
   @override
-  Stream<ProgramExecutionState> get stream => _controller.stream;
+  Stream<ProgramRunState> get stream => _controller.stream;
 
   @override
   Stream<StartRefusal?> get startRefusalChanges => const Stream.empty();
@@ -40,7 +40,7 @@ class MockProgramExecutionBloc extends Mock implements ProgramExecutionBloc {
   @override
   bool get runObservedWhole => true;
 
-  void emitState(ProgramExecutionState newState) {
+  void emitState(ProgramRunState newState) {
     when(() => state).thenReturn(newState);
     _controller.add(newState);
   }
@@ -125,7 +125,7 @@ GCodeFile _motionFile() => GCodeFile.fromContent(
 );
 
 /// A run of [program] with nothing sent yet.
-ProgramExecutionRunning _running(GCodeFile program) => ProgramExecutionRunning(
+ProgramRunning _running(GCodeFile program) => ProgramRunning(
   programFile: program,
   totalCommands: program.lineCount,
   commandsSent: 0,
@@ -145,7 +145,7 @@ MachineConfigurationState _configWithRates() => MachineConfigurationUpdated(
 
 void main() {
   late MockFileManagementBloc fileBloc;
-  late MockProgramExecutionBloc execBloc;
+  late MockProgramRunBloc execBloc;
   late MockSystemLifecycleCubit lifecycle;
   late MockMachineConfigurationCubit config;
   late FakeLinkMotionRecord link;
@@ -176,13 +176,13 @@ void main() {
     link = FakeLinkMotionRecord();
     jogActivity = JogActivity(link);
     fileBloc = MockFileManagementBloc();
-    execBloc = MockProgramExecutionBloc();
+    execBloc = MockProgramRunBloc();
     lifecycle = MockSystemLifecycleCubit();
     config = MockMachineConfigurationCubit();
     files = MockFileRepository();
 
     when(() => fileBloc.state).thenReturn(FileManagementState());
-    when(() => execBloc.state).thenReturn(const ProgramExecutionIdle());
+    when(() => execBloc.state).thenReturn(const ProgramRunIdle());
     when(() => lifecycle.state).thenReturn(_disconnected());
     when(() => config.state).thenReturn(const MachineConfigurationInitial());
   });
@@ -197,7 +197,7 @@ void main() {
 
   /// Builds the execution bloc that owns the run time profile, over the
   /// same configuration cubit the panel reads.
-  ProgramExecutionBloc ownerBloc({
+  ProgramRunBloc ownerBloc({
     Future<Result<StartProgramResult, ProgramError>> Function()? startProgram,
   }) {
     final useCase = MockProgramExecutionUseCase();
@@ -217,7 +217,7 @@ void main() {
     when(() => performance.stream).thenAnswer((_) => const Stream.empty());
     final metadata = MockAlarmErrorMetadataCubit();
     when(() => metadata.state).thenReturn(const AlarmErrorMetadataInitial());
-    final bloc = ProgramExecutionBloc(
+    final bloc = ProgramRunBloc(
       machineCoordinatesCubit: NoMachinePosition(),
       programExecutionUseCase: useCase,
       userTasksRepository: tasks,
@@ -234,12 +234,12 @@ void main() {
   }
 
   RunJobPanelCubit createCubit({
-    ProgramExecutionBloc? executionBloc,
+    ProgramRunBloc? executionBloc,
     SceneManager? scene,
     Stream<void> Function()? progressTicks,
   }) => RunJobPanelCubit(
     fileManagementBloc: fileBloc,
-    programExecutionBloc: executionBloc ?? execBloc,
+    programRunBloc: executionBloc ?? execBloc,
     systemLifecycleCubit: lifecycle,
     machineConfigurationCubit: config,
     sceneManager: scene,
@@ -296,7 +296,7 @@ void main() {
 
         // Line 5 of 8 holds the second of three moves.
         execBloc.emitState(
-          ProgramExecutionRunning(
+          ProgramRunning(
             programFile: _testFile(),
             totalCommands: 8,
             commandsSent: 0,
@@ -324,7 +324,7 @@ void main() {
         addTearDown(cubit.close);
 
         execBloc.emitState(
-          ProgramExecutionRunning(
+          ProgramRunning(
             programFile: _testFile(),
             totalCommands: 8,
             commandsSent: 0,
@@ -525,10 +525,10 @@ void main() {
         expect(bloc.startRefusal, StartRefusal.inchReports);
         expect(cubit.state.startRefusal, StartRefusal.inchReports);
 
-        bloc.add(const ProgramExecutionStartRequested());
+        bloc.add(const ProgramRunStartRequested());
         await Future<void>.delayed(Duration.zero);
 
-        expect(bloc.state, isA<ProgramExecutionInitial>());
+        expect(bloc.state, isA<ProgramRunInitial>());
         expect(
           reportedMatching(
             equals(UserTaskFactory.programExecutionInchReports()),
@@ -548,7 +548,7 @@ void main() {
         addTearDown(cubit.close);
         expect(cubit.state.canStart, isTrue);
 
-        bloc.add(const ProgramExecutionStartRequested());
+        bloc.add(const ProgramRunStartRequested());
         await Future<void>.delayed(Duration.zero);
         expect(cubit.state.startRefusal, StartRefusal.notIdle);
 
@@ -562,7 +562,7 @@ void main() {
         );
         await Future<void>.delayed(Duration.zero);
 
-        expect(bloc.state, isA<ProgramExecutionInitial>());
+        expect(bloc.state, isA<ProgramRunInitial>());
         expect(cubit.state.canStart, isTrue);
       });
 
@@ -617,7 +617,7 @@ void main() {
 
         final now = DateTime(2026);
         bloc.emit(
-          ProgramExecutionCompleted(
+          ProgramRunCompleted(
             programFile: _testFile(),
             totalCommands: 1,
             startTime: now,
@@ -637,7 +637,7 @@ void main() {
       addTearDown(cubit.close);
 
       expect(cubit.state.selectedFile, isNull);
-      expect(cubit.state.programExecutionState, isA<ProgramExecutionInitial>());
+      expect(cubit.state.programRunState, isA<ProgramRunInitial>());
       expect(cubit.state.capabilities, isEmpty);
       expect(cubit.state.canStart, isFalse);
     });
@@ -652,13 +652,13 @@ void main() {
       expect(cubit.state.selectedFile?.filename, equals('test.nc'));
     });
 
-    test('reflects execution state from ProgramExecutionBloc', () async {
+    test('reflects execution state from ProgramRunBloc', () async {
       when(() => lifecycle.state).thenReturn(_operational());
       final cubit = createCubit();
       addTearDown(cubit.close);
 
       execBloc.emitState(
-        ProgramExecutionRunning(
+        ProgramRunning(
           programFile: _testFile(),
           startTime: DateTime.now(),
           lastUpdate: DateTime.now(),
@@ -669,7 +669,7 @@ void main() {
       );
       await Future<void>.delayed(Duration.zero);
 
-      expect(cubit.state.programExecutionState, isA<ProgramExecutionRunning>());
+      expect(cubit.state.programRunState, isA<ProgramRunning>());
     });
 
     test(
@@ -711,7 +711,7 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       // No run has started, so the estimate does not wait for Start.
-      expect(cubit.state.programExecutionState, isA<ProgramExecutionInitial>());
+      expect(cubit.state.programRunState, isA<ProgramRunInitial>());
       expect(cubit.state.estimatedTotalTime, isNotNull);
       expect(cubit.state.estimatedTotalTime, greaterThan(Duration.zero));
     });
@@ -817,7 +817,7 @@ void main() {
       config.emitState(_configWithRates());
       await Future<void>.delayed(Duration.zero);
 
-      expect(cubit.state.programExecutionState, isA<ProgramExecutionRunning>());
+      expect(cubit.state.programRunState, isA<ProgramRunning>());
       expect(cubit.state.estimatedTotalTime, greaterThan(Duration.zero));
     });
 
