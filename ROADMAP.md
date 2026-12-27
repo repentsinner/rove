@@ -1,22 +1,5 @@
 # Development Roadmap
 
-## Line cursor as a function §road:line-cursor-function
-
-Spec: §spec:layered-design.
-
-### Line cursor decision §road:line-cursor-decision
-
-Move the choice of the line a run's cursor stands on to
-`ProgramExecutionPolicy`: a function of the current line, the reported
-line, how the run reads it and whether execution is held. Today
-`ProgramExecutionBloc` repeats the choice for the running, paused,
-tool-change and aborting states (`_onLineNumberUpdated`), and makes it
-again for a stop in flight. §spec:layered-design. Closes section.
-
-**Verify:** Run `bash tools/ci/mutation.sh rove_domain`: the gate covers
-the function and the survivors are at or below the baseline. Run the
-program execution journeys on both simulators: they pass unchanged.
-
 ## Sealed fact states §road:sealed-fact-states
 
 Spec: §spec:fsm-type-safety.
@@ -45,7 +28,7 @@ a run status (`_applyRunStatus` and the methods it calls) as a pure
 function of the current state, the status, the run's plan and the time.
 The bloc keeps the subscriptions, the timers and the published tasks, and
 acts on what the function returns. Test the function over every pairing
-of a state and a status. Depends on §road:line-cursor-decision.
+of a state and a status.
 §spec:layered-design, §spec:seam-correctness-testing. Closes section.
 
 **Verify:** Run the decision tables: every pairing of a run state and a
